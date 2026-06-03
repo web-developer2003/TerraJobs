@@ -1,0 +1,63 @@
+# ───────────────────────── Secrets & local config ─────────────────────────
+.env
+*.env
+!*.env.example
+backend/.env
+
+# ───────────────────────────── Databases ──────────────────────────────────
+*.sqlite3
+db.sqlite3
+backend/db.sqlite3
+
+# ─────────────────────────── User-uploaded media ──────────────────────────
+backend/media/
+media/
+
+# ───────────────────────────── Python / Django ────────────────────────────
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.mypy_cache/
+staticfiles/
+
+# ────────────────────────────── Flutter / Dart ────────────────────────────
+mobile/build/
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+**/doc/api/
+**/ios/Flutter/.last_build_id
+*.symbols
+app.*.map.json
+coverage/
+
+# Generated native scaffolding (recreated via `flutter create .`)
+# Comment these out if you decide to commit the native projects.
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/key.properties
+*.keystore
+*.jks
+
+# ───────────────────────────────── IDE / OS ───────────────────────────────
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+*.swp
+*.log
+.fuse_hidden*

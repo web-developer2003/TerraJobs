@@ -1,0 +1,15 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  # Never analyze generated/checked-out code. iOS Swift Package Manager checks
+  # the FlutterFire monorepo (with its own test suite) out under build/, which
+  # would otherwise flood `flutter analyze` with thousands of irrelevant errors.
+  exclude:
+    - build/**
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+
+linter:
+  rules:
+    prefer_const_constructors: true
+    avoid_print: true

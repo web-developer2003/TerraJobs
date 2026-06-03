@@ -1,0 +1,133 @@
+from django.utils import timezone
+from rest_framework import filters, generics, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView
+
+from .models import Category, Role, User, WorkerProfile
+from .permissions import IsWorker
+from .serializers import (
+    CategorySerializer,
+    PhoneTokenObtainPairSerializer,
+    RegisterSerializer,
+    UserSerializer,
+    WorkerDetailSerializer,
+    WorkerProfileSerializer,
+)
+
+
+class PhoneTokenObtainPairView(TokenObtainPairView):
+    serializer_class = PhoneTokenObtainPairSerializer
+
+
+class RegisterView(generics.CreateAPIView):
+    serializer_class = RegisterSerializer
+    permission_classes = [AllowAny]
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {
+                "refresh": str(refresh),
+                "access": str(refresh.access_token),
+                "user": UserSerializer(user).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class MeView(generics.RetrieveUpdateAPIView):
+    serializer_class = UserSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self):
+        return self.request.user
+
+
+class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Category.objects.filter(is_active=True)
+    serializer_class = CategorySerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+
+class WorkerViewSet(viewsets.ReadOnlyModelViewSet):
+    """Browse-and-invite: hirers list/inspect workers, filtered & ranked."""
+
+    serializer_class = WorkerProfileSerializer
+    permission_classes = [IsAuthenticated]
+    filter_backends = [filters.OrderingFilter, filters.SearchFilter]
+    ordering_fields = ["rating_avg", "daily_rate", "jobs_completed"]
+    ordering = ["-rating_avg"]
+    search_fields = ["user__first_name", "city", "district", "bio"]
+
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return WorkerDetailSerializer
+        return WorkerProfileSerializer
+
+    def get_queryset(self):
+        qs = (
+            WorkerProfile.objects.filter(is_blocked=False)
+            .select_related("user")
+            .prefetch_related("categories")
+        )
+        category = self.request.query_params.get("category")
+        if category:
+            qs = qs.filter(categories__id=category)
+        city = self.request.query_params.get("city")
+        if city:
+            qs = qs.filter(city__iexact=city)
+        return qs.distinct()
+
+
+class MyWorkerProfileView(generics.RetrieveUpdateAPIView):
+    """Worker edits their own profile (daily rate, categories, bio, location)."""
+
+    serializer_class = WorkerProfileSerializer
+    permission_classes = [IsWorker]
+
+    def get_object(self):
+        return self.request.user.worker_profile
+
+
+class MyIDVerifyView(generics.GenericAPIView):
+    """Stub for the myID verification handshake.
+
+    Phase 2 real implementation: redirect the worker to myID's OAuth flow, then
+    exchange the returned code for verified identity data here. For now this
+    endpoint marks the worker verified so the rest of the flow is testable.
+    Replace `_call_myid` with the real provider call before launch.
+    """
+
+    permission_classes = [IsWorker]
+
+    def post(self, request, *args, **kwargs):
+        code = request.data.get("code", "")
+        identity = self._call_myid(code)
+        if not identity:
+            return Response(
+                {"detail": "myID verification failed."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        myid = request.user.myid
+        myid.mark_verified(
+            pinfl=identity.get("pinfl", ""),
+            full_name=identity.get("full_name", ""),
+            reference=identity.get("reference", ""),
+        )
+        return Response({"status": myid.status, "verified_at": myid.verified_at})
+
+    def _call_myid(self, code):
+        # TODO(phase 2): real myID OAuth/token exchange using credentials.
+        # Returning a stub identity so the worker can be verified in dev.
+        return {
+            "pinfl": "00000000000000",
+            "full_name": self.request.user.get_full_name() or "Verified User",
+            "reference": f"dev-{timezone.now().timestamp()}",
+        }

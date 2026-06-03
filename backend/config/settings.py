@@ -1,0 +1,220 @@
+"""
+Django settings for the Handsman backend.
+
+Handsman is a marketplace connecting day-labour workers ("mardikor") with
+people who want to hire them, replacing the Telegram-admin model.
+
+Money model (important):
+- The actual job payment is settled in CASH/CARD directly between hirer and
+  worker. It never flows through this system.
+- Each worker keeps a pre-funded COMMISSION WALLET. When a worker is attached
+  to a job, the platform commission is *reserved* from their wallet, and
+  *captured* (kept as platform revenue) when the work is confirmed.
+- Because we only ever hold the worker's own prepaid commission (never a
+  general-purpose balance that moves between users), the regulatory surface is
+  smaller than a full e-wallet. Still: confirm the licensing structure with an
+  Uzbek fintech lawyer before going live (see README).
+"""
+from datetime import timedelta
+from pathlib import Path
+import os
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:  # dotenv is optional in production
+    pass
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+# --- Python 3.14 compatibility shim for Django 5.1 ---
+# Django 5.1's BaseContext.__copy__ uses `copy(super())` and then sets
+# attributes on the result. On Python 3.14 the copied super() object no
+# longer exposes __dict__ for attribute assignment, so admin pages that
+# render template includes crash with:
+#   AttributeError: 'super' object has no attribute 'dicts' and no __dict__
+# We patch __copy__ to bypass super() entirely. Remove this once we move
+# to Django 6.0+ or downgrade to Python 3.13.
+import sys
+if sys.version_info >= (3, 14):
+    from django.template.context import BaseContext as _BaseContext
+
+    def _patched_copy(self):
+        new = self.__class__.__new__(self.__class__)
+        new.__dict__.update(self.__dict__)
+        new.dicts = self.dicts[:]
+        return new
+
+    _BaseContext.__copy__ = _patched_copy
+
+
+def env(key, default=None):
+    return os.environ.get(key, default)
+
+
+def env_bool(key, default=False):
+    val = os.environ.get(key)
+    if val is None:
+        return default
+    return val.strip().lower() in {"1", "true", "yes", "on"}
+
+
+# --- Core ---------------------------------------------------------------
+SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-insecure-change-me-in-production")
+DEBUG = env_bool("DJANGO_DEBUG", True)
+ALLOWED_HOSTS = [h for h in env("DJANGO_ALLOWED_HOSTS", "*").split(",") if h]
+
+INSTALLED_APPS = [
+    # 'daphne' must come first so runserver uses the ASGI/Channels server.
+    "daphne",
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    # third party
+    "rest_framework",
+    "corsheaders",
+    "channels",
+    # local apps
+    "accounts",
+    "wallet",
+    "jobs",
+    "reviews",
+    "chat",
+    "disputes",
+    "notifications",
+]
+
+MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
+
+# --- Database -----------------------------------------------------------
+# SQLite for local dev. Switch to PostgreSQL for production (see README).
+if env("DATABASE_URL"):
+    # Minimal DATABASE_URL parsing for postgres://user:pass@host:port/name
+    import urllib.parse as _url
+    _u = _url.urlparse(env("DATABASE_URL"))
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": _u.path.lstrip("/"),
+            "USER": _u.username,
+            "PASSWORD": _u.password,
+            "HOST": _u.hostname,
+            "PORT": _u.port or "",
+        }
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+
+AUTH_USER_MODEL = "accounts.User"
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+]
+
+# --- I18N / TZ ----------------------------------------------------------
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "Asia/Tashkent"
+USE_I18N = True
+USE_TZ = True
+
+# --- Static / Media -----------------------------------------------------
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# --- DRF / Auth ---------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ),
+    "DEFAULT_PERMISSION_CLASSES": (
+        "rest_framework.permissions.IsAuthenticated",
+    ),
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
+}
+
+CORS_ALLOW_ALL_ORIGINS = DEBUG  # tighten in production
+
+# --- Channels (websockets / real-time chat) ----------------------------
+# In-memory layer for local dev. Use Redis in production:
+#   CHANNEL_LAYERS = {"default": {
+#       "BACKEND": "channels_redis.core.RedisChannelLayer",
+#       "CONFIG": {"hosts": [("127.0.0.1", 6379)]}}}
+CHANNEL_LAYERS = {
+    "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
+}
+
+# --- Push notifications (FCM) ------------------------------------------
+# Absolute path to a Firebase service-account JSON key. When empty, FCM push
+# is disabled and the app falls back to in-app + websocket notifications only.
+# Generate it at: Firebase console -> Project settings -> Service accounts.
+FIREBASE_CREDENTIALS = env("FIREBASE_CREDENTIALS", "") or None
+
+# Base URL used to build payment return links (Click/Payme). Override in env.
+PAYMENT_RETURN_BASE = env("PAYMENT_RETURN_BASE", "http://127.0.0.1:8000")
+
+# --- Handsman business rules -------------------------------------------
+# All money values are in UZS (Uzbek so'm), stored as integer-valued Decimals.
+HANDSMAN = {
+    # Standard platform commission rate taken from each job.
+    "COMMISSION_RATE_DEFAULT": "0.15",
+    # Loyalty tier: workers with >= this many completed jobs pay the lower rate.
+    "COMMISSION_RATE_LOYAL": "0.10",
+    "LOYAL_THRESHOLD_JOBS": 50,
+    # Minimum first top-up / minimum balance required to accept jobs (UZS).
+    "MIN_WALLET_BALANCE": "50000",
+    # Hours after proof upload before a job auto-confirms (if hirer is silent).
+    "AUTO_CONFIRM_HOURS": 48,
+    # A worker is blocked from taking new jobs if they have any job that is
+    # overdue for proof upload by more than this many hours.
+    "PROOF_OVERDUE_BLOCK_HOURS": 24,
+}

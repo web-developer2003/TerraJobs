@@ -1,0 +1,120 @@
+import 'package:cross_file/cross_file.dart';
+import 'package:flutter/foundation.dart' hide Category;
+
+import '../core/api_client.dart';
+import '../models/job.dart';
+import '../models/user.dart';
+
+class JobsProvider extends ChangeNotifier {
+  JobsProvider(this.api);
+  final ApiClient api;
+
+  List<Job> feed = [];
+  List<Job> myJobs = [];
+  List<Category> categories = [];
+  bool loading = false;
+
+  Future<void> loadCategories() async {
+    final data = await api.get('/categories/');
+    categories = (data as List).map((c) => Category.fromJson(c)).toList();
+    notifyListeners();
+  }
+
+  Future<void> loadFeed({int? category, String? city}) async {
+    loading = true;
+    notifyListeners();
+    final data = await api.get('/jobs/', query: {
+      if (category != null) 'category': category,
+      if (city != null && city.isNotEmpty) 'city': city,
+    });
+    feed = _parseList(data);
+    loading = false;
+    notifyListeners();
+  }
+
+  Future<void> loadMyJobs(String role) async {
+    final data = await api.get('/jobs/', query: {'mine': role});
+    myJobs = _parseList(data);
+    notifyListeners();
+  }
+
+  Future<Job> loadJob(int id) async {
+    final data = await api.get('/jobs/$id/');
+    return Job.fromJson(data);
+  }
+
+  Future<Job> postJob({
+    required String title,
+    required String description,
+    required int categoryId,
+    required String city,
+    required String district,
+    required String address,
+    required int days,
+  }) async {
+    final data = await api.post('/jobs/', body: {
+      'title': title,
+      'description': description,
+      'category_id': categoryId,
+      'city': city,
+      'district': district,
+      'address': address,
+      'days': days,
+    });
+    return Job.fromJson(data);
+  }
+
+  Future<void> apply(int jobId, {String message = ''}) =>
+      api.post('/jobs/$jobId/apply/', body: {'message': message});
+
+  Future<List<JobApplication>> applications(int jobId) async {
+    final data = await api.get('/jobs/$jobId/applications/');
+    return (data as List).map((a) => JobApplication.fromJson(a)).toList();
+  }
+
+  Future<Job> attach(int jobId, int workerId) async {
+    final data =
+        await api.post('/jobs/$jobId/attach/', body: {'worker_id': workerId});
+    return Job.fromJson(data);
+  }
+
+  // --- Offer / Accept / Decline flow ---------------------------------
+  Future<void> offer(int jobId, int workerId) =>
+      api.post('/jobs/$jobId/offer/', body: {'worker_id': workerId});
+
+  Future<void> rescindOffer(int jobId, int workerId) =>
+      api.post('/jobs/$jobId/rescind-offer/', body: {'worker_id': workerId});
+
+  Future<Job> acceptOffer(int jobId) async =>
+      Job.fromJson(await api.post('/jobs/$jobId/accept-offer/'));
+
+  Future<void> declineOffer(int jobId) =>
+      api.post('/jobs/$jobId/decline-offer/');
+
+  // --- Worker history (used by hirers reviewing applicants) ---------
+  Future<Map<String, dynamic>> loadWorkerHistory(int workerId) async {
+    final data = await api.get('/workers/$workerId/');
+    return data as Map<String, dynamic>;
+  }
+
+  Future<Job> start(int jobId) async =>
+      Job.fromJson(await api.post('/jobs/$jobId/start/'));
+
+  Future<Job> cancel(int jobId, {String reason = ''}) async =>
+      Job.fromJson(await api.post('/jobs/$jobId/cancel/', body: {'reason': reason}));
+
+  Future<void> uploadProof(int dayId, List<XFile> photos) =>
+      api.uploadFiles('/job-days/$dayId/upload-proof/', photos);
+
+  /// Mark a day done without a photo (proof is optional).
+  Future<void> markDayDone(int dayId) =>
+      api.post('/job-days/$dayId/mark-done/');
+
+  Future<void> confirmDay(int dayId) =>
+      api.post('/job-days/$dayId/confirm/');
+
+  List<Job> _parseList(dynamic data) {
+    final results = data is Map ? (data['results'] ?? []) : data;
+    return (results as List).map((j) => Job.fromJson(j)).toList();
+  }
+}

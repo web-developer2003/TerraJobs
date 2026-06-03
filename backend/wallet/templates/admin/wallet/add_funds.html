@@ -1,0 +1,59 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+  &rsaquo; <a href="{% url 'admin:wallet_wallet_changelist' %}">Wallets</a>
+  &rsaquo; <a href="{% url 'admin:wallet_wallet_change' wallet.pk %}">{{ wallet }}</a>
+  &rsaquo; Add funds
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <p style="margin-bottom:18px; color:#555;">
+    Credits this wallet through the ledger. A <code>TopUp</code> record with
+    provider <strong>Manual</strong> and status <strong>Paid</strong> will be
+    created, and a matching ledger entry will update the available balance.
+  </p>
+
+  <fieldset class="module aligned" style="max-width:520px;">
+    <div style="padding:16px;">
+      <p>
+        <strong>Worker:</strong> {{ wallet.user }}<br>
+        <strong>Current balance:</strong>
+        available {{ wallet.available }} {{ wallet.currency }} /
+        reserved {{ wallet.reserved }} {{ wallet.currency }}
+      </p>
+    </div>
+  </fieldset>
+
+  <form method="post">
+    {% csrf_token %}
+    <fieldset class="module aligned" style="max-width:520px;">
+      {% for field in form %}
+        <div class="form-row{% if field.errors %} errors{% endif %}">
+          {{ field.errors }}
+          <div>
+            <label for="{{ field.id_for_label }}"
+                   {% if field.field.required %}class="required"{% endif %}>
+              {{ field.label }}:
+            </label>
+            {{ field }}
+            {% if field.help_text %}
+              <div class="help">{{ field.help_text }}</div>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </fieldset>
+
+    <div class="submit-row">
+      <input type="submit" value="Add funds" class="default">
+      <a href="{% url 'admin:wallet_wallet_change' wallet.pk %}" class="button cancel-link">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
