@@ -9,6 +9,10 @@ handsman/
   mobile/    Flutter app for iOS + Android
 ```
 
+> **New here?** See [GETTING_STARTED.md](GETTING_STARTED.md) — how to run both
+> halves and walk through the full flow with two accounts (one hirer, one
+> worker), including ready-made demo logins.
+
 ## How it works
 
 1. A **worker** registers, verifies identity via **myID**, sets a **daily rate**,
