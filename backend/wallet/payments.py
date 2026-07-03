@@ -84,7 +84,7 @@ def verify_click_signature(payload: dict) -> bool:
     except (KeyError, TypeError):
         return False
     expected = hashlib.md5("".join(parts).encode()).hexdigest()
-    return hmac.compare_digest(expected, provided.lower())
+    return hmac.compare_digest(expected, provided.strip().lower())
 
 
 def verify_payme_signature(auth_header: str) -> bool:

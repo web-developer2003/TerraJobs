@@ -79,7 +79,7 @@ def topup_callback(request, provider):
                         status=status.HTTP_400_BAD_REQUEST)
 
     if not txn_id or not topup_id:
-        return Response({"detail": "missing transaction id"},
+        return Response({"detail": "Missing transaction id."},
                         status=status.HTTP_400_BAD_REQUEST)
     topup = payments.confirm_topup(
         provider_transaction_id=str(txn_id), topup_id=topup_id,

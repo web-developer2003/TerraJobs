@@ -123,6 +123,8 @@ class TopUpCallbackTests(APITestCase):
         self.assertEqual(resp.status_code, 403)
         payme_topup.refresh_from_db()
         self.assertEqual(payme_topup.status, TopUp.Status.PENDING)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("0.00"))
 
     @callbacks_enabled
     def test_payme_good_auth_credits_wallet(self):
@@ -146,6 +148,7 @@ class TopUpCallbackTests(APITestCase):
     @callbacks_enabled
     def test_unknown_provider_returns_400(self):
         resp = self.client.post(
-            "/api/wallet/topup/callback/paypal/", {}, format="json")
+            reverse("wallet-topup-callback", kwargs={"provider": "paypal"}),
+            {}, format="json")
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()["detail"], "Unknown provider.")
