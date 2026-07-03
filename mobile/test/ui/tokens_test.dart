@@ -1,0 +1,72 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:handsman/ui/tokens.dart';
+
+void main() {
+  group('jobStatusColor', () {
+    test('maps every job status to its semantic token (light)', () {
+      const t = AppTokens.light;
+      expect(t.jobStatusColor('posted'), t.info);
+      expect(t.jobStatusColor('attached'), t.warning);
+      expect(t.jobStatusColor('in_progress'), t.primary);
+      expect(t.jobStatusColor('proof_uploaded'), t.accent);
+      expect(t.jobStatusColor('completed'), t.success);
+      expect(t.jobStatusColor('cancelled'), t.textMuted);
+      expect(t.jobStatusColor('disputed'), t.danger);
+      expect(t.jobStatusColor('expired'), t.textMuted);
+      expect(t.jobStatusColor('unknown_future_status'), t.textMuted);
+    });
+
+    test('maps against the dark palette too', () {
+      const t = AppTokens.dark;
+      expect(t.jobStatusColor('in_progress'), t.primary);
+      expect(t.jobStatusColor('proof_uploaded'), t.accent);
+      expect(t.jobStatusColor('disputed'), t.danger);
+    });
+  });
+
+  group('lerp', () {
+    test('midpoint blends color fields channel-wise', () {
+      final mid = AppTokens.light.lerp(AppTokens.dark, 0.5);
+      expect(mid.primary,
+          Color.lerp(AppTokens.light.primary, AppTokens.dark.primary, 0.5));
+      expect(
+          mid.pageBackground,
+          Color.lerp(AppTokens.light.pageBackground,
+              AppTokens.dark.pageBackground, 0.5));
+      expect(
+          mid.textPrimary,
+          Color.lerp(
+              AppTokens.light.textPrimary, AppTokens.dark.textPrimary, 0.5));
+      expect(mid.border,
+          Color.lerp(AppTokens.light.border, AppTokens.dark.border, 0.5));
+      expect(mid.pageGradient,
+          Gradient.lerp(null, AppTokens.dark.pageGradient, 0.5));
+    });
+
+    test('t=0 keeps start values; non-AppTokens other returns this', () {
+      expect(AppTokens.light.lerp(AppTokens.dark, 0).primary,
+          AppTokens.light.primary);
+      expect(AppTokens.light.lerp(null, 0.5), same(AppTokens.light));
+    });
+  });
+
+  test('copyWith overrides only the given fields', () {
+    final t = AppTokens.light.copyWith(primary: const Color(0xFF123456));
+    expect(t.primary, const Color(0xFF123456));
+    expect(t.surface, AppTokens.light.surface);
+    expect(t.accent, AppTokens.light.accent);
+    expect(t.danger, AppTokens.light.danger);
+  });
+
+  test('modes carry the contract palette', () {
+    expect(AppTokens.light.pageBackground, const Color(0xFFEEF2F6));
+    expect(AppTokens.light.pageGradient, isNull);
+    expect(AppTokens.light.primary, const Color(0xFF2D7FF9));
+    expect(AppTokens.dark.pageBackground, const Color(0xFF0E0B24));
+    expect(AppTokens.dark.pageGradient, isA<LinearGradient>());
+    expect(AppTokens.dark.primary, const Color(0xFF7C5CFF));
+    expect(AppTokens.dark.accent, const Color(0xFF4FD1FF));
+    expect(AppMode.values, hasLength(2));
+  });
+}
