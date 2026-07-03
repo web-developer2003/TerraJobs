@@ -19,6 +19,19 @@ from .serializers import (
 )
 
 
+def _worker_profile_or_403(request):
+    """Fetch the worker profile, raising PermissionDenied if not found.
+
+    Defense-in-depth: guards against users whose role was changed to 'worker'
+    after account creation, who would have no WorkerProfile row.
+    """
+    from accounts.models import WorkerProfile
+    try:
+        return WorkerProfile.objects.get(user=request.user)
+    except WorkerProfile.DoesNotExist:
+        raise PermissionDenied("Worker profile not found.")
+
+
 class JobViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     # Jobs change state only through the explicit lifecycle actions below
@@ -86,8 +99,7 @@ class JobViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], permission_classes=[IsWorker])
     def apply(self, request, pk=None):
         job = self.get_object()
-        from accounts.models import WorkerProfile
-        worker_profile = WorkerProfile.objects.get(user=request.user)
+        worker_profile = _worker_profile_or_403(request)
         application = services.apply_to_job(
             job=job, worker_profile=worker_profile,
             message=request.data.get("message", ""),
@@ -167,8 +179,7 @@ class JobViewSet(viewsets.ModelViewSet):
     def accept_offer(self, request, pk=None):
         """Worker accepts a hirer's open offer."""
         job = self.get_object()
-        from accounts.models import WorkerProfile
-        worker_profile = WorkerProfile.objects.get(user=request.user)
+        worker_profile = _worker_profile_or_403(request)
         job = services.accept_offer(
             job=job, worker_profile=worker_profile,
             scheduled_start_date=request.data.get("scheduled_start_date"),
@@ -180,8 +191,7 @@ class JobViewSet(viewsets.ModelViewSet):
     def decline_offer(self, request, pk=None):
         """Worker declines a hirer's open offer; job stays open for others."""
         job = self.get_object()
-        from accounts.models import WorkerProfile
-        worker_profile = WorkerProfile.objects.get(user=request.user)
+        worker_profile = _worker_profile_or_403(request)
         application = services.decline_offer(
             job=job, worker_profile=worker_profile,
         )
