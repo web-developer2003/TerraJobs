@@ -18,14 +18,25 @@ import 'ui/app_theme.dart';
 void main() {
   final tokens = TokenStore();
   final api = ApiClient(tokens);
+  // App-lifetime singletons created eagerly so they can be cross-wired.
+  final notifications = NotificationsProvider(api);
+  final auth = AuthProvider(api, tokens)
+    ..beforeLogout = () async {
+      // Push unregister + realtime disconnect must run BEFORE the tokens
+      // are cleared, while the API calls can still authenticate.
+      notifications.stopPolling();
+      notifications.disconnectRealtime();
+    }
+    ..bootstrap();
 
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider(api, tokens)..bootstrap()),
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
         ChangeNotifierProvider(create: (_) => JobsProvider(api)),
         ChangeNotifierProvider(create: (_) => WalletProvider(api)),
-        ChangeNotifierProvider(create: (_) => NotificationsProvider(api)),
+        ChangeNotifierProvider<NotificationsProvider>.value(
+            value: notifications),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],

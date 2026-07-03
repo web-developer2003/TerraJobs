@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/api_client.dart';
@@ -5,12 +7,21 @@ import '../core/token_store.dart';
 import '../models/user.dart';
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider(this.api, this.tokens);
+  AuthProvider(this.api, this.tokens) {
+    _authFailSub = api.authFailures.listen((_) => _onSessionDead());
+  }
+
   final ApiClient api;
   final TokenStore tokens;
+  late final StreamSubscription<void> _authFailSub;
 
   AppUser? user;
   bool loading = true;
+
+  /// Teardown hook run before tokens are cleared on logout / dead session:
+  /// unregister push, disconnect realtime, stop polling. Wired in main.dart
+  /// (AuthProvider cannot depend on NotificationsProvider directly).
+  Future<void> Function()? beforeLogout;
 
   bool get isAuthenticated => user != null;
 
@@ -21,8 +32,11 @@ class AuthProvider extends ChangeNotifier {
       try {
         final data = await api.get('/me/');
         user = AppUser.fromJson(data);
+      } on AuthException {
+        // Session is genuinely dead — ApiClient already cleared the tokens.
       } catch (_) {
-        await tokens.clear();
+        // Transient network/server problem on cold start: keep the tokens
+        // so the next launch can try again; show the login screen for now.
       }
     }
     loading = false;
@@ -72,9 +86,36 @@ class AuthProvider extends ChangeNotifier {
     await refreshUser();
   }
 
+  /// Full logout choreography: teardown (push unregister, realtime
+  /// disconnect, polling stop) FIRST, then clear tokens, then notify.
   Future<void> logout() async {
+    await _teardown();
     await tokens.clear();
     user = null;
     notifyListeners();
+  }
+
+  /// The refresh token was rejected server-side. ApiClient has already
+  /// cleared the tokens; mirror that in UI state and stop background work.
+  Future<void> _onSessionDead() async {
+    if (user == null) return;
+    await _teardown();
+    user = null;
+    loading = false;
+    notifyListeners();
+  }
+
+  Future<void> _teardown() async {
+    try {
+      await beforeLogout?.call();
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Auth] logout teardown failed: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _authFailSub.cancel();
+    super.dispose();
   }
 }

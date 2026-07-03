@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../core/format.dart';
 import '../core/l10n.dart';
 import '../providers/auth_provider.dart';
-import '../providers/notifications_provider.dart';
 import 'settings_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -123,12 +122,7 @@ class ProfileScreen extends StatelessWidget {
 
           const SizedBox(height: 24),
           OutlinedButton.icon(
-            onPressed: () {
-              final notifications = context.read<NotificationsProvider>();
-              notifications.disconnectRealtime();
-              notifications.stopPolling();
-              auth.logout();
-            },
+            onPressed: auth.logout,
             icon: const Icon(Icons.logout),
             label: Text(L10n.t(context, 'log_out')),
           ),

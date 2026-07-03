@@ -27,6 +27,12 @@ class ApiClient {
   /// Per-request deadline. Injectable so tests can use a tiny value.
   final Duration timeout;
 
+  final _authFailures = StreamController<void>.broadcast();
+
+  /// Fires when the refresh token is rejected — the session is dead and the
+  /// app must drop to the login screen. AuthProvider listens here.
+  Stream<void> get authFailures => _authFailures.stream;
+
   Map<String, String> _headers({bool json = true}) => {
         if (json) 'Content-Type': 'application/json',
         if (tokens.accessToken != null)
@@ -234,6 +240,7 @@ class ApiClient {
       }
     }
     await tokens.clear();
+    _authFailures.add(null);
     return false;
   }
 }
