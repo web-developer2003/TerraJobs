@@ -7,6 +7,7 @@ import '../core/app_keys.dart';
 import '../core/push.dart';
 import '../core/realtime.dart';
 import '../models/notification.dart';
+import '../ui/components/app_banner.dart';
 
 class NotificationsProvider extends ChangeNotifier {
   NotificationsProvider(this.api)
@@ -65,37 +66,22 @@ class NotificationsProvider extends ChangeNotifier {
     _showBanner(e);
   }
 
-  /// Show a tappable in-app banner for a live event.
+  /// Show a tappable in-app banner for a live event. Dedup key is the
+  /// notification id, so a WS frame and a future FCM foreground message for
+  /// the same notification produce ONE banner. The "View" action keeps the
+  /// existing /job deep-link. (Strings here move to l10n in Phase B.)
   void _showBanner(RealtimeEvent e) {
-    final messenger = scaffoldMessengerKey.currentState;
-    if (messenger == null) return;
-    final title = e.title ?? 'Notification';
-    final body = e.body ?? '';
-    messenger.clearSnackBars();
-    messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 4),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            if (body.isNotEmpty) Text(body),
-          ],
-        ),
-        action: e.jobId != null
-            ? SnackBarAction(
-                label: 'View',
-                onPressed: () {
-                  final nav = navigatorKey.currentState;
-                  if (nav != null) {
-                    nav.pushNamed('/job', arguments: e.jobId);
-                  }
-                },
-              )
-            : null,
-      ),
+    final note = e.raw['notification'];
+    final body = e.body;
+    final jobId = e.jobId;
+    AppBanners.show(
+      id: note is Map ? note['id']?.toString() : null,
+      title: e.title ?? 'Notification',
+      body: (body == null || body.isEmpty) ? null : body,
+      actionLabel: jobId != null ? 'View' : null,
+      onAction: jobId != null
+          ? () => navigatorKey.currentState?.pushNamed('/job', arguments: jobId)
+          : null,
     );
   }
 
