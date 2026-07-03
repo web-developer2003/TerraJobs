@@ -69,8 +69,11 @@ class ApiClient {
             : MediaType('application', 'octet-stream'),
       ));
     }
-    final streamed = await request.send();
-    final resp = await http.Response.fromStream(streamed);
+    // TODO(task-11): route through _send for 401-refresh-retry
+    final resp = await _guard(() async {
+      final streamed = await _client.send(request);
+      return http.Response.fromStream(streamed);
+    });
     return _decode(resp);
   }
 
@@ -162,12 +165,19 @@ class ApiClient {
           body: jsonEncode({'refresh': tokens.refreshToken}),
         ));
     if (resp.statusCode == 200) {
-      final data = jsonDecode(resp.body);
-      await tokens.save(
-        access: data['access'],
-        refresh: tokens.refreshToken!,
-      );
-      return true;
+      try {
+        final data = jsonDecode(resp.body);
+        final access = data is Map ? data['access'] : null;
+        if (access == null) return false;
+        await tokens.save(
+          access: access as String,
+          refresh: tokens.refreshToken!,
+        );
+        return true;
+      } on FormatException {
+        // Malformed body (e.g. proxy HTML on a 200) — treat as failed refresh.
+        return false;
+      }
     }
     await tokens.clear();
     return false;

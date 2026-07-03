@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/api_client.dart';
 import 'package:http/http.dart' as http;
@@ -99,6 +101,57 @@ void main() {
       }));
       expect(await api.get('/me/'), {'ok': true});
       expect(tokens.accessToken, 'new');
+    });
+
+    test(
+        'refresh returns 200 with non-JSON body → caller gets AuthException, '
+        'not FormatException', () async {
+      final tokens = FakeTokenStore()
+        ..accessToken = 'dead'
+        ..refreshToken = 'r1';
+      final api = ApiClient(tokens, client: MockClient((request) async {
+        if (request.url.path == '/api/auth/token/refresh/') {
+          return http.Response('<html>200 but broken</html>', 200);
+        }
+        return http.Response(jsonEncode({'detail': 'auth required'}), 401);
+      }));
+      await expectLater(
+        api.get('/me/'),
+        throwsA(isA<AuthException>()),
+      );
+    });
+
+    test(
+        'refresh returns 200 with {} (missing access key) → AuthException',
+        () async {
+      final tokens = FakeTokenStore()
+        ..accessToken = 'dead'
+        ..refreshToken = 'r1';
+      final api = ApiClient(tokens, client: MockClient((request) async {
+        if (request.url.path == '/api/auth/token/refresh/') {
+          return http.Response(jsonEncode(<String, dynamic>{}), 200);
+        }
+        return http.Response(jsonEncode({'detail': 'auth required'}), 401);
+      }));
+      await expectLater(
+        api.get('/me/'),
+        throwsA(isA<AuthException>()),
+      );
+    });
+
+    test('uploadFiles: ClientException during send becomes NetworkException',
+        () async {
+      final api = apiWith(
+          MockClient((_) async => throw http.ClientException('boom')));
+      final fakeFile = XFile.fromData(
+        Uint8List.fromList([0, 1, 2]),
+        name: 'photo.jpg',
+        mimeType: 'image/jpeg',
+      );
+      await expectLater(
+        api.uploadFiles('/jobs/1/photos/', [fakeFile]),
+        throwsA(isA<NetworkException>()),
+      );
     });
   });
 }
