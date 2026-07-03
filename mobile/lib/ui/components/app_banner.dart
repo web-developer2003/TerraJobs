@@ -21,6 +21,10 @@ class AppBanners {
   static OverlayEntry? _entry;
   static String? _currentId;
 
+  /// Tracks which entries have already been removed so removal is idempotent.
+  /// Entries are expunged from this set after removal to avoid leaks.
+  static final Set<OverlayEntry> _removed = {};
+
   static void show({
     required String title,
     String? body,
@@ -36,7 +40,9 @@ class AppBanners {
     if (id != null && _entry != null && id == _currentId) return;
 
     // Queue depth 1: the newest banner replaces whatever is showing.
-    _entry?.remove();
+    // Use the idempotent helper so a pending dismiss timer on the old
+    // entry can never call remove() a second time on it.
+    _safeRemove(_entry);
     _entry = null;
     _currentId = id;
 
@@ -52,12 +58,20 @@ class AppBanners {
             _entry = null;
             _currentId = null;
           }
-          entry.remove();
+          _safeRemove(entry);
         },
       ),
     );
     _entry = entry;
     overlay.insert(entry);
+  }
+
+  /// Removes [entry] from its overlay exactly once, regardless of how many
+  /// times it is called. Subsequent calls for the same entry are no-ops.
+  static void _safeRemove(OverlayEntry? entry) {
+    if (entry == null) return;
+    if (!_removed.add(entry)) return; // add() returns false if already present
+    entry.remove();
   }
 
   /// Forget the current entry WITHOUT touching the (possibly already
@@ -66,6 +80,7 @@ class AppBanners {
   static void resetForTest() {
     _entry = null;
     _currentId = null;
+    _removed.clear();
   }
 }
 
@@ -100,6 +115,7 @@ class _AppBannerViewState extends State<_AppBannerView>
   ).animate(CurvedAnimation(parent: _controller, curve: AppMotion.curve));
 
   Timer? _autoDismiss;
+  Timer? _dismissAnim;
   bool _closing = false;
 
   @override
@@ -114,7 +130,7 @@ class _AppBannerViewState extends State<_AppBannerView>
     _closing = true;
     _autoDismiss?.cancel();
     _controller.reverse();
-    Timer(AppMotion.base, () {
+    _dismissAnim = Timer(AppMotion.base, () {
       if (mounted) widget.onClosed();
     });
   }
@@ -122,6 +138,7 @@ class _AppBannerViewState extends State<_AppBannerView>
   @override
   void dispose() {
     _autoDismiss?.cancel();
+    _dismissAnim?.cancel();
     _controller.dispose();
     super.dispose();
   }

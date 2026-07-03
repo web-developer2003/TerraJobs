@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/app_keys.dart';
 import 'package:handsman/ui/app_theme.dart';
 import 'package:handsman/ui/components/app_banner.dart';
+import 'package:handsman/ui/motion.dart';
 
 Future<void> pumpHost(WidgetTester tester) async {
   await tester.pumpWidget(MaterialApp(
@@ -74,5 +75,63 @@ void main() {
     await tester.pump();
     expect(opened, isTrue);
     expect(find.text('Xabar'), findsNothing);
+  });
+
+  testWidgets('swipe-up with sufficient velocity dismisses the banner',
+      (tester) async {
+    await pumpHost(tester);
+    AppBanners.show(title: 'Swipe test');
+    await tester.pump(); // insert overlay entry
+    await tester.pump(const Duration(milliseconds: 300)); // slide-in done
+    expect(find.text('Swipe test'), findsOneWidget);
+
+    // Fling upward with velocity > 100 px/s to satisfy the threshold check
+    // (details.primaryVelocity < -100) in onVerticalDragEnd.
+    await tester.fling(
+      find.byType(GestureDetector).first,
+      const Offset(0, -80),
+      500,
+    );
+    // Let the reverse animation and dismiss timer (AppMotion.base = 250 ms) run.
+    await tester.pump(AppMotion.base + const Duration(milliseconds: 50));
+    await tester.pump(); // overlay rebuild after entry removal
+    expect(find.text('Swipe test'), findsNothing);
+  });
+
+  testWidgets(
+      'replacing a mid-dismiss banner does not crash (race-condition regression)',
+      (tester) async {
+    await pumpHost(tester);
+
+    // Show banner A and let it fully appear.
+    AppBanners.show(id: 'a', title: 'Banner A');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Banner A'), findsOneWidget);
+
+    // Tap banner A to start its close animation (dismiss timer is now pending).
+    await tester.tap(find.byType(GestureDetector).first);
+    // Do NOT advance past AppMotion.base — the dismiss timer for A is still
+    // pending. Show banner B now; this synchronously removes A's overlay entry.
+    AppBanners.show(id: 'b', title: 'Banner B');
+    await tester.pump();
+
+    // Now advance past AppMotion.base so A's pending timer fires.
+    await tester.pump(AppMotion.base + const Duration(milliseconds: 50));
+    // Give the framework a chance to settle.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    // The race must not have thrown.
+    expect(tester.takeException(), isNull);
+    // Banner B should be visible; banner A should be gone.
+    expect(find.text('Banner B'), findsOneWidget);
+    expect(find.text('Banner A'), findsNothing);
+
+    // Drain banner B's auto-dismiss timer so the test ends clean.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(AppMotion.base + const Duration(milliseconds: 50));
+    await tester.pump();
   });
 }
