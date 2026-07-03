@@ -92,9 +92,9 @@ class LedgerEntry(models.Model):
 class TopUp(models.Model):
     """A worker's request to add money to their wallet via Click/Payme.
 
-    The actual provider integration is Phase 2. This model tracks the lifecycle
-    so the wallet is only credited once the provider confirms payment, using
-    `provider_transaction_id` as the idempotency reference into the ledger.
+    This model tracks the lifecycle so the wallet is only credited once the
+    provider confirms payment; the ledger idempotency reference is keyed on
+    the TopUp pk (see wallet.payments.confirm_topup).
     """
 
     class Status(models.TextChoices):
@@ -119,6 +119,17 @@ class TopUp(models.Model):
     provider_transaction_id = models.CharField(max_length=128, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            # A provider transaction may confirm at most one top-up. Blank
+            # ids (top-ups still awaiting the provider) are exempt.
+            models.UniqueConstraint(
+                fields=["provider", "provider_transaction_id"],
+                condition=~models.Q(provider_transaction_id=""),
+                name="topup_unique_provider_txn",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"TopUp {self.amount} via {self.provider} [{self.status}]"

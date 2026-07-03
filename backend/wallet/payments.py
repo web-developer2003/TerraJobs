@@ -4,10 +4,11 @@ This is where real money enters the system. The flow for both providers:
 
   1. Worker requests a top-up -> we create a TopUp(status=PENDING) and return a
      payment URL the app opens.
-  2. The provider calls our callback when the user pays. We verify the callback,
-     mark the TopUp PAID, and credit the wallet via wallet.services.top_up using
-     the provider transaction id as the idempotency `reference` (so duplicate
-     callbacks never double-credit).
+  2. The provider calls our callback when the user pays. We verify the callback
+     signature, validate the amount, mark the TopUp PAID, and credit the wallet
+     via wallet.services.top_up using ``topup-{pk}`` as the idempotency
+     `reference` (so duplicate callbacks — even with new transaction ids —
+     never double-credit).
 
 The real signature verification and request/response formats differ per
 provider — implement them with the official docs or the `paytechuz` library
@@ -21,9 +22,11 @@ import hmac
 from decimal import Decimal
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from . import services
+from .exceptions import AmountMismatch, InvalidTopUpState
 from .models import TopUp
 
 
@@ -109,26 +112,47 @@ def verify_payme_signature(auth_header: str) -> bool:
     return hmac.compare_digest(password, key)
 
 
-def confirm_topup(*, provider_transaction_id: str, topup_id=None,
-                  amount=None) -> TopUp:
-    """Mark a top-up paid and credit the wallet (idempotent).
+@transaction.atomic
+def confirm_topup(topup: TopUp, provider_amount: Decimal,
+                  transaction_id: str) -> TopUp:
+    """Mark a top-up paid and credit the wallet (idempotent, state-checked).
 
-    Call this from the provider's verified callback. Crediting uses
-    `provider_transaction_id` as the ledger reference, so the wallet is credited
-    exactly once even if the provider retries the callback.
+    Call this from the provider's *verified* callback (see topup_callback).
+
+    - The ledger idempotency reference is ``topup-{pk}`` so a provider
+      retrying with a NEW transaction id can never double-credit.
+    - ``provider_amount`` must equal ``topup.amount`` exactly, else
+      AmountMismatch.
+    - State machine: only PENDING may become PAID. Replaying the same
+      transaction against an already-PAID top-up returns it unchanged;
+      a different transaction on a PAID top-up, or any attempt against a
+      FAILED/CANCELLED top-up, raises InvalidTopUpState.
     """
-    topup = TopUp.objects.get(pk=topup_id) if topup_id else \
-        TopUp.objects.get(provider_transaction_id=provider_transaction_id)
+    topup = TopUp.objects.select_for_update().get(pk=topup.pk)
 
-    if topup.status != TopUp.Status.PAID:
-        topup.status = TopUp.Status.PAID
-        topup.provider_transaction_id = provider_transaction_id
-        topup.paid_at = timezone.now()
-        topup.save(update_fields=["status", "provider_transaction_id", "paid_at"])
+    if Decimal(str(provider_amount)) != topup.amount:
+        raise AmountMismatch(
+            f"Callback amount {provider_amount} does not match "
+            f"top-up amount {topup.amount}"
+        )
+
+    if topup.status == TopUp.Status.PAID:
+        if topup.provider_transaction_id == str(transaction_id):
+            return topup  # provider retried the same confirmation: no-op
+        raise InvalidTopUpState(
+            f"TopUp {topup.pk} is already paid by a different transaction"
+        )
+    if topup.status != TopUp.Status.PENDING:
+        raise InvalidTopUpState(f"Cannot pay a {topup.status} top-up")
+
+    topup.status = TopUp.Status.PAID
+    topup.provider_transaction_id = str(transaction_id)
+    topup.paid_at = timezone.now()
+    topup.save(update_fields=["status", "provider_transaction_id", "paid_at"])
 
     services.top_up(
         topup.wallet, topup.amount,
-        reference=f"topup-{provider_transaction_id}",
+        reference=f"topup-{topup.pk}",
         note=f"{topup.provider} top-up",
     )
     return topup

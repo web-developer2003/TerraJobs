@@ -5,12 +5,15 @@ import hashlib
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.test import override_settings
+from django.db import IntegrityError, transaction
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from accounts.models import Role
-from wallet.models import TopUp, Wallet
+from wallet import payments
+from wallet.exceptions import AmountMismatch, InvalidTopUpState
+from wallet.models import LedgerEntry, TopUp, Wallet
 
 User = get_user_model()
 D = Decimal
@@ -152,3 +155,96 @@ class TopUpCallbackTests(APITestCase):
             {}, format="json")
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()["detail"], "Unknown provider.")
+
+
+class ConfirmTopUpStateMachineTests(TestCase):
+    """Service-level tests for the hardened confirm_topup (Task 18).
+
+    View-level 4xx mapping of these exceptions is Task 21's DRF handler.
+    """
+
+    def setUp(self):
+        self.worker = User.objects.create_user(
+            username="smworker", phone="+998900000020", role=Role.WORKER,
+            password="x",
+        )
+        self.wallet = Wallet.objects.get(user=self.worker)
+        self.topup = TopUp.objects.create(
+            wallet=self.wallet, amount=D("50000"),
+            provider=TopUp.Provider.CLICK,
+        )
+
+    def _confirm(self, transaction_id="txn-1", amount=None):
+        return payments.confirm_topup(
+            self.topup,
+            provider_amount=amount if amount is not None else D("50000"),
+            transaction_id=transaction_id,
+        )
+
+    def test_confirm_marks_paid_and_credits_with_pk_reference(self):
+        topup = self._confirm()
+        self.assertEqual(topup.status, TopUp.Status.PAID)
+        self.assertEqual(topup.provider_transaction_id, "txn-1")
+        self.assertIsNotNone(topup.paid_at)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("50000.00"))
+        # Idempotency is keyed on the TopUp pk, NOT the provider txn id.
+        self.assertEqual(
+            LedgerEntry.objects.filter(
+                reference=f"topup-{self.topup.pk}").count(),
+            1,
+        )
+
+    def test_replay_same_transaction_is_noop(self):
+        self._confirm("txn-1")
+        topup = self._confirm("txn-1")  # provider retried: replay-safe
+        self.assertEqual(topup.status, TopUp.Status.PAID)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("50000.00"))
+        self.assertEqual(
+            LedgerEntry.objects.filter(
+                reference=f"topup-{self.topup.pk}").count(),
+            1,
+        )
+
+    def test_replay_with_different_transaction_rejected(self):
+        self._confirm("txn-1")
+        with self.assertRaises(InvalidTopUpState):
+            self._confirm("txn-2")
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("50000.00"))  # once only
+
+    def test_amount_mismatch_rejected(self):
+        with self.assertRaises(AmountMismatch):
+            self._confirm(amount=D("999999"))
+        self.topup.refresh_from_db()
+        self.assertEqual(self.topup.status, TopUp.Status.PENDING)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("0.00"))
+
+    def test_failed_topup_cannot_be_resurrected(self):
+        self.topup.status = TopUp.Status.FAILED
+        self.topup.save(update_fields=["status"])
+        with self.assertRaises(InvalidTopUpState):
+            self._confirm()
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("0.00"))
+
+    def test_cancelled_topup_cannot_be_resurrected(self):
+        self.topup.status = TopUp.Status.CANCELLED
+        self.topup.save(update_fields=["status"])
+        with self.assertRaises(InvalidTopUpState):
+            self._confirm()
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("0.00"))
+
+    def test_duplicate_provider_transaction_id_blocked_by_constraint(self):
+        self._confirm("dup-1")
+        other = TopUp.objects.create(
+            wallet=self.wallet, amount=D("10000"),
+            provider=TopUp.Provider.CLICK,
+        )
+        other.provider_transaction_id = "dup-1"
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                other.save(update_fields=["provider_transaction_id"])
