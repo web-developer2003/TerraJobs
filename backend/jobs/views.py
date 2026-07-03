@@ -21,6 +21,12 @@ from .serializers import (
 
 class JobViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
+    # Jobs change state only through the explicit lifecycle actions below
+    # (apply/offer/accept/start/cancel/...). Generic PATCH/PUT/DELETE would
+    # bypass the money flow, so they are disabled outright — 405 for
+    # everyone, including the owner. The @action endpoints all use POST,
+    # which stays allowed.
+    http_method_names = ["get", "post", "head", "options"]
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -51,9 +57,17 @@ class JobViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
-        if not self.request.user.is_hirer:
-            raise JobError("Only hirers can post jobs.")
-        serializer.save(hirer=self.request.user.hirer_profile)
+        # Route through the service layer so business side effects (the
+        # hirer's jobs_posted counter) actually run. The non-hirer case is
+        # already rejected with 403 in create() below.
+        # Fetch a fresh profile from the DB to avoid stale cached values on
+        # the request.user object (which can carry the pre-request snapshot).
+        from accounts.models import HirerProfile
+        hirer = HirerProfile.objects.get(user=self.request.user)
+        serializer.instance = services.post_job(
+            hirer=hirer,
+            **serializer.validated_data,
+        )
 
     def create(self, request, *args, **kwargs):
         if not request.user.is_hirer:
