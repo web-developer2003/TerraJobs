@@ -22,7 +22,8 @@ class AppBanners {
   static String? _currentId;
 
   /// Tracks which entries have already been removed so removal is idempotent.
-  /// Entries are expunged from this set after removal to avoid leaks.
+  /// Pruned on each show(): only the just-replaced entry is retained, since
+  /// only it can still receive a late dismiss-timer callback.
   static final Set<OverlayEntry> _removed = {};
 
   static void show({
@@ -42,7 +43,9 @@ class AppBanners {
     // Queue depth 1: the newest banner replaces whatever is showing.
     // Use the idempotent helper so a pending dismiss timer on the old
     // entry can never call remove() a second time on it.
-    _safeRemove(_entry);
+    final replaced = _entry;
+    _safeRemove(replaced);
+    _removed.removeWhere((e) => !identical(e, replaced));
     _entry = null;
     _currentId = id;
 
@@ -82,6 +85,9 @@ class AppBanners {
     _currentId = null;
     _removed.clear();
   }
+
+  @visibleForTesting
+  static int get removedEntryCountForTest => _removed.length;
 }
 
 class _AppBannerView extends StatefulWidget {

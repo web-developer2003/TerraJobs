@@ -134,4 +134,14 @@ void main() {
     await tester.pump(AppMotion.base + const Duration(milliseconds: 50));
     await tester.pump();
   });
+
+  testWidgets('replaced-entry guard set does not grow unboundedly',
+      (tester) async {
+    await pumpHost(tester);
+    for (var i = 0; i < 5; i++) {
+      AppBanners.show(title: 'Banner $i', id: 'b$i');
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(AppBanners.removedEntryCountForTest, lessThanOrEqualTo(1));
+  });
 }
