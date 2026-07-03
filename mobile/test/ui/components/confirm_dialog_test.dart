@@ -71,4 +71,28 @@ void main() {
     await tester.tap(find.text("Yo'q"));
     await tester.pumpAndSettle();
   });
+
+  testWidgets('barrier dismiss returns false', (tester) async {
+    bool? result;
+    await pumpOpener(tester, (context) {
+      showConfirmDialog(
+        context,
+        title: 'Confirm',
+        body: 'Are you sure?',
+        confirmLabel: 'Yes',
+        cancelLabel: 'No',
+      ).then((value) => result = value);
+    });
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm'), findsOneWidget);
+
+    // Tap the barrier (outside the dialog) to dismiss
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    expect(result, isNotNull);
+    expect(result, isFalse);
+  });
 }
