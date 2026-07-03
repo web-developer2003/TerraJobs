@@ -46,6 +46,15 @@ class NotificationsProvider extends ChangeNotifier {
     _push.stop();
   }
 
+  /// Background pause: drop the socket but KEEP the push registration —
+  /// system push is exactly what should keep working while backgrounded.
+  void pauseRealtime() {
+    _realtime.disconnect();
+  }
+
+  /// Whether the unread-count fallback poller is running (test seam).
+  bool get isPolling => _poll != null;
+
   void _onRealtimeEvent(RealtimeEvent e) {
     if (!e.isNotification) return;
 

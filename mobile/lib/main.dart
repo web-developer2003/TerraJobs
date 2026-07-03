@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'core/api_client.dart';
 import 'core/app_keys.dart';
+import 'core/lifecycle.dart';
 import 'core/token_store.dart';
 import 'providers/auth_provider.dart';
 import 'providers/jobs_provider.dart';
@@ -45,30 +46,88 @@ void main() {
   );
 }
 
-class HandsmanApp extends StatelessWidget {
+class HandsmanApp extends StatefulWidget {
   const HandsmanApp({super.key});
+
+  @override
+  State<HandsmanApp> createState() => _HandsmanAppState();
+}
+
+class _HandsmanAppState extends State<HandsmanApp> {
+  late final AppLifecycleManager _lifecycle;
+  late final AuthProvider _auth;
+  late final NotificationsProvider _notifications;
+  bool _realtimeStarted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _auth = context.read<AuthProvider>();
+    _notifications = context.read<NotificationsProvider>();
+    _lifecycle = AppLifecycleManager(onPause: _onPause, onResume: _onResume)
+      ..start();
+    _auth.addListener(_syncRealtimeToAuth);
+    _syncRealtimeToAuth();
+  }
+
+  /// Realtime + polling follow the auth state (this replaces the old
+  /// bootstrap inside HomeScreen.build).
+  void _syncRealtimeToAuth() {
+    final authed = _auth.isAuthenticated;
+    if (authed && !_realtimeStarted) {
+      _realtimeStarted = true;
+      _notifications.connectRealtime();
+      _notifications.startPolling();
+    } else if (!authed && _realtimeStarted) {
+      _realtimeStarted = false;
+      _notifications.stopPolling();
+      _notifications.pauseRealtime(); // full teardown ran in beforeLogout
+    }
+  }
+
+  void _onPause() {
+    if (!_realtimeStarted) return;
+    _notifications.stopPolling();
+    _notifications.pauseRealtime();
+  }
+
+  void _onResume() {
+    if (!_realtimeStarted) return;
+    _notifications.connectRealtime();
+    _notifications.startPolling(); // startPolling() refreshes unread now
+  }
+
+  @override
+  void dispose() {
+    _auth.removeListener(_syncRealtimeToAuth);
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final themeMode = context.watch<ThemeProvider>().mode;
-    return MaterialApp(
-      title: 'Handsman',
-      debugShowCheckedModeBanner: false,
-      navigatorKey: navigatorKey,
-      scaffoldMessengerKey: scaffoldMessengerKey,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: themeMode,
-      home: const _Root(),
-      // Lets the live-notification banner deep-link into a job from anywhere.
-      onGenerateRoute: (settings) {
-        if (settings.name == '/job' && settings.arguments is int) {
-          return MaterialPageRoute(
-            builder: (_) => JobDetailScreen(jobId: settings.arguments as int),
-          );
-        }
-        return null;
-      },
+    return Provider<AppLifecycleManager>.value(
+      value: _lifecycle,
+      child: MaterialApp(
+        title: 'Handsman',
+        debugShowCheckedModeBanner: false,
+        navigatorKey: navigatorKey,
+        scaffoldMessengerKey: scaffoldMessengerKey,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: themeMode,
+        home: const _Root(),
+        // Lets the live-notification banner deep-link into a job from anywhere.
+        onGenerateRoute: (settings) {
+          if (settings.name == '/job' && settings.arguments is int) {
+            return MaterialPageRoute(
+              builder: (_) => JobDetailScreen(jobId: settings.arguments as int),
+            );
+          }
+          return null;
+        },
+      ),
     );
   }
 }

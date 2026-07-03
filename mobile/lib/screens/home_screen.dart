@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/lifecycle.dart';
 import '../core/realtime.dart';
 import '../providers/auth_provider.dart';
 import '../providers/jobs_provider.dart';
@@ -22,24 +23,11 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
-  bool _pollingStarted = false;
 
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user!;
     final isWorker = user.isWorker;
-
-    if (!_pollingStarted) {
-      _pollingStarted = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          final notifications = context.read<NotificationsProvider>();
-          // Live websocket for instant updates + pop-ups; polling is a fallback.
-          notifications.connectRealtime();
-          notifications.startPolling();
-        }
-      });
-    }
 
     final pages = <Widget>[
       isWorker ? const _FeedTab() : const _MyJobsTab(role: 'hirer'),
@@ -98,6 +86,7 @@ class _FeedTab extends StatefulWidget {
 
 class _FeedTabState extends State<_FeedTab> {
   StreamSubscription<RealtimeEvent>? _rtSub;
+  StreamSubscription<void>? _resumeSub;
 
   @override
   void initState() {
@@ -111,12 +100,17 @@ class _FeedTabState extends State<_FeedTab> {
           context.read<JobsProvider>().loadFeed();
         }
       });
+      // Data may have gone stale while the app was backgrounded.
+      _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
+        if (mounted) context.read<JobsProvider>().loadFeed();
+      });
     });
   }
 
   @override
   void dispose() {
     _rtSub?.cancel();
+    _resumeSub?.cancel();
     super.dispose();
   }
 
@@ -157,6 +151,7 @@ class _MyJobsTab extends StatefulWidget {
 
 class _MyJobsTabState extends State<_MyJobsTab> {
   StreamSubscription<RealtimeEvent>? _rtSub;
+  StreamSubscription<void>? _resumeSub;
 
   @override
   void initState() {
@@ -169,12 +164,16 @@ class _MyJobsTabState extends State<_MyJobsTab> {
           context.read<JobsProvider>().loadMyJobs(widget.role);
         }
       });
+      _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
+        if (mounted) context.read<JobsProvider>().loadMyJobs(widget.role);
+      });
     });
   }
 
   @override
   void dispose() {
     _rtSub?.cancel();
+    _resumeSub?.cancel();
     super.dispose();
   }
 
