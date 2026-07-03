@@ -153,5 +153,43 @@ void main() {
         throwsA(isA<NetworkException>()),
       );
     });
+
+    test(
+        'refresh throws (network error) → error propagates; later request can '
+        'still refresh (completer was reset)', () async {
+      final tokens = FakeTokenStore()
+        ..accessToken = 'old'
+        ..refreshToken = 'r1';
+      var refreshShouldFail = true;
+      final api = ApiClient(tokens, client: MockClient((request) async {
+        if (request.url.path == '/api/auth/token/refresh/') {
+          if (refreshShouldFail) {
+            throw http.ClientException('refresh network down');
+          }
+          // Success case: return valid refresh response
+          return http.Response(jsonEncode({'access': 'new'}), 200);
+        }
+        // Non-refresh requests
+        if (request.headers['Authorization'] == 'Bearer old') {
+          return http.Response(jsonEncode({'detail': 'expired'}), 401);
+        }
+        return http.Response(jsonEncode({'ok': true}), 200);
+      }));
+
+      // Phase 1: request triggers 401, refresh throws NetworkException.
+      // Verify the error propagates to the caller.
+      await expectLater(
+        api.get('/me/'),
+        throwsA(isA<NetworkException>()
+            .having((e) => e.message, 'message', contains('refresh network'))),
+      );
+
+      // Phase 2: flip the refresh mock to succeed, issue another request.
+      // If _refreshCompleter was NOT reset, this would hang/fail. Since it IS
+      // reset in the finally block, the new 401 can trigger a fresh refresh.
+      refreshShouldFail = false;
+      expect(await api.get('/me/'), {'ok': true});
+      expect(tokens.accessToken, 'new');
+    });
   });
 }

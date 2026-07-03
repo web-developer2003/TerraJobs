@@ -220,12 +220,12 @@ class ApiClient {
         // Guard against non-String access values (e.g. int) that would throw
         // an untyped TypeError on the cast — treat them as a failed refresh.
         if (access is! String) return false;
+        final rotated = data['refresh'];
         await tokens.save(
           access: access,
           // SimpleJWT with ROTATE_REFRESH_TOKENS returns a new refresh token;
           // persist it, otherwise keep the current one.
-          refresh: (data['refresh'] is String ? data['refresh'] : refresh)
-              as String,
+          refresh: rotated is String ? rotated : refresh,
         );
         return true;
       } on FormatException {
