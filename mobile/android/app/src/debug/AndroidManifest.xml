@@ -4,4 +4,11 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- DEBUG-ONLY overlay: allow cleartext HTTP to the local Django server
+         (emulator 10.0.2.2 / Mac LAN IP). The manifest merger adds these
+         attributes to the main manifest's <application> for debug builds
+         only; release builds keep Android's default cleartext block. -->
+    <application
+        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config" />
 </manifest>

@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Network access for the API + websockets (release builds have no
+         permissions at all without this — debug only inherits INTERNET from
+         the debug overlay manifest). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13+ notification permission; requested at runtime in Phase C. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="handsman"
         android:name="${applicationName}"

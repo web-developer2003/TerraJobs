@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DEBUG BUILDS ONLY (lives in the debug source set; never merged into
+     release). Allows plain-HTTP traffic to the local Django dev server.
+     base-config permits cleartext to ANY host in debug, so a physical
+     phone can reach http://<your-Mac-LAN-IP>:8000 without editing this
+     file; the domain-config below documents the standard emulator host. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- Android emulator's alias for the host machine: -->
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <!-- Optionally pin your Mac's LAN IP here (tighter than base-config),
+             e.g. <domain includeSubdomains="false">192.168.1.42</domain> -->
+    </domain-config>
+</network-security-config>
