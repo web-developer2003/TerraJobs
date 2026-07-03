@@ -15,11 +15,17 @@ export 'api_exception.dart';
 /// once on a 401 before retrying the request. Every failure surfaces as a
 /// typed [ApiException] subclass (see api_exception.dart).
 class ApiClient {
-  ApiClient(this.tokens, {http.Client? client})
-      : _client = client ?? http.Client();
+  ApiClient(
+    this.tokens, {
+    http.Client? client,
+    this.timeout = const Duration(seconds: 15),
+  }) : _client = client ?? http.Client();
 
   final TokenStore tokens;
   final http.Client _client;
+
+  /// Per-request deadline. Injectable so tests can use a tiny value.
+  final Duration timeout;
 
   Map<String, String> _headers({bool json = true}) => {
         if (json) 'Content-Type': 'application/json',
@@ -45,36 +51,54 @@ class ApiClient {
             headers: _headers(), body: jsonEncode(body ?? {})),
       );
 
+  Future<dynamic> delete(String path) => _send(
+        () => _client.delete(_uri(path), headers: _headers()),
+      );
+
   /// Multipart upload (proof photos). Works on web AND native because XFile
   /// abstracts away the dart:io File and we only use readAsBytes().
+  ///
+  /// The request is rebuilt inside [_send]'s retry closure because a
+  /// MultipartRequest cannot be sent twice — this gives uploads the same
+  /// 401-refresh-retry behaviour as every other call.
   Future<dynamic> uploadFiles(
     String path,
     List<XFile> files, {
     String field = 'images',
     Map<String, String>? fields,
   }) async {
-    final request = http.MultipartRequest('POST', _uri(path))
-      ..headers.addAll(_headers(json: false));
-    fields?.forEach((k, v) => request.fields[k] = v);
+    // Read the payload once, up front.
+    final parts = <({List<int> bytes, String name, MediaType type})>[];
     for (final f in files) {
       final bytes = await f.readAsBytes();
       final mime = f.mimeType ?? 'application/octet-stream';
-      final parts = mime.split('/');
-      request.files.add(http.MultipartFile.fromBytes(
-        field,
-        bytes,
-        filename: f.name,
-        contentType: parts.length == 2
-            ? MediaType(parts[0], parts[1])
+      final split = mime.split('/');
+      parts.add((
+        bytes: bytes,
+        name: f.name,
+        type: split.length == 2
+            ? MediaType(split[0], split[1])
             : MediaType('application', 'octet-stream'),
       ));
     }
-    // TODO(task-11): route through _send for 401-refresh-retry
-    final resp = await _guard(() async {
+
+    Future<http.Response> sendOnce() async {
+      final request = http.MultipartRequest('POST', _uri(path))
+        ..headers.addAll(_headers(json: false)); // fresh token on retry
+      fields?.forEach((k, v) => request.fields[k] = v);
+      for (final p in parts) {
+        request.files.add(http.MultipartFile.fromBytes(
+          field,
+          p.bytes,
+          filename: p.name,
+          contentType: p.type,
+        ));
+      }
       final streamed = await _client.send(request);
       return http.Response.fromStream(streamed);
-    });
-    return _decode(resp);
+    }
+
+    return _send(sendOnce);
   }
 
   /// Maps transport-level failures to typed exceptions. Web-safe: catches
@@ -83,7 +107,9 @@ class ApiClient {
   Future<http.Response> _guard(
       Future<http.Response> Function() request) async {
     try {
-      return await request();
+      return await request().timeout(timeout);
+    } on TimeoutException {
+      throw const ApiTimeoutException('Request timed out');
     } on http.ClientException catch (e) {
       throw NetworkException(e.message);
     } on ApiException {
@@ -155,23 +181,51 @@ class ApiClient {
         statusCode: resp.statusCode);
   }
 
-  Future<bool> _refresh() async {
-    if (tokens.refreshToken == null) return false;
-    // _guard maps a network failure during refresh to NetworkException,
-    // which propagates: a transient outage must NOT kill the session.
+  Completer<bool>? _refreshCompleter;
+
+  /// Single-flight: concurrent 401s share one in-flight refresh request.
+  Future<bool> _refresh() {
+    final inFlight = _refreshCompleter;
+    if (inFlight != null) return inFlight.future;
+    final completer = Completer<bool>();
+    _refreshCompleter = completer;
+    () async {
+      try {
+        completer.complete(await _doRefresh());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      } finally {
+        _refreshCompleter = null;
+      }
+    }();
+    return completer.future;
+  }
+
+  Future<bool> _doRefresh() async {
+    final refresh = tokens.refreshToken;
+    if (refresh == null) return false;
+    // _guard maps a network failure / timeout during refresh to a typed
+    // exception which propagates: a transient outage must NOT kill the
+    // session.
     final resp = await _guard(() => _client.post(
           _uri('/auth/token/refresh/'),
           headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'refresh': tokens.refreshToken}),
+          body: jsonEncode({'refresh': refresh}),
         ));
     if (resp.statusCode == 200) {
       try {
         final data = jsonDecode(resp.body);
-        final access = data is Map ? data['access'] : null;
-        if (access == null) return false;
+        if (data is! Map) return false;
+        final access = data['access'];
+        // Guard against non-String access values (e.g. int) that would throw
+        // an untyped TypeError on the cast — treat them as a failed refresh.
+        if (access is! String) return false;
         await tokens.save(
-          access: access as String,
-          refresh: tokens.refreshToken!,
+          access: access,
+          // SimpleJWT with ROTATE_REFRESH_TOKENS returns a new refresh token;
+          // persist it, otherwise keep the current one.
+          refresh: (data['refresh'] is String ? data['refresh'] : refresh)
+              as String,
         );
         return true;
       } on FormatException {
