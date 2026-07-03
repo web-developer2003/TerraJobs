@@ -1,0 +1,104 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:handsman/core/api_client.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import '../helpers/test_stubs.dart';
+
+void main() {
+  ApiClient apiWith(MockClient client) =>
+      ApiClient(FakeTokenStore()..accessToken = 't', client: client);
+
+  group('ApiClient error mapping', () {
+    test('DRF {detail: ...} body becomes ApiRequestException with message',
+        () async {
+      final api = apiWith(MockClient((_) async =>
+          http.Response(jsonEncode({'detail': 'Not found.'}), 404)));
+      await expectLater(
+        api.get('/jobs/999/'),
+        throwsA(isA<ApiRequestException>()
+            .having((e) => e.message, 'message', 'Not found.')
+            .having((e) => e.statusCode, 'statusCode', 404)),
+      );
+    });
+
+    test('DRF field-error map becomes ValidationException with fieldErrors',
+        () async {
+      final api = apiWith(MockClient((_) async => http.Response(
+          jsonEncode({
+            'phone': ['This field is required.'],
+            'password': ['Too short.'],
+          }),
+          400)));
+      await expectLater(
+        api.post('/auth/register/', body: {}),
+        throwsA(isA<ValidationException>()
+            .having((e) => e.fieldErrors['phone'], 'phone errors',
+                ['This field is required.'])
+            .having((e) => e.fieldErrors['password'], 'password errors',
+                ['Too short.'])
+            .having((e) => e.statusCode, 'statusCode', 400)),
+      );
+    });
+
+    test('non-JSON 502 HTML body becomes ServerException', () async {
+      final api = apiWith(MockClient((_) async =>
+          http.Response('<html><body>Bad gateway</body></html>', 502)));
+      await expectLater(
+        api.get('/jobs/'),
+        throwsA(isA<ServerException>()
+            .having((e) => e.statusCode, 'statusCode', 502)),
+      );
+    });
+
+    test('5xx JSON body still becomes ServerException', () async {
+      final api = apiWith(MockClient((_) async =>
+          http.Response(jsonEncode({'detail': 'boom'}), 500)));
+      await expectLater(
+          api.get('/jobs/'), throwsA(isA<ServerException>()));
+    });
+
+    test('network throw becomes NetworkException', () async {
+      final api = apiWith(MockClient(
+          (_) async => throw http.ClientException('Connection refused')));
+      await expectLater(
+          api.get('/jobs/'), throwsA(isA<NetworkException>()));
+    });
+
+    test('401 with failed refresh becomes AuthException and clears tokens',
+        () async {
+      final tokens = FakeTokenStore()
+        ..accessToken = 'dead'
+        ..refreshToken = 'dead-r';
+      final api = ApiClient(tokens, client: MockClient((request) async {
+        if (request.url.path == '/api/auth/token/refresh/') {
+          return http.Response(
+              jsonEncode({'detail': 'Token is invalid'}), 401);
+        }
+        return http.Response(jsonEncode({'detail': 'auth required'}), 401);
+      }));
+      await expectLater(api.get('/me/'), throwsA(isA<AuthException>()));
+      expect(tokens.accessToken, isNull);
+      expect(tokens.refreshToken, isNull);
+    });
+
+    test('401 then successful refresh retries and succeeds', () async {
+      final tokens = FakeTokenStore()
+        ..accessToken = 'old'
+        ..refreshToken = 'r1';
+      final api = ApiClient(tokens, client: MockClient((request) async {
+        if (request.url.path == '/api/auth/token/refresh/') {
+          return http.Response(jsonEncode({'access': 'new'}), 200);
+        }
+        if (request.headers['Authorization'] == 'Bearer old') {
+          return http.Response(jsonEncode({'detail': 'expired'}), 401);
+        }
+        return http.Response(jsonEncode({'ok': true}), 200);
+      }));
+      expect(await api.get('/me/'), {'ok': true});
+      expect(tokens.accessToken, 'new');
+    });
+  });
+}
