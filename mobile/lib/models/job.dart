@@ -70,6 +70,9 @@ class Job {
   bool get isPosted => status == 'posted';
   bool get isCompleted => status == 'completed';
 
+  @override
+  String toString() => 'Job(#$id "$title" $status, $days d, $city)';
+
   factory Job.fromJson(Map<String, dynamic> j) => Job(
         id: j['id'],
         title: j['title'] ?? '',

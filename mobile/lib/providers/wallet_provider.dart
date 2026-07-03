@@ -7,20 +7,40 @@ class WalletProvider extends ChangeNotifier {
   WalletProvider(this.api);
   final ApiClient api;
 
-  Wallet? wallet;
+  Wallet? wallet; // stays null until the first successful load — no fake zero
   List<LedgerEntry> ledger = [];
 
+  bool _loading = false;
+  String? _error;
+
+  bool get loading => _loading;
+  String? get error => _error;
+
   Future<void> load() async {
-    final data = await api.get('/wallet/');
-    wallet = Wallet.fromJson(data);
+    _loading = true;
+    _error = null;
     notifyListeners();
+    try {
+      final data = await api.get('/wallet/');
+      wallet = Wallet.fromJson(data);
+    } on ApiException catch (e) {
+      _error = e.message;
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> loadLedger() async {
-    final data = await api.get('/wallet/ledger/');
-    final results = data is Map ? (data['results'] ?? []) : data;
-    ledger = (results as List).map((e) => LedgerEntry.fromJson(e)).toList();
-    notifyListeners();
+    try {
+      final data = await api.get('/wallet/ledger/');
+      final results = data is Map ? (data['results'] ?? []) : data;
+      ledger = (results as List).map((e) => LedgerEntry.fromJson(e)).toList();
+    } on ApiException catch (e) {
+      _error = e.message;
+    } finally {
+      notifyListeners();
+    }
   }
 
   /// Returns the provider payment URL the app should open to complete payment.

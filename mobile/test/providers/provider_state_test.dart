@@ -1,0 +1,89 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:handsman/core/api_client.dart';
+import 'package:handsman/models/notification.dart';
+import 'package:handsman/providers/jobs_provider.dart';
+import 'package:handsman/providers/wallet_provider.dart';
+
+import '../helpers/test_stubs.dart';
+
+/// ApiClient stub whose every GET fails — exercises the error paths.
+class _ThrowingApi extends ApiClient {
+  _ThrowingApi() : super(FakeTokenStore());
+
+  @override
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async =>
+      throw const ServerException('boom', statusCode: 500);
+}
+
+void main() {
+  group('JobsProvider per-list state', () {
+    test('loadFeed failure: spinner off, error recorded, no throw', () async {
+      final jobs = JobsProvider(_ThrowingApi());
+      await jobs.loadFeed(); // must complete normally
+      expect(jobs.feedLoading, isFalse);
+      expect(jobs.feedError, 'boom');
+      expect(jobs.feed, isEmpty);
+    });
+
+    test('loadMyJobs failure: spinner off, error recorded, no throw',
+        () async {
+      final jobs = JobsProvider(_ThrowingApi());
+      await jobs.loadMyJobs('hirer');
+      expect(jobs.myJobsLoading, isFalse);
+      expect(jobs.myJobsError, 'boom');
+      expect(jobs.myJobs, isEmpty);
+    });
+
+    test('loadCategories failure is swallowed (categories are cosmetic)',
+        () async {
+      final jobs = JobsProvider(_ThrowingApi());
+      await jobs.loadCategories();
+      expect(jobs.categories, isEmpty);
+    });
+
+    test('errors clear on the next attempt', () async {
+      final jobs = JobsProvider(_ThrowingApi());
+      await jobs.loadFeed();
+      expect(jobs.feedError, 'boom');
+      // A second call resets the error before fetching.
+      final future = jobs.loadFeed();
+      expect(jobs.feedError, isNull);
+      expect(jobs.feedLoading, isTrue);
+      await future;
+    });
+  });
+
+  group('WalletProvider state', () {
+    test('load failure: wallet stays null (no fake zero), error set',
+        () async {
+      final wp = WalletProvider(_ThrowingApi());
+      await wp.load();
+      expect(wp.loading, isFalse);
+      expect(wp.error, 'boom');
+      expect(wp.wallet, isNull);
+    });
+  });
+
+  group('AppNotification.copyWith', () {
+    test('preserves every field and sets readAt', () {
+      final created = DateTime(2026, 7, 1, 12);
+      final n = AppNotification(
+        id: 7,
+        title: 'Offer',
+        body: 'You got an offer',
+        data: const {'type': 'offer', 'job_id': 3},
+        createdAt: created,
+      );
+      final readAt = DateTime(2026, 7, 2, 9);
+      final read = n.copyWith(readAt: readAt);
+      expect(read.id, 7);
+      expect(read.title, 'Offer');
+      expect(read.body, 'You got an offer');
+      expect(read.data, {'type': 'offer', 'job_id': 3});
+      expect(read.createdAt, created);
+      expect(read.readAt, readAt);
+      expect(read.isRead, isTrue);
+      expect(n.readAt, isNull, reason: 'copyWith must not mutate');
+    });
+  });
+}

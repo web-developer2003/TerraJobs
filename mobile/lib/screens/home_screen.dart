@@ -187,16 +187,18 @@ class _MyJobsTabState extends State<_MyJobsTab> {
       ),
       body: RefreshIndicator(
         onRefresh: () => jobs.loadMyJobs(widget.role),
-        child: jobs.myJobs.isEmpty
-            ? const _Empty(text: 'Nothing here yet.')
-            : ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: jobs.myJobs.length,
-                itemBuilder: (_, i) => JobCard(
-                  job: jobs.myJobs[i],
-                  onTap: () => _open(context, jobs.myJobs[i].id),
-                ),
-              ),
+        child: jobs.myJobsLoading && jobs.myJobs.isEmpty
+            ? const Center(child: CircularProgressIndicator())
+            : jobs.myJobs.isEmpty
+                ? const _Empty(text: 'Nothing here yet.')
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: jobs.myJobs.length,
+                    itemBuilder: (_, i) => JobCard(
+                      job: jobs.myJobs[i],
+                      onTap: () => _open(context, jobs.myJobs[i].id),
+                    ),
+                  ),
       ),
     );
   }

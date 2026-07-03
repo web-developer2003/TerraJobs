@@ -106,6 +106,9 @@ class AppUser {
   bool get isWorker => role == 'worker';
   bool get isHirer => role == 'hirer';
 
+  @override
+  String toString() => 'AppUser(#$id $role $phone)';
+
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
         id: j['id'],
         phone: j['phone'] ?? '',

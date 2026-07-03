@@ -12,30 +12,62 @@ class JobsProvider extends ChangeNotifier {
   List<Job> feed = [];
   List<Job> myJobs = [];
   List<Category> categories = [];
-  bool loading = false;
+
+  bool _feedLoading = false;
+  bool _myJobsLoading = false;
+  String? _feedError;
+  String? _myJobsError;
+
+  bool get feedLoading => _feedLoading;
+  bool get myJobsLoading => _myJobsLoading;
+  String? get feedError => _feedError;
+  String? get myJobsError => _myJobsError;
+
+  /// Legacy alias for the feed spinner (kept until screens migrate).
+  bool get loading => _feedLoading;
 
   Future<void> loadCategories() async {
-    final data = await api.get('/categories/');
-    categories = (data as List).map((c) => Category.fromJson(c)).toList();
-    notifyListeners();
+    try {
+      final data = await api.get('/categories/');
+      categories = (data as List).map((c) => Category.fromJson(c)).toList();
+    } on ApiException {
+      // Categories are decorative — keep whatever we already have.
+    } finally {
+      notifyListeners();
+    }
   }
 
   Future<void> loadFeed({int? category, String? city}) async {
-    loading = true;
+    _feedLoading = true;
+    _feedError = null;
     notifyListeners();
-    final data = await api.get('/jobs/', query: {
-      if (category != null) 'category': category,
-      if (city != null && city.isNotEmpty) 'city': city,
-    });
-    feed = _parseList(data);
-    loading = false;
-    notifyListeners();
+    try {
+      final data = await api.get('/jobs/', query: {
+        if (category != null) 'category': category,
+        if (city != null && city.isNotEmpty) 'city': city,
+      });
+      feed = _parseList(data);
+    } on ApiException catch (e) {
+      _feedError = e.message;
+    } finally {
+      _feedLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> loadMyJobs(String role) async {
-    final data = await api.get('/jobs/', query: {'mine': role});
-    myJobs = _parseList(data);
+    _myJobsLoading = true;
+    _myJobsError = null;
     notifyListeners();
+    try {
+      final data = await api.get('/jobs/', query: {'mine': role});
+      myJobs = _parseList(data);
+    } on ApiException catch (e) {
+      _myJobsError = e.message;
+    } finally {
+      _myJobsLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<Job> loadJob(int id) async {

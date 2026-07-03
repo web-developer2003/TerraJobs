@@ -10,6 +10,10 @@ class Wallet {
   final double total;
   final bool meetsMinimum;
 
+  @override
+  String toString() =>
+      'Wallet(available=$available reserved=$reserved total=$total)';
+
   factory Wallet.fromJson(Map<String, dynamic> j) => Wallet(
         available: double.tryParse('${j['available']}') ?? 0,
         reserved: double.tryParse('${j['reserved']}') ?? 0,

@@ -140,36 +140,20 @@ class NotificationsProvider extends ChangeNotifier {
 
   Future<void> markRead(int id) async {
     await api.post('/notifications/$id/read/');
-    items = items
-        .map((n) => n.id == id
-            ? AppNotification(
-                id: n.id,
-                title: n.title,
-                body: n.body,
-                data: n.data,
-                createdAt: n.createdAt,
-                readAt: n.readAt ?? DateTime.now(),
-              )
-            : n)
-        .toList();
+    items = [
+      for (final n in items)
+        n.id == id && !n.isRead ? n.copyWith(readAt: DateTime.now()) : n,
+    ];
     if (unread > 0) unread -= 1;
     notifyListeners();
   }
 
   Future<void> markAllRead() async {
     await api.post('/notifications/read-all/');
-    items = items
-        .map((n) => n.isRead
-            ? n
-            : AppNotification(
-                id: n.id,
-                title: n.title,
-                body: n.body,
-                data: n.data,
-                createdAt: n.createdAt,
-                readAt: DateTime.now(),
-              ))
-        .toList();
+    items = [
+      for (final n in items)
+        n.isRead ? n : n.copyWith(readAt: DateTime.now()),
+    ];
     unread = 0;
     notifyListeners();
   }
