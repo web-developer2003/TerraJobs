@@ -26,6 +26,27 @@
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<!-- ============================================================== -->
+		<!-- DEV-ONLY ATS EXCEPTION.                                        -->
+		<!-- NSAllowsArbitraryLoads=true lets the app talk to the local     -->
+		<!-- Django server over plain http://<Mac-LAN-IP>:8000 during        -->
+		<!-- development. It disables App Transport Security globally.      -->
+		<!-- REMOVE THIS WHOLE NSAppTransportSecurity DICT BEFORE APP STORE -->
+		<!-- SUBMISSION — tracked in docs/RELEASE_CHECKLIST.md.              -->
+		<!-- (Xcode's plist editor may strip XML comments if it rewrites    -->
+		<!-- this file — the checklist doc is the durable reminder.)         -->
+		<!-- ============================================================== -->
+		<key>NSAppTransportSecurity</key>
+		<dict>
+			<key>NSAllowsArbitraryLoads</key>
+			<true/>
+		</dict>
+		<key>NSCameraUsageDescription</key>
+		<string>Ish natijasini tasdiqlash uchun rasm olishga ruxsat kerak</string>
+		<key>NSLocalNetworkUsageDescription</key>
+		<string>Dastur ishlab chiqish rejimida lokal tarmoqdagi serverga ulanish uchun ruxsat kerak</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Ish natijasi rasmini galereyadan tanlash uchun ruxsat kerak</string>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>
