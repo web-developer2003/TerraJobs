@@ -25,6 +25,8 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.4   # generates Android/iOS launcher icons
+  flutter_native_splash: ^2.4.6     # generates native splash for both modes
 
 flutter:
   uses-material-design: true
@@ -32,3 +34,22 @@ flutter:
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope.ttf
+
+# --- brand asset generators (inputs rendered by scripts/render_brand_assets.py) ---
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/brand/app_icon.png"
+
+flutter_native_splash:
+  color: "#EEF2F6"        # light pageBackground token
+  color_dark: "#0E0B24"   # dark pageBackground token
+  image: assets/brand/splash_logo.png
+  image_dark: assets/brand/splash_logo.png
+  web: false
+  android_12:
+    color: "#EEF2F6"
+    color_dark: "#0E0B24"
+    image: assets/brand/splash_logo.png
+    image_dark: assets/brand/splash_logo.png
