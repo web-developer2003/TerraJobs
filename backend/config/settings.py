@@ -202,6 +202,14 @@ FIREBASE_CREDENTIALS = env("FIREBASE_CREDENTIALS", "") or None
 # Base URL used to build payment return links (Click/Payme). Override in env.
 PAYMENT_RETURN_BASE = env("PAYMENT_RETURN_BASE", "http://127.0.0.1:8000")
 
+# --- Payment provider callbacks (Click / Payme) --------------------------
+# Signing keys from each provider's merchant cabinet. Both default to empty;
+# while BOTH are empty the top-up callback endpoint is disabled entirely and
+# answers 503, so payments cannot go live by accident (spec §11, §15).
+CLICK_SECRET_KEY = env("CLICK_SECRET_KEY", "")
+PAYME_MERCHANT_KEY = env("PAYME_MERCHANT_KEY", "")
+PAYMENT_CALLBACKS_ENABLED = bool(CLICK_SECRET_KEY or PAYME_MERCHANT_KEY)
+
 # --- Handsman business rules -------------------------------------------
 # All money values are in UZS (Uzbek so'm), stored as integer-valued Decimals.
 HANDSMAN = {

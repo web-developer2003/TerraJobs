@@ -14,6 +14,10 @@ provider — implement them with the official docs or the `paytechuz` library
 (https://pay-tech.uz). The functions below define the seams and a safe,
 idempotent crediting path; the provider-specific bits are marked TODO.
 """
+import base64
+import binascii
+import hashlib
+import hmac
 from decimal import Decimal
 
 from django.conf import settings
@@ -43,6 +47,66 @@ def _build_payment_url(topup: TopUp) -> str:
     """
     base = getattr(settings, "PAYMENT_RETURN_BASE", "https://example.com")
     return f"{base}/pay/{topup.provider}/{topup.id}/"
+
+
+def verify_click_signature(payload: dict) -> bool:
+    """Verify a Click SHOP-API callback `sign_string`.
+
+    Per the Click SHOP-API spec the signature is:
+
+        md5(click_trans_id + service_id + SECRET_KEY + merchant_trans_id
+            [+ merchant_prepare_id] + amount + action + sign_time)
+
+    `merchant_prepare_id` participates only in the *complete* (action=1)
+    request after a prepare step issued one; it is included whenever the
+    provider sent it. Returns False for missing/malformed fields or an unset
+    key — the caller answers 403.
+    """
+    secret = settings.CLICK_SECRET_KEY
+    if not secret:
+        return False
+    try:
+        parts = [
+            str(payload["click_trans_id"]),
+            str(payload["service_id"]),
+            secret,
+            str(payload["merchant_trans_id"]),
+        ]
+        prepare_id = payload.get("merchant_prepare_id")
+        if prepare_id not in (None, ""):
+            parts.append(str(prepare_id))
+        parts += [
+            str(payload["amount"]),
+            str(payload["action"]),
+            str(payload["sign_time"]),
+        ]
+        provided = str(payload["sign_string"])
+    except (KeyError, TypeError):
+        return False
+    expected = hashlib.md5("".join(parts).encode()).hexdigest()
+    return hmac.compare_digest(expected, provided.lower())
+
+
+def verify_payme_signature(auth_header: str) -> bool:
+    """Verify a Payme merchant-API request.
+
+    Payme authenticates every merchant-API call with HTTP Basic auth where
+    the password is the merchant key (login is conventionally "Paycom").
+    Returns False on any missing/malformed header or an unset key — the
+    caller answers 403.
+    """
+    key = settings.PAYME_MERCHANT_KEY
+    if not key or not auth_header:
+        return False
+    scheme, _, encoded = auth_header.partition(" ")
+    if scheme.lower() != "basic" or not encoded.strip():
+        return False
+    try:
+        decoded = base64.b64decode(encoded.strip()).decode("utf-8")
+    except (binascii.Error, ValueError, UnicodeDecodeError):
+        return False
+    _login, _, password = decoded.partition(":")
+    return hmac.compare_digest(password, key)
 
 
 def confirm_topup(*, provider_transaction_id: str, topup_id=None,

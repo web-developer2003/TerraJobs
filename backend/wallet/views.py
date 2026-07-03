@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import generics, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -7,7 +8,7 @@ from rest_framework.views import APIView
 from accounts.permissions import IsWorker
 
 from . import payments
-from .models import LedgerEntry, Wallet
+from .models import LedgerEntry, TopUp, Wallet
 from .serializers import (
     LedgerEntrySerializer,
     TopUpCreateSerializer,
@@ -50,13 +51,34 @@ class TopUpCreateView(APIView):
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def topup_callback(request, provider):
-    """Provider payment callback. MUST verify the provider signature before
-    trusting it — see payments.py TODOs. This view wires the seam.
+    """Provider payment callback.
+
+    Hard-disabled (503) until provider signing keys are configured via env;
+    when enabled, the provider signature is verified before anything in the
+    payload is trusted.
     """
-    # TODO(phase 2): verify request authenticity per provider before crediting.
-    txn_id = request.data.get("transaction_id") or request.data.get("id")
-    topup_id = request.data.get("topup_id")
-    if not txn_id:
+    if not settings.PAYMENT_CALLBACKS_ENABLED:
+        return Response({"detail": "Payment callbacks are not configured."},
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    if provider == TopUp.Provider.CLICK:
+        if not payments.verify_click_signature(request.data):
+            return Response({"detail": "Invalid signature."},
+                            status=status.HTTP_403_FORBIDDEN)
+        txn_id = request.data.get("click_trans_id")
+        topup_id = request.data.get("merchant_trans_id")
+    elif provider == TopUp.Provider.PAYME:
+        auth_header = request.headers.get("Authorization", "")
+        if not payments.verify_payme_signature(auth_header):
+            return Response({"detail": "Invalid signature."},
+                            status=status.HTTP_403_FORBIDDEN)
+        txn_id = request.data.get("transaction_id") or request.data.get("id")
+        topup_id = request.data.get("topup_id")
+    else:
+        return Response({"detail": "Unknown provider."},
+                        status=status.HTTP_400_BAD_REQUEST)
+
+    if not txn_id or not topup_id:
         return Response({"detail": "missing transaction id"},
                         status=status.HTTP_400_BAD_REQUEST)
     topup = payments.confirm_topup(
