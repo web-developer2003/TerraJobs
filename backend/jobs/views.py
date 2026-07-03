@@ -1,5 +1,6 @@
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -66,7 +67,6 @@ class JobViewSet(viewsets.ModelViewSet):
         # Fetch a fresh profile from the DB to avoid stale cached values on
         # the request.user object (which can carry the pre-request snapshot).
         from accounts.models import HirerProfile
-        from rest_framework.exceptions import PermissionDenied
         try:
             hirer = HirerProfile.objects.get(user=self.request.user)
         except HirerProfile.DoesNotExist:

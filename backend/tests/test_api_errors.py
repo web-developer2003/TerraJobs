@@ -54,6 +54,10 @@ class HandlerMappingTests(SimpleTestCase):
         resp = custom_exception_handler(NotFound(), context={})
         self.assertEqual(resp.status_code, 404)
 
+    def test_unknown_exception_returns_none(self):
+        resp = custom_exception_handler(ValueError("oops"), context={})
+        self.assertIsNone(resp)
+
 
 class DomainErrorApiTests(APITestCase):
     def setUp(self):
