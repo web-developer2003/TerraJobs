@@ -1,6 +1,5 @@
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -8,7 +7,6 @@ from rest_framework.views import APIView
 from accounts.permissions import IsHirer, IsWorker
 
 from . import services
-from .exceptions import JobError
 from .models import Job, JobApplication, JobDay, JobPhoto, JobStatus
 from .serializers import (
     JobApplicationSerializer,
@@ -28,6 +26,10 @@ class JobViewSet(viewsets.ModelViewSet):
     # everyone, including the owner. The @action endpoints all use POST,
     # which stays allowed.
     http_method_names = ["get", "post", "head", "options"]
+
+    # JobError (and the wallet domain errors) raised by the service layer are
+    # translated to 4xx JSON by config.exception_handler — no per-action
+    # try/except needed here.
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -64,6 +66,7 @@ class JobViewSet(viewsets.ModelViewSet):
         # Fetch a fresh profile from the DB to avoid stale cached values on
         # the request.user object (which can carry the pre-request snapshot).
         from accounts.models import HirerProfile
+        from rest_framework.exceptions import PermissionDenied
         try:
             hirer = HirerProfile.objects.get(user=self.request.user)
         except HirerProfile.DoesNotExist:
@@ -83,13 +86,12 @@ class JobViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], permission_classes=[IsWorker])
     def apply(self, request, pk=None):
         job = self.get_object()
-        try:
-            application = services.apply_to_job(
-                job=job, worker_profile=request.user.worker_profile,
-                message=request.data.get("message", ""),
-            )
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        from accounts.models import WorkerProfile
+        worker_profile = WorkerProfile.objects.get(user=request.user)
+        application = services.apply_to_job(
+            job=job, worker_profile=worker_profile,
+            message=request.data.get("message", ""),
+        )
         return Response(JobApplicationSerializer(application).data,
                         status=status.HTTP_201_CREATED)
 
@@ -116,15 +118,13 @@ class JobViewSet(viewsets.ModelViewSet):
         from accounts.models import WorkerProfile
         try:
             worker = WorkerProfile.objects.get(pk=worker_id)
-            job = services.attach_worker(
-                job=job, worker_profile=worker,
-                scheduled_start_date=request.data.get("scheduled_start_date"),
-            )
         except WorkerProfile.DoesNotExist:
             return Response({"detail": "Worker not found."},
                             status=status.HTTP_404_NOT_FOUND)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        job = services.attach_worker(
+            job=job, worker_profile=worker,
+            scheduled_start_date=request.data.get("scheduled_start_date"),
+        )
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsHirer], url_path="offer")
@@ -137,12 +137,10 @@ class JobViewSet(viewsets.ModelViewSet):
         from accounts.models import WorkerProfile
         try:
             worker = WorkerProfile.objects.get(pk=worker_id)
-            application = services.offer_to_worker(job=job, worker_profile=worker)
         except WorkerProfile.DoesNotExist:
             return Response({"detail": "Worker not found."},
                             status=status.HTTP_404_NOT_FOUND)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        application = services.offer_to_worker(job=job, worker_profile=worker)
         return Response(JobApplicationSerializer(application).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsHirer],
@@ -156,14 +154,12 @@ class JobViewSet(viewsets.ModelViewSet):
         from accounts.models import WorkerProfile
         try:
             worker = WorkerProfile.objects.get(pk=worker_id)
-            application = services.decline_offer(
-                job=job, worker_profile=worker, by_hirer=True,
-            )
         except WorkerProfile.DoesNotExist:
             return Response({"detail": "Worker not found."},
                             status=status.HTTP_404_NOT_FOUND)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        application = services.decline_offer(
+            job=job, worker_profile=worker, by_hirer=True,
+        )
         return Response(JobApplicationSerializer(application).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsWorker],
@@ -171,13 +167,12 @@ class JobViewSet(viewsets.ModelViewSet):
     def accept_offer(self, request, pk=None):
         """Worker accepts a hirer's open offer."""
         job = self.get_object()
-        try:
-            job = services.accept_offer(
-                job=job, worker_profile=request.user.worker_profile,
-                scheduled_start_date=request.data.get("scheduled_start_date"),
-            )
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        from accounts.models import WorkerProfile
+        worker_profile = WorkerProfile.objects.get(user=request.user)
+        job = services.accept_offer(
+            job=job, worker_profile=worker_profile,
+            scheduled_start_date=request.data.get("scheduled_start_date"),
+        )
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsWorker],
@@ -185,12 +180,11 @@ class JobViewSet(viewsets.ModelViewSet):
     def decline_offer(self, request, pk=None):
         """Worker declines a hirer's open offer; job stays open for others."""
         job = self.get_object()
-        try:
-            application = services.decline_offer(
-                job=job, worker_profile=request.user.worker_profile,
-            )
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        from accounts.models import WorkerProfile
+        worker_profile = WorkerProfile.objects.get(user=request.user)
+        application = services.decline_offer(
+            job=job, worker_profile=worker_profile,
+        )
         return Response(JobApplicationSerializer(application).data)
 
     @action(detail=True, methods=["post"])
@@ -201,10 +195,7 @@ class JobViewSet(viewsets.ModelViewSet):
             job.worker.user_id if job.worker_id else None,
         ):
             return Response(status=status.HTTP_403_FORBIDDEN)
-        try:
-            job = services.start_job(job=job)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        job = services.start_job(job=job)
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
     @action(detail=True, methods=["post"])
@@ -215,13 +206,10 @@ class JobViewSet(viewsets.ModelViewSet):
             allowed.add(job.worker.user_id)
         if request.user.id not in allowed:
             return Response(status=status.HTTP_403_FORBIDDEN)
-        try:
-            job = services.cancel_job(
-                job=job, by_user=request.user,
-                reason=request.data.get("reason", ""),
-            )
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        job = services.cancel_job(
+            job=job, by_user=request.user,
+            reason=request.data.get("reason", ""),
+        )
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
 
@@ -250,12 +238,9 @@ class UploadProofView(APIView):
                 job_day=day, image=f, uploaded_by=request.user,
                 caption=request.data.get("caption", ""),
             )
-        try:
-            day = services.mark_proof_uploaded(
-                job_day=day, with_proof=bool(images),
-            )
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        day = services.mark_proof_uploaded(
+            job_day=day, with_proof=bool(images),
+        )
         return Response(JobDaySerializer(day).data)
 
 
@@ -271,10 +256,7 @@ class MarkDayDoneView(APIView):
             return Response(status=status.HTTP_404_NOT_FOUND)
         if not day.job.worker_id or day.job.worker.user_id != request.user.id:
             return Response(status=status.HTTP_403_FORBIDDEN)
-        try:
-            day = services.mark_proof_uploaded(job_day=day, with_proof=False)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        day = services.mark_proof_uploaded(job_day=day, with_proof=False)
         return Response(JobDaySerializer(day).data)
 
 
@@ -290,8 +272,5 @@ class ConfirmDayView(APIView):
             return Response(status=status.HTTP_404_NOT_FOUND)
         if day.job.hirer.user_id != request.user.id:
             return Response(status=status.HTTP_403_FORBIDDEN)
-        try:
-            day = services.confirm_day(job_day=day)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        day = services.confirm_day(job_day=day)
         return Response(JobDaySerializer(day).data)
