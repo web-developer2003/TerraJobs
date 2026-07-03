@@ -187,6 +187,11 @@ class ApiClient {
         statusCode: resp.statusCode);
   }
 
+  /// Proactively refresh the JWT pair (e.g. before a websocket reconnect
+  /// after the server closed with 4401). Single-flight with the implicit
+  /// 401-retry refresh. Returns false when the session is dead.
+  Future<bool> refreshTokens() => _refresh();
+
   Completer<bool>? _refreshCompleter;
 
   /// Single-flight: concurrent 401s share one in-flight refresh request.

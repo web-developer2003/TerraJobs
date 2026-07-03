@@ -10,10 +10,15 @@ import '../models/notification.dart';
 import '../ui/components/app_banner.dart';
 
 class NotificationsProvider extends ChangeNotifier {
-  NotificationsProvider(this.api)
-      : _realtime = RealtimeService(api.tokens),
-        _push = PushService(api) {
+  NotificationsProvider(this.api, {RealtimeService? realtime, PushService? push})
+      : _realtime = realtime ?? RealtimeService(api),
+        _push = push ?? PushService(api) {
     _realtimeSub = _realtime.events.listen(_onRealtimeEvent);
+    // After any reconnect, pull whatever we missed while offline.
+    _realtime.onReconnected = () {
+      refreshUnread();
+      loadList(reset: true);
+    };
   }
   final ApiClient api;
   final RealtimeService _realtime;
@@ -108,8 +113,9 @@ class NotificationsProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> loadList() async {
+  Future<void> loadList({bool reset = false}) async {
     loading = true;
+    if (reset) items = [];
     notifyListeners();
     try {
       final data = await api.get('/notifications/');

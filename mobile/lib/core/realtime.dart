@@ -1,12 +1,8 @@
-import 'dart:async';
-import 'dart:convert';
-
-import 'package:flutter/foundation.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
-import 'package:web_socket_channel/status.dart' as ws_status;
-
+import 'api_client.dart';
 import 'config.dart';
-import 'token_store.dart';
+import 'reconnecting_socket.dart';
+
+export 'reconnecting_socket.dart' show SocketState, WebSocketConnector;
 
 /// A single live event pushed from the backend over `/ws/user/`.
 ///
@@ -52,100 +48,58 @@ class RealtimeEvent {
   }
 }
 
-/// Maintains a single authenticated websocket to the backend and exposes a
-/// broadcast stream of [RealtimeEvent]s. Auto-reconnects with backoff and sends
-/// a periodic heartbeat so idle connections aren't dropped.
+/// Maintains a single authenticated websocket to `/ws/user/` on top of
+/// [ReconnectingSocket] and exposes a broadcast stream of [RealtimeEvent]s.
+///
+/// If the previous connection was closed with 4401 (token rejected), the
+/// next attempt refreshes the JWT first via [ApiClient.refreshTokens].
 class RealtimeService {
-  RealtimeService(this.tokens);
-  final TokenStore tokens;
+  RealtimeService(this.api, {WebSocketConnector? connector}) {
+    _socket = ReconnectingSocket(buildUri: _buildUri, connector: connector);
+    _socket.onReconnected = () => onReconnected?.call();
+  }
 
-  WebSocketChannel? _channel;
-  StreamSubscription? _sub;
-  Timer? _reconnect;
-  Timer? _heartbeat;
-  int _attempt = 0;
-  bool _wantConnected = false;
+  final ApiClient api;
+  late final ReconnectingSocket _socket;
 
-  final _controller = StreamController<RealtimeEvent>.broadcast();
+  /// Fired after a dropped connection is re-established — listeners should
+  /// resync state they may have missed (unread count, lists).
+  void Function()? onReconnected;
 
   /// Listen here for live events. Survives reconnects.
-  Stream<RealtimeEvent> get events => _controller.stream;
+  Stream<RealtimeEvent> get events =>
+      _socket.frames.map((frame) => RealtimeEvent.fromJson(frame));
 
-  bool get isConnected => _channel != null;
+  /// Connection state, for status UI.
+  Stream<SocketState> get state => _socket.state;
+
+  bool get isConnected => _socket.currentState == SocketState.connected;
 
   /// Open the connection (idempotent). Call after login.
-  void connect() {
-    _wantConnected = true;
-    _open();
-  }
+  void connect() => _socket.connect();
 
   /// Tear the connection down (e.g. on logout). Stops reconnect attempts.
   void disconnect() {
-    _wantConnected = false;
-    _reconnect?.cancel();
-    _heartbeat?.cancel();
-    _sub?.cancel();
-    try {
-      _channel?.sink.close(ws_status.normalClosure);
-    } catch (_) {}
-    _channel = null;
+    _socket.disconnect();
   }
 
-  void _open() {
-    final token = tokens.accessToken;
-    if (!_wantConnected || token == null) return;
-    _sub?.cancel();
-    try {
-      final url = '${AppConfig.wsBase}/ws/user/?token=$token';
-      final channel = WebSocketChannel.connect(Uri.parse(url));
-      _channel = channel;
-      _sub = channel.stream.listen(
-        _onData,
-        onError: (_) => _scheduleReconnect(),
-        onDone: _scheduleReconnect,
-        cancelOnError: true,
-      );
-      _startHeartbeat();
-    } catch (_) {
-      _scheduleReconnect();
-    }
-  }
-
-  void _onData(dynamic raw) {
-    _attempt = 0; // healthy frame -> reset backoff
-    try {
-      final decoded = jsonDecode(raw as String);
-      if (decoded is Map<String, dynamic>) {
-        _controller.add(RealtimeEvent.fromJson(decoded));
-      }
-    } catch (e) {
-      if (kDebugMode) debugPrint('[Realtime] bad frame: $e');
-    }
-  }
-
-  void _startHeartbeat() {
-    _heartbeat?.cancel();
-    _heartbeat = Timer.periodic(const Duration(seconds: 25), (_) {
+  Future<Uri?> _buildUri() async {
+    if (_socket.lastCloseCode == 4401) {
+      // The server rejected the last token: mint a fresh one first.
+      _socket.lastCloseCode = null;
       try {
-        _channel?.sink.add(jsonEncode({'type': 'ping'}));
-      } catch (_) {}
-    });
-  }
-
-  void _scheduleReconnect() {
-    _heartbeat?.cancel();
-    _sub?.cancel();
-    _channel = null;
-    if (!_wantConnected) return;
-    _reconnect?.cancel();
-    // Exponential backoff capped at 30s: 1, 2, 4, 8, 16, 30, 30...
-    final seconds = (1 << _attempt.clamp(0, 5)).clamp(1, 30);
-    _attempt++;
-    _reconnect = Timer(Duration(seconds: seconds), _open);
+        await api.refreshTokens();
+      } catch (_) {
+        // Network hiccup during refresh — try with the old token; a second
+        // 4401 will bring us back here.
+      }
+    }
+    final token = api.tokens.accessToken;
+    if (token == null) return null;
+    return Uri.parse('${AppConfig.wsBase}/ws/user/?token=$token');
   }
 
   void dispose() {
-    disconnect();
-    _controller.close();
+    _socket.dispose();
   }
 }
