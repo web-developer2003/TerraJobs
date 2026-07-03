@@ -156,6 +156,54 @@ class TopUpCallbackTests(APITestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()["detail"], "Unknown provider.")
 
+    @callbacks_enabled
+    def test_click_infinite_amount_returns_400(self):
+        resp = self.client.post(
+            self.click_url, click_payload(self.topup, amount="Inf"),
+            format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["detail"], "Invalid amount.")
+        self.topup.refresh_from_db()
+        self.assertEqual(self.topup.status, TopUp.Status.PENDING)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("0.00"))
+
+    @callbacks_enabled
+    def test_click_nan_amount_returns_400(self):
+        resp = self.client.post(
+            self.click_url, click_payload(self.topup, amount="NaN"),
+            format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["detail"], "Invalid amount.")
+        self.topup.refresh_from_db()
+        self.assertEqual(self.topup.status, TopUp.Status.PENDING)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("0.00"))
+
+    @callbacks_enabled
+    def test_click_negative_amount_returns_400(self):
+        resp = self.client.post(
+            self.click_url, click_payload(self.topup, amount="-5"),
+            format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["detail"], "Invalid amount.")
+        self.topup.refresh_from_db()
+        self.assertEqual(self.topup.status, TopUp.Status.PENDING)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("0.00"))
+
+    @callbacks_enabled
+    def test_click_zero_amount_returns_400(self):
+        resp = self.client.post(
+            self.click_url, click_payload(self.topup, amount="0"),
+            format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["detail"], "Invalid amount.")
+        self.topup.refresh_from_db()
+        self.assertEqual(self.topup.status, TopUp.Status.PENDING)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("0.00"))
+
 
 class ConfirmTopUpStateMachineTests(TestCase):
     """Service-level tests for the hardened confirm_topup (Task 18).

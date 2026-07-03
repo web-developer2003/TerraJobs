@@ -88,7 +88,10 @@ def topup_callback(request, provider):
             status=status.HTTP_400_BAD_REQUEST)
     try:
         provider_amount = Decimal(str(amount))
-    except ArithmeticError:
+    except (ArithmeticError, ValueError, TypeError):
+        return Response({"detail": "Invalid amount."},
+                        status=status.HTTP_400_BAD_REQUEST)
+    if not provider_amount.is_finite() or provider_amount <= 0:
         return Response({"detail": "Invalid amount."},
                         status=status.HTTP_400_BAD_REQUEST)
     try:
