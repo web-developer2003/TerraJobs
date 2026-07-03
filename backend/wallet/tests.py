@@ -2,16 +2,18 @@
 and the top-up state machine / idempotency (extended by later tasks)."""
 import base64
 import hashlib
+import threading
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.db import IntegrityError, connection, transaction
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from accounts.models import Role
-from wallet import payments
+from wallet import payments, services as wallet_services
 from wallet.exceptions import AmountMismatch, InvalidTopUpState
 from wallet.models import LedgerEntry, TopUp, Wallet
 
@@ -296,3 +298,103 @@ class ConfirmTopUpStateMachineTests(TestCase):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 other.save(update_fields=["provider_transaction_id"])
+
+
+class ApplyIdempotencyTests(TestCase):
+    """Duplicate-reference behaviour of the core _apply mutation (Task 19)."""
+
+    def setUp(self):
+        self.worker = User.objects.create_user(
+            username="idemworker", phone="+998900000021", role=Role.WORKER,
+            password="x",
+        )
+        self.wallet = Wallet.objects.get(user=self.worker)
+
+    def test_sequential_duplicate_reference_returns_same_entry(self):
+        entry1 = wallet_services.top_up(
+            self.wallet, D("30000"), reference="seq-1")
+        entry2 = wallet_services.top_up(
+            self.wallet, D("30000"), reference="seq-1")
+        self.assertEqual(entry1.pk, entry2.pk)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("30000.00"))
+
+    def test_lost_insert_race_returns_winning_entry(self):
+        """Deterministic simulation of the race: both pre-insert reference
+        checks miss, the unique index rejects the insert, and _apply must
+        recover by returning the winner's entry with balances untouched."""
+        winner = wallet_services.top_up(
+            self.wallet, D("30000"), reference="race-1")
+        with mock.patch(
+            "wallet.services._existing_entry",
+            side_effect=[None, None, winner],
+        ):
+            entry = wallet_services.top_up(
+                self.wallet, D("30000"), reference="race-1")
+        self.assertEqual(entry.pk, winner.pk)
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.available, D("30000.00"))  # not doubled
+        self.assertEqual(
+            LedgerEntry.objects.filter(reference="race-1").count(), 1)
+
+
+class ApplyConcurrencyTests(TransactionTestCase):
+    """Two real threads race the same idempotency reference: exactly one
+    ledger entry may be written and both callers must receive it."""
+
+    def setUp(self):
+        self.worker = User.objects.create_user(
+            username="raceworker", phone="+998900000022", role=Role.WORKER,
+            password="x",
+        )
+        self.wallet = Wallet.objects.get(user=self.worker)
+        wallet_services.top_up(self.wallet, D("50000"), reference="race-seed")
+
+    def test_threads_same_reference_debit_once(self):
+        barrier = threading.Barrier(2)
+        results, errors = [], []
+
+        def run():
+            try:
+                barrier.wait(timeout=5)
+                # SQLite shared-cache in-memory test DB serializes writers with
+                # table-level locks; retry on OperationalError (busy/locked) so
+                # both threads eventually succeed. On PostgreSQL the write lock
+                # from select_for_update() serializes them without retrying.
+                from django.db import OperationalError as DBOperationalError
+                import time
+                for attempt in range(10):
+                    try:
+                        entry = wallet_services.reserve_commission(
+                            self.wallet, D("10000"), job=None,
+                            reference="race-reserve-1",
+                        )
+                        results.append(entry.pk)
+                        break
+                    except DBOperationalError:
+                        # SQLite busy: the other thread holds the write lock;
+                        # close the broken connection and retry after a short
+                        # sleep so the winner can commit.
+                        connection.close()
+                        time.sleep(0.05 * (attempt + 1))
+                else:
+                    errors.append(RuntimeError("Exceeded retry limit"))
+            except Exception as exc:  # report, don't hang the test
+                errors.append(exc)
+            finally:
+                connection.close()  # each thread owns its DB connection
+
+        threads = [threading.Thread(target=run) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=15)
+
+        self.assertEqual(errors, [])
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0], results[1])
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.reserved, D("10000.00"))
+        self.assertEqual(self.wallet.available, D("40000.00"))
+        self.assertEqual(
+            LedgerEntry.objects.filter(reference="race-reserve-1").count(), 1)
