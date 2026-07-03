@@ -51,12 +51,19 @@ void main() {
     });
   });
 
-  test('copyWith overrides only the given fields', () {
-    final t = AppTokens.light.copyWith(primary: const Color(0xFF123456));
-    expect(t.primary, const Color(0xFF123456));
-    expect(t.surface, AppTokens.light.surface);
-    expect(t.accent, AppTokens.light.accent);
-    expect(t.danger, AppTokens.light.danger);
+  group('copyWith', () {
+    test('overrides only the given fields', () {
+      final t = AppTokens.light.copyWith(primary: const Color(0xFF123456));
+      expect(t.primary, const Color(0xFF123456));
+      expect(t.surface, AppTokens.light.surface);
+      expect(t.accent, AppTokens.light.accent);
+      expect(t.danger, AppTokens.light.danger);
+    });
+
+    test('can clear pageGradient to null', () {
+      final cleared = AppTokens.dark.copyWith(pageGradient: null);
+      expect(cleared.pageGradient, isNull);
+    });
   });
 
   test('modes carry the contract palette', () {

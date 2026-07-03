@@ -11,6 +11,9 @@ enum AppMode { light, dark }
 /// always go through these tokens.
 @immutable
 class AppTokens extends ThemeExtension<AppTokens> {
+  /// Sentinel object for [copyWith] to distinguish "no pageGradient passed"
+  /// from "pageGradient: null passed" (to allow clearing the gradient).
+  static const Object _unsetGradient = Object();
   const AppTokens({
     required this.pageBackground,
     required this.pageGradient,
@@ -122,7 +125,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
   @override
   AppTokens copyWith({
     Color? pageBackground,
-    Gradient? pageGradient,
+    Object? pageGradient = _unsetGradient,
     Color? surface,
     Color? surfaceStrong,
     Color? border,
@@ -138,7 +141,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
   }) {
     return AppTokens(
       pageBackground: pageBackground ?? this.pageBackground,
-      pageGradient: pageGradient ?? this.pageGradient,
+      pageGradient: identical(pageGradient, _unsetGradient)
+          ? this.pageGradient
+          : pageGradient as Gradient?,
       surface: surface ?? this.surface,
       surfaceStrong: surfaceStrong ?? this.surfaceStrong,
       border: border ?? this.border,
