@@ -82,3 +82,18 @@ class JobViewSetLockdownTests(APITestCase):
             "title": "Nope", "category_id": self.category.pk, "days": 1,
         }, format="json")
         self.assertEqual(resp.status_code, 403)
+
+    def test_perform_create_defensive_guard_rejects_non_hirer(self):
+        """Test that perform_create guard rejects worker posts with PermissionDenied.
+
+        Defense-in-depth: even if the create() gate is refactored away,
+        perform_create's own guard ensures a missing HirerProfile raises
+        PermissionDenied (403) rather than DoesNotExist (500).
+        """
+        self.client.force_authenticate(self.worker_user)
+        resp = self.client.post(self.list_url, {
+            "title": "Nope", "category_id": self.category.pk, "days": 1,
+        }, format="json")
+        self.assertEqual(resp.status_code, 403)
+        self.assertIn("Only hirers can post jobs.", resp.json().get("detail", ""))
+
