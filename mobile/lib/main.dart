@@ -13,6 +13,7 @@ import 'providers/wallet_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/job_detail_screen.dart';
 import 'screens/login_screen.dart';
+import 'ui/app_theme.dart';
 
 void main() {
   final tokens = TokenStore();
@@ -36,33 +37,6 @@ void main() {
 class HandsmanApp extends StatelessWidget {
   const HandsmanApp({super.key});
 
-  ThemeData _theme(Brightness brightness) {
-    const seed = Color(0xFF1E6F5C); // deep teal
-    final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
-    return ThemeData(
-      useMaterial3: true,
-      brightness: brightness,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: brightness == Brightness.light
-          ? const Color(0xFFF7F8F7)
-          : const Color(0xFF101312),
-      appBarTheme: const AppBarTheme(centerTitle: false),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14)),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final themeMode = context.watch<ThemeProvider>().mode;
@@ -71,8 +45,8 @@ class HandsmanApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
       scaffoldMessengerKey: scaffoldMessengerKey,
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
       themeMode: themeMode,
       home: const _Root(),
       // Lets the live-notification banner deep-link into a job from anywhere.
