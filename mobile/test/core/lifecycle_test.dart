@@ -119,4 +119,65 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump();
   });
+
+  testWidgets(
+      'logout stops polling + disconnects the socket; a later resume does '
+      'not restart them while logged out', (tester) async {
+    mockSecureStorage();
+    final tokens = FakeTokenStore();
+    final api = ApiClient(tokens, client: _backend());
+    final connector = FakeConnector();
+    final notifications = NotificationsProvider(api,
+        realtime: RealtimeService(api, connector: connector.call));
+    final auth = AuthProvider(api, tokens)..loading = false;
+    // Mirror main(): full teardown runs before the tokens are cleared.
+    auth.beforeLogout = () async {
+      notifications.stopPolling();
+      notifications.disconnectRealtime();
+    };
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider(create: (_) => JobsProvider(api)),
+        ChangeNotifierProvider(create: (_) => WalletProvider(api)),
+        ChangeNotifierProvider<NotificationsProvider>.value(
+            value: notifications),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => LocaleProvider()),
+      ],
+      child: const HandsmanApp(),
+    ));
+    await tester.pump();
+
+    await auth.login('+998900000000', 'pw');
+    await tester.pump(); // rebuild into HomeScreen
+    await tester.pump(); // post-frame tab loads
+    expect(notifications.isPolling, isTrue);
+    expect(connector.channels, isNotEmpty);
+
+    await auth.logout();
+    await tester.pump();
+    expect(notifications.isPolling, isFalse,
+        reason: 'logout must stop the unread poller');
+    expect(connector.channels.last.closedByClient, isTrue,
+        reason: 'logout must close the live socket');
+
+    // Backgrounding + resuming while logged out must NOT restart anything.
+    // The LoginScreen (visible after logout) hosts AppLifecycleListeners that
+    // assert LEGAL state transitions, so route through `inactive`.
+    final channelsBefore = connector.channels.length;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(notifications.isPolling, isFalse,
+        reason: 'resume while logged out must not restart polling');
+    expect(connector.channels.length, channelsBefore,
+        reason: 'resume while logged out must not reopen the socket');
+  });
 }
