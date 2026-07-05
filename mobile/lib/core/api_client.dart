@@ -19,6 +19,7 @@ class ApiClient {
     this.tokens, {
     http.Client? client,
     this.timeout = const Duration(seconds: 15),
+    this.uploadTimeout = const Duration(seconds: 60),
   }) : _client = client ?? http.Client();
 
   final TokenStore tokens;
@@ -26,6 +27,10 @@ class ApiClient {
 
   /// Per-request deadline. Injectable so tests can use a tiny value.
   final Duration timeout;
+
+  /// Deadline for multipart uploads ([uploadFiles]): multi-MB proof photos on
+  /// a slow uplink need far longer than the standard request [timeout].
+  final Duration uploadTimeout;
 
   final _authFailures = StreamController<void>.broadcast();
 
@@ -104,16 +109,16 @@ class ApiClient {
       return http.Response.fromStream(streamed);
     }
 
-    return _send(sendOnce);
+    return _send(sendOnce, deadline: uploadTimeout);
   }
 
   /// Maps transport-level failures to typed exceptions. Web-safe: catches
   /// http.ClientException (which wraps SocketException on native) instead
   /// of importing dart:io.
-  Future<http.Response> _guard(
-      Future<http.Response> Function() request) async {
+  Future<http.Response> _guard(Future<http.Response> Function() request,
+      {Duration? deadline}) async {
     try {
-      return await request().timeout(timeout);
+      return await request().timeout(deadline ?? timeout);
     } on TimeoutException {
       throw const ApiTimeoutException('Request timed out');
     } on http.ClientException catch (e) {
@@ -128,13 +133,14 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> _send(Future<http.Response> Function() request) async {
-    var resp = await _guard(request);
+  Future<dynamic> _send(Future<http.Response> Function() request,
+      {Duration? deadline}) async {
+    var resp = await _guard(request, deadline: deadline);
     if (resp.statusCode == 401) {
       if (!await _refresh()) {
         throw const AuthException('Session expired', statusCode: 401);
       }
-      resp = await _guard(request);
+      resp = await _guard(request, deadline: deadline);
       if (resp.statusCode == 401) {
         throw const AuthException('Session expired', statusCode: 401);
       }

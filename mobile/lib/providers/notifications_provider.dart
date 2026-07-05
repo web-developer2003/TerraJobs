@@ -32,7 +32,12 @@ class NotificationsProvider extends ChangeNotifier {
   List<AppNotification> items = [];
   int unread = 0;
   bool loading = false;
+  String? _error;
   Timer? _poll;
+
+  /// Error from the last [loadList] attempt; null while loading or after a
+  /// successful load (mirrors JobsProvider's per-surface error contract).
+  String? get error => _error;
 
   /// Open the live websocket + register for system push. Call once after login.
   void connectRealtime() {
@@ -122,9 +127,16 @@ class NotificationsProvider extends ChangeNotifier {
     }
   }
 
+  /// Refresh the notifications list. The existing [items] are only replaced
+  /// AFTER a successful fetch — the reconnect path (`reset: true`) must never
+  /// blank a list the user is already looking at just because the refresh
+  /// failed. On failure [error] is set and the old items are kept.
+  ///
+  /// [reset] is retained for call-site compatibility; since the list is
+  /// replaced wholesale on success, it no longer changes behaviour.
   Future<void> loadList({bool reset = false}) async {
     loading = true;
-    if (reset) items = [];
+    _error = null;
     notifyListeners();
     try {
       final data = await api.get('/notifications/');
@@ -132,6 +144,8 @@ class NotificationsProvider extends ChangeNotifier {
       items = (results as List)
           .map((j) => AppNotification.fromJson(j as Map<String, dynamic>))
           .toList();
+    } on ApiException catch (e) {
+      _error = e.message;
     } finally {
       loading = false;
       notifyListeners();

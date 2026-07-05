@@ -192,4 +192,57 @@ void main() {
       expect(tokens.accessToken, 'new');
     });
   });
+
+  group('upload timeout', () {
+    XFile fakePhoto() => XFile.fromData(
+          Uint8List.fromList([0, 1, 2]),
+          name: 'photo.jpg',
+          mimeType: 'image/jpeg',
+        );
+
+    MockClient slowClient(Duration delay) => MockClient((_) async {
+          await Future<void>.delayed(delay);
+          return http.Response(jsonEncode({'ok': true}), 200);
+        });
+
+    test(
+        'upload slower than `timeout` but under `uploadTimeout` succeeds '
+        '(uploads use their own deadline)', () async {
+      final api = ApiClient(
+        FakeTokenStore()..accessToken = 't',
+        client: slowClient(const Duration(milliseconds: 200)),
+        timeout: const Duration(milliseconds: 50),
+        uploadTimeout: const Duration(seconds: 5),
+      );
+      expect(
+        await api.uploadFiles('/job-days/1/upload-proof/', [fakePhoto()]),
+        {'ok': true},
+      );
+    });
+
+    test('upload slower than `uploadTimeout` throws ApiTimeoutException',
+        () async {
+      final api = ApiClient(
+        FakeTokenStore()..accessToken = 't',
+        client: slowClient(const Duration(milliseconds: 200)),
+        timeout: const Duration(seconds: 5),
+        uploadTimeout: const Duration(milliseconds: 50),
+      );
+      await expectLater(
+        api.uploadFiles('/job-days/1/upload-proof/', [fakePhoto()]),
+        throwsA(isA<ApiTimeoutException>()),
+      );
+    });
+
+    test('non-upload requests still use the standard `timeout`', () async {
+      final api = ApiClient(
+        FakeTokenStore()..accessToken = 't',
+        client: slowClient(const Duration(milliseconds: 200)),
+        timeout: const Duration(milliseconds: 50),
+        uploadTimeout: const Duration(seconds: 5),
+      );
+      await expectLater(
+          api.get('/jobs/'), throwsA(isA<ApiTimeoutException>()));
+    });
+  });
 }

@@ -15,6 +15,24 @@ class _ThrowingApi extends ApiClient {
       throw const ServerException('boom', statusCode: 500);
 }
 
+/// Wallet loads fine; only the ledger endpoint blows up.
+class _LedgerThrowingApi extends ApiClient {
+  _LedgerThrowingApi() : super(FakeTokenStore());
+
+  @override
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
+    if (path == '/wallet/ledger/') {
+      throw const ServerException('ledger boom', statusCode: 500);
+    }
+    return {
+      'available': '100',
+      'reserved': '0',
+      'total': '100',
+      'meets_minimum': true,
+    };
+  }
+}
+
 void main() {
   group('JobsProvider per-list state', () {
     test('loadFeed failure: spinner off, error recorded, no throw', () async {
@@ -61,6 +79,34 @@ void main() {
       expect(wp.loading, isFalse);
       expect(wp.error, 'boom');
       expect(wp.wallet, isNull);
+    });
+
+    test(
+        'ledger failure: ledgerError set, wallet error untouched, '
+        'wallet data preserved', () async {
+      final wp = WalletProvider(_LedgerThrowingApi());
+      await wp.load();
+      expect(wp.wallet, isNotNull);
+      expect(wp.error, isNull);
+
+      await wp.loadLedger(); // must complete normally — no throw
+      expect(wp.ledgerLoading, isFalse);
+      expect(wp.ledgerError, 'ledger boom');
+      expect(wp.error, isNull,
+          reason: 'a ledger failure must not pollute the wallet error');
+      expect(wp.wallet?.available, 100);
+      expect(wp.ledger, isEmpty);
+    });
+
+    test('ledgerError clears at the start of the next attempt', () async {
+      final wp = WalletProvider(_LedgerThrowingApi());
+      await wp.loadLedger();
+      expect(wp.ledgerError, 'ledger boom');
+
+      final future = wp.loadLedger();
+      expect(wp.ledgerError, isNull);
+      expect(wp.ledgerLoading, isTrue);
+      await future;
     });
   });
 
