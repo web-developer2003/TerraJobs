@@ -64,6 +64,7 @@ def topup_callback(request, provider):
                         status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
     if provider == TopUp.Provider.CLICK:
+        # TODO(phase-f): implement Click's full prepare/complete action contract + error-code response shape (currently credits on any signed action and replies DRF-style).
         if not payments.verify_click_signature(request.data):
             return Response({"detail": "Invalid signature."},
                             status=status.HTTP_403_FORBIDDEN)
