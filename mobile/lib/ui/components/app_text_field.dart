@@ -35,6 +35,13 @@ class _AppTextFieldState extends State<AppTextField> {
   late bool _obscured = widget.obscure;
 
   @override
+  void didUpdateWidget(AppTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A changed `obscure` prop must win over any stale eye-toggle state.
+    if (oldWidget.obscure != widget.obscure) _obscured = widget.obscure;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = AppTokens.of(context);
     return TextFormField(

@@ -78,5 +78,22 @@ void main() {
       await tester.pump();
       expect(editable().obscureText, isTrue);
     });
+
+    testWidgets('rebuilding with a different obscure prop resyncs the field',
+        (tester) async {
+      Future<void> pump(bool obscure) => tester.pumpWidget(MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(body: AppTextField(label: 'Parol', obscure: obscure)),
+          ));
+      EditableText editable() =>
+          tester.widget<EditableText>(find.byType(EditableText));
+
+      await pump(false);
+      expect(editable().obscureText, isFalse);
+
+      await pump(true);
+      expect(editable().obscureText, isTrue,
+          reason: 'didUpdateWidget must resync _obscured to the new prop');
+    });
   });
 }

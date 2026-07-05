@@ -1,8 +1,8 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 
+import '../ui/components/app_banner.dart';
 import 'api_client.dart';
 import 'app_keys.dart';
 
@@ -80,33 +80,37 @@ class PushService {
   }
 
   /// App in foreground: OS won't auto-display, so show our own banner.
+  /// Routed through [AppBanners] so a WS frame and an FCM foreground message
+  /// for the same notification collapse into ONE banner (dedup by id).
   void _onForeground(RemoteMessage m) {
-    final messenger = scaffoldMessengerKey.currentState;
     final n = m.notification;
-    if (messenger == null || n == null) return;
-    final jobId = _jobIdFrom(m);
-    messenger.clearSnackBars();
-    messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 4),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(n.title ?? 'Notification',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-            if ((n.body ?? '').isNotEmpty) Text(n.body!),
-          ],
-        ),
-        action: jobId != null
-            ? SnackBarAction(
-                label: 'View',
-                onPressed: () => navigatorKey.currentState
-                    ?.pushNamed('/job', arguments: jobId),
-              )
-            : null,
-      ),
+    if (n == null) return;
+    showForegroundBanner(
+      title: n.title,
+      body: n.body,
+      id: (m.data['notification_id'] ?? m.data['id'])?.toString() ?? n.title,
+      jobId: _jobIdFrom(m),
+    );
+  }
+
+  /// Display half of the foreground handler, extracted so widget tests can
+  /// exercise the banner behaviour without initialising Firebase.
+  @visibleForTesting
+  static void showForegroundBanner({
+    required String? title,
+    String? body,
+    String? id,
+    int? jobId,
+  }) {
+    AppBanners.show(
+      id: id,
+      title: title ?? 'Notification',
+      body: (body == null || body.isEmpty) ? null : body,
+      actionLabel: jobId != null ? 'View' : null,
+      onAction: jobId != null
+          ? () =>
+              navigatorKey.currentState?.pushNamed('/job', arguments: jobId)
+          : null,
     );
   }
 
