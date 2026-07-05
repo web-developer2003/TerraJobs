@@ -48,6 +48,11 @@ flutter_native_splash:
   color_dark: "#0E0B24"   # dark pageBackground token
   image: assets/brand/splash_logo.png
   image_dark: assets/brand/splash_logo.png
+  # Keep the logo at its intrinsic size in the middle of the screen —
+  # without these the generated iOS storyboard pins the image view to all
+  # four edges and the logo stretches to fill the display.
+  ios_content_mode: center
+  android_gravity: center
   web: false
   android_12:
     color: "#EEF2F6"
