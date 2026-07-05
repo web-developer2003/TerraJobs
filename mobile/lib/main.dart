@@ -17,6 +17,9 @@ import 'screens/login_screen.dart';
 import 'ui/app_theme.dart';
 
 void main() {
+  // Platform channels (secure storage in AuthProvider.bootstrap) are used
+  // before runApp, so the binding must exist first.
+  WidgetsFlutterBinding.ensureInitialized();
   final tokens = TokenStore();
   final api = ApiClient(tokens);
   // App-lifetime singletons created eagerly so they can be cross-wired.
