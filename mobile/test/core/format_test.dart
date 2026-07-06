@@ -38,6 +38,8 @@ void main() {
       expect(formatDays(4, 'ru'), '4 дня');
       expect(formatDays(5, 'ru'), '5 дней');
       expect(formatDays(11, 'ru'), '11 дней');
+      expect(formatDays(12, 'ru'), '12 дней');
+      expect(formatDays(14, 'ru'), '14 дней');
       expect(formatDays(21, 'ru'), '21 день');
       expect(formatDays(22, 'ru'), '22 дня');
     });
