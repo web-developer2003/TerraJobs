@@ -11,6 +11,7 @@ import 'package:handsman/screens/job_detail/detail_error_view.dart';
 import 'package:handsman/screens/job_detail/job_header_section.dart';
 import 'package:handsman/screens/job_detail/offer_section.dart';
 import 'package:handsman/ui/app_theme.dart';
+import 'package:handsman/ui/components/app_button.dart';
 import 'package:provider/provider.dart';
 
 import '../../helpers/test_stubs.dart';
@@ -109,8 +110,9 @@ void main() {
         onChat: null,
       )));
       await tester.pump();
-      // FilledButton with null onPressed is disabled
-      final btn = tester.widget<FilledButton>(find.byType(FilledButton).first);
+      // Task 13: raw FilledButton replaced by AppButton; AppButton with
+      // onPressed == null is disabled.
+      final btn = tester.widget<AppButton>(find.byType(AppButton).first);
       expect(btn.onPressed, isNull);
     });
   });
@@ -153,7 +155,8 @@ void main() {
         onConfirm: (_) {},
       )));
       await tester.pump();
-      expect(find.text('Confirm'), findsOneWidget);
+      // Task 13: label localized via AppLocalizations; _wrap's locale is uz.
+      expect(find.text('Tasdiqlash'), findsOneWidget);
     });
 
     testWidgets('confirm fires callback', (tester) async {
@@ -174,7 +177,7 @@ void main() {
         onConfirm: (_) => calls++,
       )));
       await tester.pump();
-      await tester.tap(find.text('Confirm'));
+      await tester.tap(find.text('Tasdiqlash'));
       await tester.pump();
       expect(calls, 1);
     });
@@ -204,7 +207,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byType(PopupMenuButton<String>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Upload photo'));
+      await tester.tap(find.text('Rasm yuklash'));
       await tester.pumpAndSettle();
       expect(uploadCalls, 1);
       expect(markDoneCalls, 0);
@@ -233,7 +236,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byType(PopupMenuButton<String>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mark as done'));
+      await tester.tap(find.text('Bajarildi deb belgilash'));
       await tester.pumpAndSettle();
       expect(markDoneCalls, 1);
       expect(uploadCalls, 0);
@@ -257,7 +260,9 @@ void main() {
         onConfirm: (_) {},
       )));
       await tester.pump();
-      final btn = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Confirm'));
+      // Task 13: raw FilledButton replaced by AppButton.
+      final btn = tester
+          .widget<AppButton>(find.widgetWithText(AppButton, 'Tasdiqlash'));
       expect(btn.onPressed, isNull);
     });
   });
@@ -273,17 +278,21 @@ void main() {
         onChat: () {},
       )));
       await tester.pump();
-      expect(find.text("You've been offered this job!"), findsOneWidget);
+      // Task 13: offer_section.dart migrated off L10n.t (en-only lookup,
+      // regardless of MaterialApp.locale) onto AppLocalizations (which DOES
+      // honor MaterialApp.locale = uz in this harness) — copy is now uz.
+      expect(find.text('Sizga ish taklif qilindi!'), findsOneWidget);
       expect(
           find.text(
-              'Accept to lock in. The platform commission will be reserved from your wallet when you accept.'),
+              'Qabul qilsangiz, komissiya hamyondan band qilinadi.'),
           findsOneWidget);
       expect(
           find.text(
-              '• A worker can only be on one active job at a time.'),
+              "• Ishchi bir vaqtning o'zida faqat bitta faol ishga ega bo'lishi mumkin."),
           findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Decline'), findsOneWidget);
+      // Task 13: raw FilledButton/OutlinedButton replaced by AppButton.
+      expect(find.widgetWithText(AppButton, 'Qabul qilish'), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Rad etish'), findsOneWidget);
     });
 
     testWidgets('accept fires onAccept once', (tester) async {
@@ -295,7 +304,7 @@ void main() {
         onChat: () {},
       )));
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+      await tester.tap(find.widgetWithText(AppButton, 'Qabul qilish'));
       await tester.pump();
       expect(calls, 1);
     });
@@ -309,7 +318,7 @@ void main() {
         onChat: () {},
       )));
       await tester.pump();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Decline'));
+      await tester.tap(find.widgetWithText(AppButton, 'Rad etish'));
       await tester.pump();
       expect(calls, 1);
     });
@@ -322,11 +331,14 @@ void main() {
         onChat: () {},
       )));
       await tester.pump();
-      final accept =
-          tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Accept'));
-      final decline = tester
-          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Decline'));
+      // Task 13: Accept shows AppButton's built-in loader while busy=true
+      // (replaces the label), so find by position rather than by text.
+      final buttons = tester.widgetList<AppButton>(find.byType(AppButton)).toList();
+      expect(buttons, hasLength(2));
+      final accept = buttons[0];
+      final decline = buttons[1];
       expect(accept.onPressed, isNull);
+      expect(accept.loading, isTrue);
       expect(decline.onPressed, isNull);
     });
   });
@@ -341,11 +353,16 @@ void main() {
       )));
       await tester.pump();
       expect(find.text('Ali Valiyev'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Rescind offer'),
+      // Task 13: raw OutlinedButton replaced by AppButton; copy now uz
+      // (see note above on AppLocalizations vs L10n.t locale handling).
+      expect(find.widgetWithText(AppButton, 'Taklifni bekor qilish'),
           findsOneWidget);
     });
 
-    testWidgets('fires onRescind', (tester) async {
+    // Task 13: rescind now REQUIRES a destructive confirm dialog before
+    // onRescind fires (brief requirement — was one-tap destructive before).
+    testWidgets('tapping rescind opens confirm dialog; onRescind fires only '
+        'after confirming', (tester) async {
       int calls = 0;
       await tester.pumpWidget(_wrapWithLocale(HirerOfferAwaitingCard(
         workerName: 'Ali Valiyev',
@@ -354,8 +371,12 @@ void main() {
         onChat: () {},
       )));
       await tester.pump();
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Rescind offer'));
+      await tester.tap(find.widgetWithText(AppButton, 'Taklifni bekor qilish'));
       await tester.pump();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(calls, 0);
+      await tester.tap(find.byType(FilledButton).last);
+      await tester.pumpAndSettle();
       expect(calls, 1);
     });
 
@@ -367,8 +388,8 @@ void main() {
         onChat: () {},
       )));
       await tester.pump();
-      final btn = tester.widget<OutlinedButton>(
-          find.widgetWithText(OutlinedButton, 'Rescind offer'));
+      final btn = tester.widget<AppButton>(
+          find.widgetWithText(AppButton, 'Taklifni bekor qilish'));
       expect(btn.onPressed, isNull);
     });
   });

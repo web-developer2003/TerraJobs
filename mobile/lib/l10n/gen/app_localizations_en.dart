@@ -331,4 +331,150 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activeErrorAction => 'Retry';
+
+  @override
+  String get jobDetailTitle => 'Job details';
+
+  @override
+  String get jobDetailChatTooltip => 'Chat';
+
+  @override
+  String get jobDetailApply => 'Apply for this job';
+
+  @override
+  String get jobDetailApplied => 'Applied!';
+
+  @override
+  String get jobDetailChatWithHirerCard => 'Chat with the hirer';
+
+  @override
+  String get jobDetailChatWithHirerCardBody =>
+      'Discuss details while you wait.';
+
+  @override
+  String get jobDetailStart => 'Mark job as started';
+
+  @override
+  String get jobDetailCancel => 'Cancel job';
+
+  @override
+  String get jobDetailCancelConfirmTitle => 'Cancel this job?';
+
+  @override
+  String get jobDetailCancelConfirmBody =>
+      'This action cannot be undone. Days already in proof-uploaded state will still need confirmation.';
+
+  @override
+  String get jobDetailCancelConfirmLabel => 'Yes, cancel';
+
+  @override
+  String get jobDetailCancelConfirmCancel => 'Go back';
+
+  @override
+  String get jobDetailRescindConfirmTitle => 'Rescind this offer?';
+
+  @override
+  String get jobDetailRescindConfirmBody =>
+      'The worker will be notified. You can offer the job to someone else afterwards.';
+
+  @override
+  String get jobDetailRescindConfirmLabel => 'Rescind';
+
+  @override
+  String get jobDetailRescindConfirmCancel => 'Keep offer';
+
+  @override
+  String get jobDetailAwaitingResponse => 'Awaiting response';
+
+  @override
+  String get jobDetailAwaitingResponseHelp =>
+      'They\'ll see Accept and Decline on their side. You can rescind to offer someone else.';
+
+  @override
+  String get jobDetailRescindOffer => 'Rescind offer';
+
+  @override
+  String get jobDetailChat => 'Chat';
+
+  @override
+  String get jobDetailYouveBeenOffered => 'You\'ve been offered this job!';
+
+  @override
+  String get jobDetailAcceptLockIn =>
+      'Accept to lock in. The platform commission will be reserved from your wallet when you accept.';
+
+  @override
+  String get jobDetailOneActiveJobNote =>
+      'A worker can only be on one active job at a time.';
+
+  @override
+  String get jobDetailAccept => 'Accept';
+
+  @override
+  String get jobDetailDecline => 'Decline';
+
+  @override
+  String get jobDetailChatWithHirer => 'Chat with hirer';
+
+  @override
+  String jobDetailApplicants(int count) {
+    return 'Applicants ($count)';
+  }
+
+  @override
+  String get jobDetailNoApplicants => 'No applicants yet.';
+
+  @override
+  String get jobDetailOffered => 'Offered';
+
+  @override
+  String get jobDetailOffer => 'Offer';
+
+  @override
+  String jobDetailApplicantMeta(
+      String rating, int jobsCompleted, String dailyRate) {
+    return '$rating · $jobsCompleted jobs · $dailyRate/day';
+  }
+
+  @override
+  String get jobDetailHiredWorker => 'Hired worker';
+
+  @override
+  String get jobDetailWorkDays => 'Work days';
+
+  @override
+  String jobDetailDayLabel(int index) {
+    return 'Day $index';
+  }
+
+  @override
+  String get jobDetailDaySubmit => 'Submit';
+
+  @override
+  String get jobDetailDayMarkDone => 'Mark as done';
+
+  @override
+  String get jobDetailDayUploadPhoto => 'Upload photo';
+
+  @override
+  String get jobDetailDayConfirm => 'Confirm';
+
+  @override
+  String jobDetailPayPerDay(String amount) {
+    return '$amount / day (paid in cash)';
+  }
+
+  @override
+  String jobDetailCommissionHeld(String amount) {
+    return 'Commission held: $amount';
+  }
+
+  @override
+  String get jobDetailErrorTitle => 'Could not load this job.';
+
+  @override
+  String get jobDetailRetry => 'Retry';
+
+  @override
+  String get jobDetailNotFound => 'Job not found.';
 }

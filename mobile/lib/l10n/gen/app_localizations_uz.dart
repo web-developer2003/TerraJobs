@@ -332,4 +332,150 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get activeErrorAction => 'Qayta urinish';
+
+  @override
+  String get jobDetailTitle => 'Ish tafsilotlari';
+
+  @override
+  String get jobDetailChatTooltip => 'Chat';
+
+  @override
+  String get jobDetailApply => 'Ushbu ishga murojaat qilish';
+
+  @override
+  String get jobDetailApplied => 'Murojaat yuborildi!';
+
+  @override
+  String get jobDetailChatWithHirerCard => 'Buyurtmachi bilan suhbat';
+
+  @override
+  String get jobDetailChatWithHirerCardBody =>
+      'Kutish vaqtida tafsilotlarni muhokama qiling.';
+
+  @override
+  String get jobDetailStart => 'Ish boshlanganligini belgilash';
+
+  @override
+  String get jobDetailCancel => 'Ishni bekor qilish';
+
+  @override
+  String get jobDetailCancelConfirmTitle => 'Ishni bekor qilasizmi?';
+
+  @override
+  String get jobDetailCancelConfirmBody =>
+      'Bu amalni ortga qaytarib bo\'lmaydi. Dalil yuklangan kunlar hali ham tasdiqlashni talab qiladi.';
+
+  @override
+  String get jobDetailCancelConfirmLabel => 'Ha, bekor qilish';
+
+  @override
+  String get jobDetailCancelConfirmCancel => 'Qaytish';
+
+  @override
+  String get jobDetailRescindConfirmTitle => 'Taklifni bekor qilasizmi?';
+
+  @override
+  String get jobDetailRescindConfirmBody =>
+      'Ishchi xabardor qilinadi. Keyin boshqa nomzodga taklif qilishingiz mumkin.';
+
+  @override
+  String get jobDetailRescindConfirmLabel => 'Bekor qilish';
+
+  @override
+  String get jobDetailRescindConfirmCancel => 'Taklifni saqlash';
+
+  @override
+  String get jobDetailAwaitingResponse => 'Javob kutilmoqda';
+
+  @override
+  String get jobDetailAwaitingResponseHelp =>
+      'Ular o\'z tomonidan Qabul qilish va Rad etishni ko\'radi. Boshqa nomzodga taklif qilish uchun bekor qilishingiz mumkin.';
+
+  @override
+  String get jobDetailRescindOffer => 'Taklifni bekor qilish';
+
+  @override
+  String get jobDetailChat => 'Chat';
+
+  @override
+  String get jobDetailYouveBeenOffered => 'Sizga ish taklif qilindi!';
+
+  @override
+  String get jobDetailAcceptLockIn =>
+      'Qabul qilsangiz, komissiya hamyondan band qilinadi.';
+
+  @override
+  String get jobDetailOneActiveJobNote =>
+      'Ishchi bir vaqtning o\'zida faqat bitta faol ishga ega bo\'lishi mumkin.';
+
+  @override
+  String get jobDetailAccept => 'Qabul qilish';
+
+  @override
+  String get jobDetailDecline => 'Rad etish';
+
+  @override
+  String get jobDetailChatWithHirer => 'Buyurtmachi bilan suhbat';
+
+  @override
+  String jobDetailApplicants(int count) {
+    return 'Nomzodlar ($count)';
+  }
+
+  @override
+  String get jobDetailNoApplicants => 'Hali nomzodlar yo\'q.';
+
+  @override
+  String get jobDetailOffered => 'Taklif qilingan';
+
+  @override
+  String get jobDetailOffer => 'Taklif qilish';
+
+  @override
+  String jobDetailApplicantMeta(
+      String rating, int jobsCompleted, String dailyRate) {
+    return '$rating · $jobsCompleted ta ish · $dailyRate/kun';
+  }
+
+  @override
+  String get jobDetailHiredWorker => 'Yollangan ishchi';
+
+  @override
+  String get jobDetailWorkDays => 'Ish kunlari';
+
+  @override
+  String jobDetailDayLabel(int index) {
+    return '$index-kun';
+  }
+
+  @override
+  String get jobDetailDaySubmit => 'Topshirish';
+
+  @override
+  String get jobDetailDayMarkDone => 'Bajarildi deb belgilash';
+
+  @override
+  String get jobDetailDayUploadPhoto => 'Rasm yuklash';
+
+  @override
+  String get jobDetailDayConfirm => 'Tasdiqlash';
+
+  @override
+  String jobDetailPayPerDay(String amount) {
+    return '$amount / kun (naqd to\'lanadi)';
+  }
+
+  @override
+  String jobDetailCommissionHeld(String amount) {
+    return 'Ushlab turilgan komissiya: $amount';
+  }
+
+  @override
+  String get jobDetailErrorTitle => 'Ish yuklab bo\'lmadi.';
+
+  @override
+  String get jobDetailRetry => 'Qayta urinish';
+
+  @override
+  String get jobDetailNotFound => 'Ish topilmadi.';
 }

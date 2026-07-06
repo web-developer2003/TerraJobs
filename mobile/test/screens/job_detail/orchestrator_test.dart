@@ -5,6 +5,11 @@
 // section widget. Uses a path-routing stub ApiClient (same pattern as
 // test/screens/home_screen_test.dart's splitJobsApiClient) so the real
 // JobDetailScreen can load a crafted job JSON end-to-end.
+//
+// Task 13: job_detail_screen.dart migrated off hardcoded English literals
+// onto AppLocalizations, which honors MaterialApp.locale (uz, set in _pump
+// below) — so button-label pins now assert the uz copy. The BRANCH LOGIC
+// asserted here (visible/absent per role+status) is unchanged.
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -117,7 +122,7 @@ void main() {
         jobJson: _jobJson(status: 'posted'),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Apply for this job'), findsOneWidget);
+      expect(find.text('Ushbu ishga murojaat qilish'), findsOneWidget);
     });
 
     testWidgets('apply button absent for hirer on posted job',
@@ -127,7 +132,7 @@ void main() {
         jobJson: _jobJson(status: 'posted'),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Apply for this job'), findsNothing);
+      expect(find.text('Ushbu ishga murojaat qilish'), findsNothing);
     });
 
     // (ii) start-job visible for hirer only when status=='attached'.
@@ -138,7 +143,7 @@ void main() {
         jobJson: _jobJson(status: 'attached', withWorker: true),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Mark job as started'), findsOneWidget);
+      expect(find.text('Ish boshlanganligini belgilash'), findsOneWidget);
     });
 
     testWidgets('start-job button absent for hirer when status=posted',
@@ -148,7 +153,7 @@ void main() {
         jobJson: _jobJson(status: 'posted'),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Mark job as started'), findsNothing);
+      expect(find.text('Ish boshlanganligini belgilash'), findsNothing);
     });
 
     testWidgets('start-job button absent for worker even when status=attached',
@@ -158,7 +163,7 @@ void main() {
         jobJson: _jobJson(status: 'attached', withWorker: true),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Mark job as started'), findsNothing);
+      expect(find.text('Ish boshlanganligini belgilash'), findsNothing);
     });
 
     // (iii) cancel visible for posted/attached/in_progress/proof_uploaded,
@@ -175,7 +180,7 @@ void main() {
           jobJson: _jobJson(status: status, withWorker: status != 'posted'),
         ));
         await tester.pumpAndSettle();
-        expect(find.text('Cancel job'), findsOneWidget);
+        expect(find.text('Ishni bekor qilish'), findsOneWidget);
       });
     }
 
@@ -186,7 +191,7 @@ void main() {
           jobJson: _jobJson(status: status, withWorker: true),
         ));
         await tester.pumpAndSettle();
-        expect(find.text('Cancel job'), findsNothing);
+        expect(find.text('Ishni bekor qilish'), findsNothing);
       });
     }
 
@@ -199,7 +204,7 @@ void main() {
         jobJson: _jobJson(status: 'posted', myApplicationStatus: 'offered'),
       ));
       await tester.pumpAndSettle();
-      expect(find.text("You've been offered this job!"), findsOneWidget);
+      expect(find.text('Sizga ish taklif qilindi!'), findsOneWidget);
     });
 
     testWidgets(
@@ -210,7 +215,7 @@ void main() {
         jobJson: _jobJson(status: 'posted', myApplicationStatus: 'applied'),
       ));
       await tester.pumpAndSettle();
-      expect(find.text("You've been offered this job!"), findsNothing);
+      expect(find.text('Sizga ish taklif qilindi!'), findsNothing);
     });
 
     testWidgets('offer-received card absent when myApplicationStatus is null',
@@ -220,7 +225,7 @@ void main() {
         jobJson: _jobJson(status: 'posted'),
       ));
       await tester.pumpAndSettle();
-      expect(find.text("You've been offered this job!"), findsNothing);
+      expect(find.text('Sizga ish taklif qilindi!'), findsNothing);
     });
   });
 }

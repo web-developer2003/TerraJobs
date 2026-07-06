@@ -341,4 +341,150 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get activeErrorAction => 'Повторить';
+
+  @override
+  String get jobDetailTitle => 'Детали вакансии';
+
+  @override
+  String get jobDetailChatTooltip => 'Чат';
+
+  @override
+  String get jobDetailApply => 'Откликнуться';
+
+  @override
+  String get jobDetailApplied => 'Отклик отправлен!';
+
+  @override
+  String get jobDetailChatWithHirerCard => 'Чат с заказчиком';
+
+  @override
+  String get jobDetailChatWithHirerCardBody =>
+      'Обсудите детали, пока ждёте ответа.';
+
+  @override
+  String get jobDetailStart => 'Отметить начало работы';
+
+  @override
+  String get jobDetailCancel => 'Отменить вакансию';
+
+  @override
+  String get jobDetailCancelConfirmTitle => 'Отменить вакансию?';
+
+  @override
+  String get jobDetailCancelConfirmBody =>
+      'Действие нельзя отменить. Дни в статусе «результат загружен» по-прежнему потребуют подтверждения.';
+
+  @override
+  String get jobDetailCancelConfirmLabel => 'Да, отменить';
+
+  @override
+  String get jobDetailCancelConfirmCancel => 'Назад';
+
+  @override
+  String get jobDetailRescindConfirmTitle => 'Отозвать предложение?';
+
+  @override
+  String get jobDetailRescindConfirmBody =>
+      'Работник получит уведомление. После этого можно предложить вакансию другому.';
+
+  @override
+  String get jobDetailRescindConfirmLabel => 'Отозвать';
+
+  @override
+  String get jobDetailRescindConfirmCancel => 'Оставить предложение';
+
+  @override
+  String get jobDetailAwaitingResponse => 'Ожидание ответа';
+
+  @override
+  String get jobDetailAwaitingResponseHelp =>
+      'Работник увидит кнопки «Принять» и «Отклонить» на своей стороне. Вы можете отозвать предложение, чтобы предложить его другому.';
+
+  @override
+  String get jobDetailRescindOffer => 'Отозвать предложение';
+
+  @override
+  String get jobDetailChat => 'Чат';
+
+  @override
+  String get jobDetailYouveBeenOffered => 'Вам предложили эту работу!';
+
+  @override
+  String get jobDetailAcceptLockIn =>
+      'Примите, чтобы закрепить за собой. Комиссия платформы будет зарезервирована из вашего кошелька при принятии.';
+
+  @override
+  String get jobDetailOneActiveJobNote =>
+      'Работник может вести только одну активную работу одновременно.';
+
+  @override
+  String get jobDetailAccept => 'Принять';
+
+  @override
+  String get jobDetailDecline => 'Отклонить';
+
+  @override
+  String get jobDetailChatWithHirer => 'Чат с заказчиком';
+
+  @override
+  String jobDetailApplicants(int count) {
+    return 'Отклики ($count)';
+  }
+
+  @override
+  String get jobDetailNoApplicants => 'Откликов пока нет.';
+
+  @override
+  String get jobDetailOffered => 'Предложено';
+
+  @override
+  String get jobDetailOffer => 'Предложить';
+
+  @override
+  String jobDetailApplicantMeta(
+      String rating, int jobsCompleted, String dailyRate) {
+    return '$rating · $jobsCompleted работ · $dailyRate/день';
+  }
+
+  @override
+  String get jobDetailHiredWorker => 'Нанятый работник';
+
+  @override
+  String get jobDetailWorkDays => 'Рабочие дни';
+
+  @override
+  String jobDetailDayLabel(int index) {
+    return 'День $index';
+  }
+
+  @override
+  String get jobDetailDaySubmit => 'Сдать';
+
+  @override
+  String get jobDetailDayMarkDone => 'Отметить выполненным';
+
+  @override
+  String get jobDetailDayUploadPhoto => 'Загрузить фото';
+
+  @override
+  String get jobDetailDayConfirm => 'Подтвердить';
+
+  @override
+  String jobDetailPayPerDay(String amount) {
+    return '$amount / день (наличными)';
+  }
+
+  @override
+  String jobDetailCommissionHeld(String amount) {
+    return 'Удержанная комиссия: $amount';
+  }
+
+  @override
+  String get jobDetailErrorTitle => 'Не удалось загрузить вакансию.';
+
+  @override
+  String get jobDetailRetry => 'Повторить';
+
+  @override
+  String get jobDetailNotFound => 'Вакансия не найдена.';
 }

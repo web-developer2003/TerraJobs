@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../core/l10n.dart';
+import '../../l10n/gen/app_localizations.dart';
+import '../../ui/components/app_button.dart';
+import '../../ui/components/confirm_dialog.dart';
+import '../../ui/components/glass_card.dart';
+import '../../ui/tokens.dart';
 
 /// Hirer side: offer is pending worker response.
 class HirerOfferAwaitingCard extends StatelessWidget {
@@ -18,60 +22,73 @@ class HirerOfferAwaitingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: scheme.tertiary.withValues(alpha: 0.3)),
-      ),
-      child:
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final t = AppTokens.of(context);
+    final loc = AppLocalizations.of(context);
+
+    Future<void> confirmAndRescind() async {
+      final confirmed = await showConfirmDialog(
+        context,
+        title: loc.jobDetailRescindConfirmTitle,
+        body: loc.jobDetailRescindConfirmBody,
+        confirmLabel: loc.jobDetailRescindConfirmLabel,
+        cancelLabel: loc.jobDetailRescindConfirmCancel,
+        destructive: true,
+      );
+      if (confirmed) onRescind();
+    }
+
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration:
-                BoxDecoration(color: scheme.tertiary, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: t.warning.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
             child: Icon(Icons.hourglass_top_outlined,
-                color: scheme.onTertiary, size: 18),
+                color: t.warning, size: 18),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-              Text(L10n.t(context, 'awaiting_response'),
-                  style: const TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.w600)),
+              Text(loc.jobDetailAwaitingResponse,
+                  style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: t.textSecondary)),
               Text(workerName,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold)),
+                  style: TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: t.textPrimary)),
             ]),
           ),
         ]),
         const SizedBox(height: 10),
-        Text(L10n.t(context, 'awaiting_response_help'),
-            style: const TextStyle(fontSize: 12)),
+        Text(loc.jobDetailAwaitingResponseHelp,
+            style: TextStyle(
+                fontFamily: 'Manrope', fontSize: 12, color: t.textSecondary)),
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
-            child: FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44)),
+            child: AppButton.secondary(
+              label: loc.jobDetailChat,
+              icon: Icons.chat_bubble_outline,
               onPressed: onChat,
-              icon: const Icon(Icons.chat_bubble_outline),
-              label: Text(L10n.t(context, 'chat')),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(44)),
-              onPressed: busy ? null : onRescind,
-              icon: const Icon(Icons.close),
-              label: Text(L10n.t(context, 'rescind_offer')),
+            child: AppButton.secondary(
+              label: loc.jobDetailRescindOffer,
+              icon: Icons.close,
+              onPressed: busy ? null : confirmAndRescind,
             ),
           ),
         ]),
@@ -96,86 +113,70 @@ class WorkerOfferCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
+    final t = AppTokens.of(context);
+    final loc = AppLocalizations.of(context);
+
+    return GlassCard(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.primary, scheme.primary.withValues(alpha: 0.78)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child:
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: scheme.onPrimary.withValues(alpha: 0.2),
+              color: t.primary.withValues(alpha: 0.16),
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.handshake_outlined,
-                color: scheme.onPrimary, size: 18),
+            child:
+                Icon(Icons.handshake_outlined, color: t.primary, size: 18),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(L10n.t(context, 'youve_been_offered'),
+            child: Text(loc.jobDetailYouveBeenOffered,
                 style: TextStyle(
+                    fontFamily: 'Manrope',
                     fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: scheme.onPrimary)),
+                    fontWeight: FontWeight.w800,
+                    color: t.textPrimary)),
           ),
         ]),
         const SizedBox(height: 8),
-        Text(L10n.t(context, 'accept_lock_in'),
+        Text(loc.jobDetailAcceptLockIn,
             style: TextStyle(
-                fontSize: 12,
-                color: scheme.onPrimary.withValues(alpha: 0.85))),
+                fontFamily: 'Manrope', fontSize: 12, color: t.textSecondary)),
         const SizedBox(height: 4),
-        Text('• ${L10n.t(context, 'one_active_job_note')}',
+        Text('• ${loc.jobDetailOneActiveJobNote}',
             style: TextStyle(
+                fontFamily: 'Manrope',
                 fontSize: 11,
                 fontStyle: FontStyle.italic,
-                color: scheme.onPrimary.withValues(alpha: 0.75))),
+                color: t.textMuted)),
         const SizedBox(height: 14),
         Row(children: [
           Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: scheme.onPrimary,
-                foregroundColor: scheme.primary,
-                minimumSize: const Size.fromHeight(46),
-              ),
+            child: AppButton.primary(
+              label: loc.jobDetailAccept,
+              icon: Icons.check,
+              loading: busy,
               onPressed: busy ? null : onAccept,
-              icon: const Icon(Icons.check),
-              label: Text(L10n.t(context, 'accept')),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: scheme.onPrimary,
-                side: BorderSide(
-                    color: scheme.onPrimary.withValues(alpha: 0.5)),
-                minimumSize: const Size.fromHeight(46),
-              ),
+            child: AppButton.secondary(
+              label: loc.jobDetailDecline,
+              icon: Icons.close,
               onPressed: busy ? null : onDecline,
-              icon: const Icon(Icons.close),
-              label: Text(L10n.t(context, 'decline')),
             ),
           ),
         ]),
         const SizedBox(height: 8),
-        TextButton.icon(
-          style: TextButton.styleFrom(
-              foregroundColor: scheme.onPrimary,
-              minimumSize: const Size.fromHeight(36)),
-          onPressed: onChat,
-          icon: const Icon(Icons.chat_bubble_outline, size: 18),
-          label: Text(L10n.t(context, 'chat_with_hirer')),
+        Center(
+          child: TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: t.primary),
+            onPressed: onChat,
+            icon: const Icon(Icons.chat_bubble_outline, size: 18),
+            label: Text(loc.jobDetailChatWithHirer),
+          ),
         ),
       ]),
     );

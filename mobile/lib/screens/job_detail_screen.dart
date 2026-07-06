@@ -4,11 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api_exception.dart';
 import '../core/realtime.dart';
+import '../l10n/gen/app_localizations.dart';
 import '../models/job.dart';
 import '../providers/auth_provider.dart';
 import '../providers/jobs_provider.dart';
 import '../providers/notifications_provider.dart';
+import '../ui/components/app_banner.dart';
+import '../ui/components/app_button.dart';
+import '../ui/components/confirm_dialog.dart';
+import '../ui/components/glass_card.dart';
+import '../ui/tokens.dart';
 import 'chat_screen.dart';
 import 'job_detail/applicants_section.dart';
 import 'job_detail/days_section.dart';
@@ -17,50 +24,6 @@ import 'job_detail/hired_worker_section.dart';
 import 'job_detail/job_header_section.dart';
 import 'job_detail/offer_section.dart';
 import 'worker_history_screen.dart';
-
-// _StatusBadge is kept here for this task (moved to restyle in Task 13).
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.status});
-  final String status;
-
-  Color _color(BuildContext context) {
-    switch (status) {
-      case 'posted':
-        return Colors.blue;
-      case 'attached':
-        return Colors.deepPurple;
-      case 'in_progress':
-      case 'proof_uploaded':
-        return Colors.orange;
-      case 'completed':
-        return Colors.green;
-      case 'cancelled':
-        return Colors.red;
-      default:
-        return Theme.of(context).colorScheme.outline;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = _color(context);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: const Color(0x1F000000), // 12% black, works on any theme
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Text(
-          status.replaceAll('_', ' ').toUpperCase(),
-          style: TextStyle(
-              color: c, fontSize: 11, fontWeight: FontWeight.bold),
-        ),
-      ),
-    );
-  }
-}
 
 class JobDetailScreen extends StatefulWidget {
   const JobDetailScreen({super.key, required this.jobId});
@@ -73,7 +36,14 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   Job? _job;
   List<JobApplication> _apps = [];
   bool _loading = true;
-  bool _busy = false;
+
+  /// Per-action busy identifier (Task 13), replacing a single `bool _busy`
+  /// that disabled every action on the screen. Confirming e.g. Day 1 now
+  /// only disables that day's own control — Chat and other days' actions
+  /// stay live. Callers pass a stable key per action instance (see the
+  /// `_runAction` call sites below).
+  String? _busyAction;
+  bool get _busy => _busyAction != null;
   String? _error;
 
   StreamSubscription<RealtimeEvent>? _rtSub;
@@ -137,94 +107,124 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     }
   }
 
-  Future<void> _run(Future<void> Function() action) async {
-    setState(() => _busy = true);
+  /// Runs [fn] under the per-action busy key [actionKey], reloading the job
+  /// on success and surfacing typed [ApiException]s as a banner on failure.
+  Future<void> _runAction(String actionKey, Future<void> Function() fn) async {
+    setState(() => _busyAction = actionKey);
     try {
-      await action();
+      await fn();
       await _load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+        final loc = AppLocalizations.of(context);
+        if (e is NetworkException) {
+          AppBanners.show(title: loc.loginNetworkError);
+        } else if (e is ApiTimeoutException) {
+          AppBanners.show(title: loc.loginTimeoutError);
+        } else if (e is ApiException) {
+          AppBanners.show(title: e.message);
+        } else {
+          AppBanners.show(title: e.toString());
+        }
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final job = _job;
+    final loc = AppLocalizations.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Job details'),
+        title: Text(loc.jobDetailTitle),
         actions: [
           if (job != null && job.worker != null)
             IconButton(
+              tooltip: loc.jobDetailChatTooltip,
               icon: const Icon(Icons.chat_bubble_outline),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => ChatScreen(jobId: job.id))),
             ),
         ],
       ),
-      body: _buildBody(),
+      body: _buildBody(loc),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(AppLocalizations loc) {
     if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) return DetailErrorView(message: _error!, onRetry: _load);
+    if (_error != null) {
+      return DetailErrorView(message: _error!, onRetry: _load);
+    }
     final job = _job;
-    if (job == null) return const Center(child: Text('Job not found.'));
-    return _buildJobView(job);
+    if (job == null) {
+      return Center(child: Text(loc.jobDetailNotFound));
+    }
+    return _buildJobView(job, loc);
   }
 
-  Widget _buildJobView(Job job) {
+  Widget _buildJobView(Job job, AppLocalizations loc) {
     final auth = context.watch<AuthProvider>();
     final jobs = context.read<JobsProvider>();
+    final t = AppTokens.of(context);
     final isWorker = auth.user!.isWorker;
     final isHirer = auth.user!.isHirer;
+
+    Future<void> confirmAndCancel() async {
+      final confirmed = await showConfirmDialog(
+        context,
+        title: loc.jobDetailCancelConfirmTitle,
+        body: loc.jobDetailCancelConfirmBody,
+        confirmLabel: loc.jobDetailCancelConfirmLabel,
+        cancelLabel: loc.jobDetailCancelConfirmCancel,
+        destructive: true,
+      );
+      if (confirmed) {
+        await _runAction('cancel', () async => jobs.cancel(job.id));
+      }
+    }
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         JobHeaderSection(job: job),
+        const SizedBox(height: 16),
 
         // --- worker: apply -------------------------------------
-        if (isWorker && job.isPosted)
-          FilledButton.icon(
+        if (isWorker && job.isPosted) ...[
+          AppButton.primary(
+            label: loc.jobDetailApply,
+            icon: Icons.send,
+            loading: _busyAction == 'apply',
             onPressed: _busy
                 ? null
-                : () => _run(() async {
+                : () => _runAction('apply', () async {
                       await jobs.apply(job.id);
                       if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Applied!')));
+                        AppBanners.show(title: loc.jobDetailApplied);
                       }
                     }),
-            icon: const Icon(Icons.send),
-            label: const Text('Apply for this job'),
           ),
-
-        // --- job status badge ---------------------------------
-        _StatusBadge(status: job.status),
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
+        ],
 
         // --- hirer: open offer banner -------------------------
         if (isHirer && job.offeredApplication != null) ...[
           HirerOfferAwaitingCard(
-            workerName:
-                job.offeredApplication!['worker_name'].toString(),
-            busy: _busy,
-            onRescind: () => _run(() async => jobs.rescindOffer(
-                job.id, job.offeredApplication!['worker_id'])),
+            workerName: job.offeredApplication!['worker_name'].toString(),
+            busy: _busyAction == 'rescind',
+            onRescind: () => _runAction(
+                'rescind',
+                () async => jobs.rescindOffer(
+                    job.id, job.offeredApplication!['worker_id'])),
             onChat: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => ChatScreen(
                   jobId: job.id,
-                  withUserId:
-                      job.offeredApplication!['worker_user_id'],
+                  withUserId: job.offeredApplication!['worker_user_id'],
                 ),
               ),
             ),
@@ -237,10 +237,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           ApplicantsSection(
             apps: _apps,
             busy: _busy,
+            isOfferBusy: (a) =>
+                _busyAction == 'offer-${a.worker?.id}',
             offeredApplication: job.offeredApplication,
             onTap: (a) => _openWorkerHistory(a, job.id),
-            onOffer: (a) =>
-                _run(() async => jobs.offer(job.id, a.worker!.id)),
+            onOffer: (a) => _runAction('offer-${a.worker!.id}',
+                () async => jobs.offer(job.id, a.worker!.id)),
             onChat: (a) => a.worker?.userId == null
                 ? null
                 : Navigator.of(context).push(
@@ -252,16 +254,17 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     ),
                   ),
           ),
+          const SizedBox(height: 12),
         ],
 
         // --- worker: accept / decline an open offer -----------
         if (isWorker && job.myApplicationStatus == 'offered') ...[
           WorkerOfferCard(
-            busy: _busy,
+            busy: _busyAction == 'accept' || _busyAction == 'decline',
             onAccept: () =>
-                _run(() async => jobs.acceptOffer(job.id)),
+                _runAction('accept', () async => jobs.acceptOffer(job.id)),
             onDecline: () =>
-                _run(() async => jobs.declineOffer(job.id)),
+                _runAction('decline', () async => jobs.declineOffer(job.id)),
             onChat: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => ChatScreen(jobId: job.id),
             )),
@@ -273,63 +276,82 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         if (isWorker &&
             job.myApplicationStatus == 'applied' &&
             job.isPosted) ...[
-          Card(
-            elevation: 0,
-            child: ListTile(
-              leading: const Icon(Icons.chat_bubble_outline),
-              title: const Text('Chat with the hirer'),
-              subtitle: const Text('Discuss details while you wait.'),
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => ChatScreen(jobId: job.id),
-              )),
-            ),
+          GlassCard(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => ChatScreen(jobId: job.id),
+            )),
+            child: Row(children: [
+              Icon(Icons.chat_bubble_outline, color: t.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(loc.jobDetailChatWithHirerCard,
+                        style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontWeight: FontWeight.w700,
+                            color: t.textPrimary)),
+                    Text(loc.jobDetailChatWithHirerCardBody,
+                        style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 12,
+                            color: t.textSecondary)),
+                  ],
+                ),
+              ),
+            ]),
           ),
+          const SizedBox(height: 12),
         ],
 
         // --- hirer: attached worker info -----------------------
         if (isHirer && job.worker != null) ...[
           HiredWorkerSection(worker: job.worker!),
+          const SizedBox(height: 12),
         ],
 
         // --- hirer: start button when attached ----------------
         if (isHirer && job.status == 'attached') ...[
-          const SizedBox(height: 8),
-          FilledButton.icon(
+          AppButton.primary(
+            label: loc.jobDetailStart,
+            icon: Icons.play_arrow,
+            loading: _busyAction == 'start',
             onPressed: _busy
                 ? null
-                : () => _run(() async => jobs.start(job.id)),
-            icon: const Icon(Icons.play_arrow),
-            label: const Text('Mark job as started'),
+                : () => _runAction('start', () async => jobs.start(job.id)),
           ),
+          const SizedBox(height: 12),
         ],
 
         // --- the work days -------------------------------------
         if (job.workDays.isNotEmpty) ...[
-          const SizedBox(height: 8),
           DaysSection(
             days: job.workDays,
             isWorker: isWorker,
             isHirer: isHirer,
             busy: _busy,
+            isDayBusy: (d) =>
+                _busyAction == 'day-confirm-${d.id}' ||
+                _busyAction == 'day-upload-${d.id}' ||
+                _busyAction == 'day-done-${d.id}',
             onUpload: (d) => _uploadProof(d),
-            onMarkDone: (d) =>
-                _run(() async => jobs.markDayDone(d.id)),
-            onConfirm: (d) =>
-                _run(() async => jobs.confirmDay(d.id)),
+            onMarkDone: (d) => _runAction(
+                'day-done-${d.id}', () async => jobs.markDayDone(d.id)),
+            onConfirm: (d) => _runAction(
+                'day-confirm-${d.id}', () async => jobs.confirmDay(d.id)),
           ),
+          const SizedBox(height: 12),
         ],
 
         // --- cancel --------------------------------------------
         if (['posted', 'attached', 'in_progress', 'proof_uploaded']
             .contains(job.status)) ...[
-          const SizedBox(height: 24),
-          OutlinedButton.icon(
-            onPressed: _busy
-                ? null
-                : () => _run(() async => jobs.cancel(job.id)),
-            icon: const Icon(Icons.close),
-            label: const Text('Cancel job'),
+          const SizedBox(height: 12),
+          AppButton.secondary(
+            label: loc.jobDetailCancel,
+            icon: Icons.close,
+            onPressed: _busy ? null : confirmAndCancel,
           ),
         ],
       ],
@@ -358,7 +380,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final picker = ImagePicker();
     final shots = await picker.pickMultiImage();
     if (shots.isEmpty) return;
-    await _run(() async {
+    await _runAction('day-upload-${day.id}', () async {
       // XFile works on both web and native; no need to wrap in dart:io File.
       await context.read<JobsProvider>().uploadProof(day.id, shots);
     });

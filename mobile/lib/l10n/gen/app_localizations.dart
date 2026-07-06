@@ -681,6 +681,265 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get activeErrorAction;
+
+  /// App bar title on the job detail screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Job details'**
+  String get jobDetailTitle;
+
+  /// App bar chat icon tooltip on job detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get jobDetailChatTooltip;
+
+  /// Worker apply button.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply for this job'**
+  String get jobDetailApply;
+
+  /// Confirmation banner after applying.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied!'**
+  String get jobDetailApplied;
+
+  /// Title of the chat card shown to an applied worker.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat with the hirer'**
+  String get jobDetailChatWithHirerCard;
+
+  /// Body of the chat card shown to an applied worker.
+  ///
+  /// In en, this message translates to:
+  /// **'Discuss details while you wait.'**
+  String get jobDetailChatWithHirerCardBody;
+
+  /// Hirer start-job button.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark job as started'**
+  String get jobDetailStart;
+
+  /// Cancel job button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel job'**
+  String get jobDetailCancel;
+
+  /// No description provided for @jobDetailCancelConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this job?'**
+  String get jobDetailCancelConfirmTitle;
+
+  /// No description provided for @jobDetailCancelConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This action cannot be undone. Days already in proof-uploaded state will still need confirmation.'**
+  String get jobDetailCancelConfirmBody;
+
+  /// No description provided for @jobDetailCancelConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, cancel'**
+  String get jobDetailCancelConfirmLabel;
+
+  /// No description provided for @jobDetailCancelConfirmCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get jobDetailCancelConfirmCancel;
+
+  /// No description provided for @jobDetailRescindConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescind this offer?'**
+  String get jobDetailRescindConfirmTitle;
+
+  /// No description provided for @jobDetailRescindConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker will be notified. You can offer the job to someone else afterwards.'**
+  String get jobDetailRescindConfirmBody;
+
+  /// No description provided for @jobDetailRescindConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescind'**
+  String get jobDetailRescindConfirmLabel;
+
+  /// No description provided for @jobDetailRescindConfirmCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep offer'**
+  String get jobDetailRescindConfirmCancel;
+
+  /// No description provided for @jobDetailAwaitingResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting response'**
+  String get jobDetailAwaitingResponse;
+
+  /// No description provided for @jobDetailAwaitingResponseHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'They\'ll see Accept and Decline on their side. You can rescind to offer someone else.'**
+  String get jobDetailAwaitingResponseHelp;
+
+  /// No description provided for @jobDetailRescindOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescind offer'**
+  String get jobDetailRescindOffer;
+
+  /// No description provided for @jobDetailChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get jobDetailChat;
+
+  /// No description provided for @jobDetailYouveBeenOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve been offered this job!'**
+  String get jobDetailYouveBeenOffered;
+
+  /// No description provided for @jobDetailAcceptLockIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept to lock in. The platform commission will be reserved from your wallet when you accept.'**
+  String get jobDetailAcceptLockIn;
+
+  /// No description provided for @jobDetailOneActiveJobNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A worker can only be on one active job at a time.'**
+  String get jobDetailOneActiveJobNote;
+
+  /// No description provided for @jobDetailAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get jobDetailAccept;
+
+  /// No description provided for @jobDetailDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get jobDetailDecline;
+
+  /// No description provided for @jobDetailChatWithHirer.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat with hirer'**
+  String get jobDetailChatWithHirer;
+
+  /// No description provided for @jobDetailApplicants.
+  ///
+  /// In en, this message translates to:
+  /// **'Applicants ({count})'**
+  String jobDetailApplicants(int count);
+
+  /// No description provided for @jobDetailNoApplicants.
+  ///
+  /// In en, this message translates to:
+  /// **'No applicants yet.'**
+  String get jobDetailNoApplicants;
+
+  /// Chip shown on the applicant already offered the job.
+  ///
+  /// In en, this message translates to:
+  /// **'Offered'**
+  String get jobDetailOffered;
+
+  /// Button to offer the job to an applicant.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer'**
+  String get jobDetailOffer;
+
+  /// Applicant tile meta line.
+  ///
+  /// In en, this message translates to:
+  /// **'{rating} · {jobsCompleted} jobs · {dailyRate}/day'**
+  String jobDetailApplicantMeta(
+      String rating, int jobsCompleted, String dailyRate);
+
+  /// No description provided for @jobDetailHiredWorker.
+  ///
+  /// In en, this message translates to:
+  /// **'Hired worker'**
+  String get jobDetailHiredWorker;
+
+  /// No description provided for @jobDetailWorkDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Work days'**
+  String get jobDetailWorkDays;
+
+  /// No description provided for @jobDetailDayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {index}'**
+  String jobDetailDayLabel(int index);
+
+  /// No description provided for @jobDetailDaySubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get jobDetailDaySubmit;
+
+  /// No description provided for @jobDetailDayMarkDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as done'**
+  String get jobDetailDayMarkDone;
+
+  /// No description provided for @jobDetailDayUploadPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload photo'**
+  String get jobDetailDayUploadPhoto;
+
+  /// No description provided for @jobDetailDayConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get jobDetailDayConfirm;
+
+  /// Header info row: daily rate.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} / day (paid in cash)'**
+  String jobDetailPayPerDay(String amount);
+
+  /// Header info row: commission reserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Commission held: {amount}'**
+  String jobDetailCommissionHeld(String amount);
+
+  /// No description provided for @jobDetailErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this job.'**
+  String get jobDetailErrorTitle;
+
+  /// No description provided for @jobDetailRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get jobDetailRetry;
+
+  /// No description provided for @jobDetailNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Job not found.'**
+  String get jobDetailNotFound;
 }
 
 class _AppLocalizationsDelegate
