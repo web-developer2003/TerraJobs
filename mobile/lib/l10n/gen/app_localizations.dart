@@ -303,6 +303,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Request timed out. Try again.'**
   String get loginTimeoutError;
+
+  /// No description provided for @registerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get registerTitle;
+
+  /// No description provided for @registerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your role to get started'**
+  String get registerSubtitle;
+
+  /// No description provided for @registerRoleWorkerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get registerRoleWorkerLabel;
+
+  /// No description provided for @registerRoleWorkerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Find jobs and earn'**
+  String get registerRoleWorkerDesc;
+
+  /// No description provided for @registerRoleHirerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hire'**
+  String get registerRoleHirerLabel;
+
+  /// No description provided for @registerRoleHirerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Post jobs and hire workers'**
+  String get registerRoleHirerDesc;
+
+  /// No description provided for @registerNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get registerNameLabel;
+
+  /// No description provided for @registerNameValidatorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your name'**
+  String get registerNameValidatorEmpty;
+
+  /// No description provided for @registerPhoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get registerPhoneLabel;
+
+  /// No description provided for @registerPhoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'+998 90 123 45 67'**
+  String get registerPhoneHint;
+
+  /// No description provided for @registerPhoneValidatorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your phone number'**
+  String get registerPhoneValidatorEmpty;
+
+  /// No description provided for @registerPhoneValidatorShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter all 9 digits'**
+  String get registerPhoneValidatorShort;
+
+  /// No description provided for @registerPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get registerPasswordLabel;
+
+  /// No description provided for @registerPasswordValidatorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a password'**
+  String get registerPasswordValidatorEmpty;
+
+  /// No description provided for @registerPasswordValidatorShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 6 characters'**
+  String get registerPasswordValidatorShort;
+
+  /// No description provided for @registerConfirmPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm password'**
+  String get registerConfirmPasswordLabel;
+
+  /// No description provided for @registerConfirmPasswordValidatorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat your password'**
+  String get registerConfirmPasswordValidatorEmpty;
+
+  /// No description provided for @registerConfirmPasswordValidatorMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get registerConfirmPasswordValidatorMismatch;
+
+  /// No description provided for @registerButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get registerButton;
+
+  /// No description provided for @registerWorkerNote.
+  ///
+  /// In en, this message translates to:
+  /// **'As a worker you will top up your commission wallet before taking jobs.'**
+  String get registerWorkerNote;
+
+  /// No description provided for @registerNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection. Check your network.'**
+  String get registerNetworkError;
+
+  /// No description provided for @registerTimeoutError.
+  ///
+  /// In en, this message translates to:
+  /// **'Request timed out. Try again.'**
+  String get registerTimeoutError;
 }
 
 class _AppLocalizationsDelegate

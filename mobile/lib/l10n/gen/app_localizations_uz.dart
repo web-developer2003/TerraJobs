@@ -114,4 +114,75 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get loginTimeoutError =>
       'So\'rov vaqti tugadi. Qaytadan urinib ko\'ring.';
+
+  @override
+  String get registerTitle => 'Hisob yaratish';
+
+  @override
+  String get registerSubtitle => 'Boshlash uchun rolingizni tanlang';
+
+  @override
+  String get registerRoleWorkerLabel => 'Ishchi';
+
+  @override
+  String get registerRoleWorkerDesc => 'Ish toping va pul ishlang';
+
+  @override
+  String get registerRoleHirerLabel => 'Ish beruvchi';
+
+  @override
+  String get registerRoleHirerDesc => 'E\'lon bering va ishchi yollang';
+
+  @override
+  String get registerNameLabel => 'To\'liq ism';
+
+  @override
+  String get registerNameValidatorEmpty => 'Ismingizni kiriting';
+
+  @override
+  String get registerPhoneLabel => 'Telefon raqam';
+
+  @override
+  String get registerPhoneHint => '+998 90 123 45 67';
+
+  @override
+  String get registerPhoneValidatorEmpty => 'Telefon raqamingizni kiriting';
+
+  @override
+  String get registerPhoneValidatorShort =>
+      '9 ta raqamning barchasini kiriting';
+
+  @override
+  String get registerPasswordLabel => 'Parol';
+
+  @override
+  String get registerPasswordValidatorEmpty => 'Parol kiriting';
+
+  @override
+  String get registerPasswordValidatorShort =>
+      'Parol kamida 6 ta belgidan iborat bo\'lishi kerak';
+
+  @override
+  String get registerConfirmPasswordLabel => 'Parolni tasdiqlang';
+
+  @override
+  String get registerConfirmPasswordValidatorEmpty => 'Parolingizni qaytaring';
+
+  @override
+  String get registerConfirmPasswordValidatorMismatch => 'Parollar mos kelmadi';
+
+  @override
+  String get registerButton => 'Hisob yaratish';
+
+  @override
+  String get registerWorkerNote =>
+      'Ishchi sifatida siz ishni qabul qilishdan oldin komissiya hamyonini to\'ldirasiz.';
+
+  @override
+  String get registerNetworkError =>
+      'Internet aloqasi yo\'q. Tarmoqni tekshiring.';
+
+  @override
+  String get registerTimeoutError =>
+      'So\'rov vaqti tugadi. Qaytadan urinib ko\'ring.';
 }

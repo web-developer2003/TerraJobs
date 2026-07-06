@@ -1,28 +1,63 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api_exception.dart';
+import '../l10n/gen/app_localizations.dart';
 import '../providers/auth_provider.dart';
+import '../ui/app_theme.dart';
+import '../ui/components/app_banner.dart';
+import '../ui/components/app_button.dart';
+import '../ui/components/app_text_field.dart';
+import '../ui/components/glass_card.dart';
+import '../ui/tokens.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
+
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _phone = TextEditingController(text: '+998');
+  final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
+  final _phone = TextEditingController();
   final _password = TextEditingController();
+  final _confirm = TextEditingController();
   String _role = 'worker';
   bool _busy = false;
-  String? _error;
+
+  // Per-field server errors
+  String? _nameServerError;
+  String? _phoneServerError;
+  String? _passwordServerError;
+
+  static int _subscriberDigitCount(String maskedPhone) {
+    final raw = maskedPhone.replaceAll(RegExp(r'\D'), '');
+    if (raw.startsWith('998')) return raw.length - 3;
+    return raw.length;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
     setState(() {
-      _busy = true;
-      _error = null;
+      _nameServerError = null;
+      _phoneServerError = null;
+      _passwordServerError = null;
     });
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() => _busy = true);
     try {
+      // Task 9 will wrap _phone.text.trim() in e164FromMasked().
       await context.read<AuthProvider>().register(
             phone: _phone.text.trim(),
             password: _password.text,
@@ -30,8 +65,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
             firstName: _name.text.trim(),
           );
       if (mounted) Navigator.of(context).pop();
-    } catch (e) {
-      setState(() => _error = 'Registration failed. Try a different phone.');
+    } on ValidationException catch (e) {
+      setState(() {
+        _nameServerError = e.fieldErrors['first_name']?.join(' ');
+        _phoneServerError = e.fieldErrors['phone']?.join(' ') ??
+            e.fieldErrors['non_field_errors']?.join(' ');
+        _passwordServerError = e.fieldErrors['password']?.join(' ');
+      });
+      _formKey.currentState?.validate();
+    } on NetworkException catch (_) {
+      if (!mounted) return;
+      final t = AppLocalizations.of(context);
+      AppBanners.show(title: t.registerNetworkError);
+    } on ApiTimeoutException catch (_) {
+      if (!mounted) return;
+      final t = AppLocalizations.of(context);
+      AppBanners.show(title: t.registerTimeoutError);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      AppBanners.show(title: e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -39,64 +91,206 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final tokens = AppTokens.of(context);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Create account')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('I want to:'),
-            const SizedBox(height: 8),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'worker', label: Text('Work'), icon: Icon(Icons.construction)),
-                ButtonSegment(value: 'hirer', label: Text('Hire'), icon: Icon(Icons.person_search)),
-              ],
-              selected: {_role},
-              onSelectionChanged: (s) => setState(() => _role = s.first),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-                controller: _name,
-                decoration: const InputDecoration(labelText: 'Full name')),
-            const SizedBox(height: 12),
-            TextField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Phone')),
-            const SizedBox(height: 12),
-            TextField(
-                controller: _password,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password')),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!,
-                  style:
-                      TextStyle(color: Theme.of(context).colorScheme.error)),
-            ],
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _busy ? null : _submit,
-              child: _busy
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Create account'),
-            ),
-            if (_role == 'worker')
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Text(
-                  'As a worker you will top up your commission wallet '
-                  'before taking jobs.',
-                  style: TextStyle(fontSize: 12, color: Colors.black54),
+      appBar: AppBar(
+        title: Text(t.registerTitle),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 8),
+              Text(
+                t.registerSubtitle,
+                style: AppTheme.text(
+                    size: 14, weight: 500, color: tokens.textSecondary),
+              ),
+              const SizedBox(height: 20),
+
+              // ── Role picker: two GlassCard tiles ─────────────────────────
+              Row(
+                children: [
+                  Expanded(
+                    child: _RoleTile(
+                      label: t.registerRoleWorkerLabel,
+                      description: t.registerRoleWorkerDesc,
+                      icon: Icons.construction_rounded,
+                      selected: _role == 'worker',
+                      onTap: () => setState(() => _role = 'worker'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _RoleTile(
+                      label: t.registerRoleHirerLabel,
+                      description: t.registerRoleHirerDesc,
+                      icon: Icons.person_search_rounded,
+                      selected: _role == 'hirer',
+                      onTap: () => setState(() => _role = 'hirer'),
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 24),
+
+              // ── Form ────────────────────────────────────────────────────
+              Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppTextField(
+                      controller: _name,
+                      label: t.registerNameLabel,
+                      validator: (v) {
+                        if (_nameServerError != null) return _nameServerError;
+                        if (v == null || v.trim().isEmpty) {
+                          return t.registerNameValidatorEmpty;
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      controller: _phone,
+                      label: t.registerPhoneLabel,
+                      hint: t.registerPhoneHint,
+                      keyboardType: TextInputType.phone,
+                      inputFormatters: [UzPhoneInputFormatter()],
+                      validator: (v) {
+                        if (_phoneServerError != null) return _phoneServerError;
+                        if (v == null || v.trim().isEmpty) {
+                          return t.registerPhoneValidatorEmpty;
+                        }
+                        if (_subscriberDigitCount(v) < 9) {
+                          return t.registerPhoneValidatorShort;
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      controller: _password,
+                      label: t.registerPasswordLabel,
+                      obscure: true,
+                      validator: (v) {
+                        if (_passwordServerError != null) {
+                          return _passwordServerError;
+                        }
+                        if (v == null || v.isEmpty) {
+                          return t.registerPasswordValidatorEmpty;
+                        }
+                        if (v.length < 6) {
+                          return t.registerPasswordValidatorShort;
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      controller: _confirm,
+                      label: t.registerConfirmPasswordLabel,
+                      obscure: true,
+                      validator: (v) {
+                        if (v == null || v.isEmpty) {
+                          return t.registerConfirmPasswordValidatorEmpty;
+                        }
+                        if (v != _password.text) {
+                          return t.registerConfirmPasswordValidatorMismatch;
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 28),
+                    AppButton.primary(
+                      label: t.registerButton,
+                      onPressed: _busy ? null : _submit,
+                      loading: _busy,
+                    ),
+                  ],
                 ),
               ),
-          ],
+
+              if (_role == 'worker') ...[
+                const SizedBox(height: 16),
+                Text(
+                  t.registerWorkerNote,
+                  style: AppTheme.text(
+                      size: 12, weight: 500, color: tokens.textMuted),
+                ),
+              ],
+              const SizedBox(height: 32),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _RoleTile extends StatelessWidget {
+  const _RoleTile({
+    required this.label,
+    required this.description,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String description;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    return GlassCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 28,
+            color: selected ? tokens.primary : tokens.textMuted,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            style: AppTheme.text(
+              size: 14,
+              weight: 700,
+              color: selected ? tokens.primary : tokens.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            description,
+            style: AppTheme.text(
+                size: 12, weight: 500, color: tokens.textSecondary),
+            maxLines: 2,
+          ),
+          const SizedBox(height: 8),
+          // Selection indicator
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: 3,
+            decoration: BoxDecoration(
+              color: selected ? tokens.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
       ),
     );
   }

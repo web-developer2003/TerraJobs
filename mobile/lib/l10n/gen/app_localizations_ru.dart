@@ -121,4 +121,75 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get loginTimeoutError => 'Время запроса истекло. Попробуйте ещё раз.';
+
+  @override
+  String get registerTitle => 'Создать аккаунт';
+
+  @override
+  String get registerSubtitle => 'Выберите роль, чтобы начать';
+
+  @override
+  String get registerRoleWorkerLabel => 'Работник';
+
+  @override
+  String get registerRoleWorkerDesc => 'Ищите работу и зарабатывайте';
+
+  @override
+  String get registerRoleHirerLabel => 'Работодатель';
+
+  @override
+  String get registerRoleHirerDesc =>
+      'Размещайте вакансии и нанимайте работников';
+
+  @override
+  String get registerNameLabel => 'Полное имя';
+
+  @override
+  String get registerNameValidatorEmpty => 'Введите ваше имя';
+
+  @override
+  String get registerPhoneLabel => 'Номер телефона';
+
+  @override
+  String get registerPhoneHint => '+998 90 123 45 67';
+
+  @override
+  String get registerPhoneValidatorEmpty => 'Введите номер телефона';
+
+  @override
+  String get registerPhoneValidatorShort => 'Введите все 9 цифр';
+
+  @override
+  String get registerPasswordLabel => 'Пароль';
+
+  @override
+  String get registerPasswordValidatorEmpty => 'Введите пароль';
+
+  @override
+  String get registerPasswordValidatorShort =>
+      'Пароль должен содержать не менее 6 символов';
+
+  @override
+  String get registerConfirmPasswordLabel => 'Подтвердите пароль';
+
+  @override
+  String get registerConfirmPasswordValidatorEmpty => 'Повторите пароль';
+
+  @override
+  String get registerConfirmPasswordValidatorMismatch => 'Пароли не совпадают';
+
+  @override
+  String get registerButton => 'Создать аккаунт';
+
+  @override
+  String get registerWorkerNote =>
+      'Как работник вы пополните комиссионный кошелёк перед принятием заказов.';
+
+  @override
+  String get registerNetworkError =>
+      'Нет подключения к интернету. Проверьте сеть.';
+
+  @override
+  String get registerTimeoutError =>
+      'Время запроса истекло. Попробуйте ещё раз.';
 }

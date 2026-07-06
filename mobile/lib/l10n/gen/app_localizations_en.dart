@@ -118,4 +118,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loginTimeoutError => 'Request timed out. Try again.';
+
+  @override
+  String get registerTitle => 'Create account';
+
+  @override
+  String get registerSubtitle => 'Choose your role to get started';
+
+  @override
+  String get registerRoleWorkerLabel => 'Work';
+
+  @override
+  String get registerRoleWorkerDesc => 'Find jobs and earn';
+
+  @override
+  String get registerRoleHirerLabel => 'Hire';
+
+  @override
+  String get registerRoleHirerDesc => 'Post jobs and hire workers';
+
+  @override
+  String get registerNameLabel => 'Full name';
+
+  @override
+  String get registerNameValidatorEmpty => 'Enter your name';
+
+  @override
+  String get registerPhoneLabel => 'Phone';
+
+  @override
+  String get registerPhoneHint => '+998 90 123 45 67';
+
+  @override
+  String get registerPhoneValidatorEmpty => 'Enter your phone number';
+
+  @override
+  String get registerPhoneValidatorShort => 'Enter all 9 digits';
+
+  @override
+  String get registerPasswordLabel => 'Password';
+
+  @override
+  String get registerPasswordValidatorEmpty => 'Enter a password';
+
+  @override
+  String get registerPasswordValidatorShort =>
+      'Password must be at least 6 characters';
+
+  @override
+  String get registerConfirmPasswordLabel => 'Confirm password';
+
+  @override
+  String get registerConfirmPasswordValidatorEmpty => 'Repeat your password';
+
+  @override
+  String get registerConfirmPasswordValidatorMismatch =>
+      'Passwords do not match';
+
+  @override
+  String get registerButton => 'Create account';
+
+  @override
+  String get registerWorkerNote =>
+      'As a worker you will top up your commission wallet before taking jobs.';
+
+  @override
+  String get registerNetworkError =>
+      'No internet connection. Check your network.';
+
+  @override
+  String get registerTimeoutError => 'Request timed out. Try again.';
 }
