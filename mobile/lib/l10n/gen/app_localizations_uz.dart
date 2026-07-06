@@ -292,4 +292,44 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get statusExpired => 'Muddati o\'tgan';
+
+  @override
+  String get feedEmptyTitle => 'Hozircha ochiq ishlar yo\'q';
+
+  @override
+  String get feedEmptyBody =>
+      'Yangilash uchun pastga torting yoki keyinroq qaytib keling.';
+
+  @override
+  String get feedEmptyAction => 'Yangilash';
+
+  @override
+  String get feedErrorAction => 'Qayta urinish';
+
+  @override
+  String get myJobsEmptyWorkerTitle => 'Faol ishlar yo\'q';
+
+  @override
+  String get myJobsEmptyWorkerBody =>
+      'Lentani ko\'rib chiqing va ishga murojaat qiling.';
+
+  @override
+  String get myJobsEmptyHirerTitle => 'Hali ish e\'lonlari yo\'q';
+
+  @override
+  String get myJobsEmptyHirerBody =>
+      'Birinchi ishni e\'lon qilish uchun + tugmasini bosing.';
+
+  @override
+  String get myJobsErrorAction => 'Qayta urinish';
+
+  @override
+  String get activeEmptyTitle => 'Hozircha faol ishlar yo\'q';
+
+  @override
+  String get activeEmptyBody =>
+      'Ishni boshlaganingizda faol ishlar shu yerda ko\'rinadi.';
+
+  @override
+  String get activeErrorAction => 'Qayta urinish';
 }

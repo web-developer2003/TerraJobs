@@ -609,6 +609,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Expired'**
   String get statusExpired;
+
+  /// Feed tab empty state title.
+  ///
+  /// In en, this message translates to:
+  /// **'No open jobs right now'**
+  String get feedEmptyTitle;
+
+  /// Feed tab empty state body.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull to refresh or check back soon.'**
+  String get feedEmptyBody;
+
+  /// Feed tab empty state CTA.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get feedEmptyAction;
+
+  /// Feed tab error retry label.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get feedErrorAction;
+
+  /// Worker my-jobs empty state title.
+  ///
+  /// In en, this message translates to:
+  /// **'No active jobs yet'**
+  String get myJobsEmptyWorkerTitle;
+
+  /// Worker my-jobs empty state body.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse the feed and apply to a job.'**
+  String get myJobsEmptyWorkerBody;
+
+  /// Hirer my-jobs empty state title.
+  ///
+  /// In en, this message translates to:
+  /// **'No jobs posted yet'**
+  String get myJobsEmptyHirerTitle;
+
+  /// Hirer my-jobs empty state body.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the + button to post your first job.'**
+  String get myJobsEmptyHirerBody;
+
+  /// My-jobs tab error retry label.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get myJobsErrorAction;
+
+  /// Active jobs tab empty state title.
+  ///
+  /// In en, this message translates to:
+  /// **'No active jobs yet'**
+  String get activeEmptyTitle;
+
+  /// Active jobs tab empty state body.
+  ///
+  /// In en, this message translates to:
+  /// **'Active jobs appear here once you start work.'**
+  String get activeEmptyBody;
+
+  /// Active jobs tab error retry label.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get activeErrorAction;
 }
 
 class _AppLocalizationsDelegate

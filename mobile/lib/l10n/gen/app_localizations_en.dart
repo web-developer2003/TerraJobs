@@ -295,4 +295,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statusExpired => 'Expired';
+
+  @override
+  String get feedEmptyTitle => 'No open jobs right now';
+
+  @override
+  String get feedEmptyBody => 'Pull to refresh or check back soon.';
+
+  @override
+  String get feedEmptyAction => 'Refresh';
+
+  @override
+  String get feedErrorAction => 'Retry';
+
+  @override
+  String get myJobsEmptyWorkerTitle => 'No active jobs yet';
+
+  @override
+  String get myJobsEmptyWorkerBody => 'Browse the feed and apply to a job.';
+
+  @override
+  String get myJobsEmptyHirerTitle => 'No jobs posted yet';
+
+  @override
+  String get myJobsEmptyHirerBody => 'Tap the + button to post your first job.';
+
+  @override
+  String get myJobsErrorAction => 'Retry';
+
+  @override
+  String get activeEmptyTitle => 'No active jobs yet';
+
+  @override
+  String get activeEmptyBody => 'Active jobs appear here once you start work.';
+
+  @override
+  String get activeErrorAction => 'Retry';
 }

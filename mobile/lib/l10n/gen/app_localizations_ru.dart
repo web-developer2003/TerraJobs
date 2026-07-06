@@ -301,4 +301,44 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get statusExpired => 'Просрочен';
+
+  @override
+  String get feedEmptyTitle => 'Открытых вакансий пока нет';
+
+  @override
+  String get feedEmptyBody =>
+      'Потяните вниз для обновления или загляните позже.';
+
+  @override
+  String get feedEmptyAction => 'Обновить';
+
+  @override
+  String get feedErrorAction => 'Повторить';
+
+  @override
+  String get myJobsEmptyWorkerTitle => 'Активных работ нет';
+
+  @override
+  String get myJobsEmptyWorkerBody =>
+      'Просмотрите ленту и откликнитесь на вакансию.';
+
+  @override
+  String get myJobsEmptyHirerTitle => 'Вакансий ещё нет';
+
+  @override
+  String get myJobsEmptyHirerBody =>
+      'Нажмите + чтобы разместить первую вакансию.';
+
+  @override
+  String get myJobsErrorAction => 'Повторить';
+
+  @override
+  String get activeEmptyTitle => 'Активных работ пока нет';
+
+  @override
+  String get activeEmptyBody =>
+      'Активные работы появятся здесь, когда вы начнёте работать.';
+
+  @override
+  String get activeErrorAction => 'Повторить';
 }

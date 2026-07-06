@@ -1,0 +1,99 @@
+// mobile/test/screens/home_screen_tabs_test.dart
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:handsman/l10n/gen/app_localizations.dart';
+import 'package:handsman/models/job.dart';
+import 'package:handsman/ui/app_theme.dart';
+import 'package:handsman/ui/components/empty_state.dart';
+import 'package:handsman/ui/components/skeleton.dart';
+import 'package:handsman/screens/home_screen.dart';
+
+// _FeedTabBody and _MyJobsTabBody are package-private in home_screen.dart.
+// We expose them via @visibleForTesting top-level functions FeedTabBodyForTest
+// and MyJobsTabBodyForTest so tests import them without duplicating logic.
+
+Widget _l10nWrap(Widget child) => MaterialApp(
+      theme: AppTheme.light(),
+      locale: const Locale('en'),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: child),
+    );
+
+void main() {
+  testWidgets('FeedTab body shows SkeletonList while loading', (tester) async {
+    await tester.pumpWidget(_l10nWrap(
+      FeedTabBodyForTest(loading: true),
+    ));
+    await tester.pump();
+    expect(find.byType(SkeletonList), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('FeedTab body shows EmptyState when feed empty', (tester) async {
+    await tester.pumpWidget(_l10nWrap(
+      FeedTabBodyForTest(loading: false, feed: const []),
+    ));
+    await tester.pump();
+    expect(find.byType(EmptyState), findsOneWidget);
+  });
+
+  testWidgets('FeedTab body shows error text + retry on error', (tester) async {
+    await tester.pumpWidget(_l10nWrap(
+      FeedTabBodyForTest(
+          loading: false, feed: const [], error: "Ulanib bo'lmadi"),
+    ));
+    await tester.pump();
+    expect(find.textContaining("Ulanib bo'lmadi"), findsOneWidget);
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
+  });
+
+  testWidgets('FeedTab list has no BackdropFilter (perf budget)', (tester) async {
+    final jobs = List.generate(
+      3,
+      (i) => Job(
+          id: i,
+          title: 'Job $i',
+          description: '',
+          city: 'Toshkent',
+          district: '',
+          days: 1,
+          status: 'posted'),
+    );
+    await tester.pumpWidget(_l10nWrap(
+      FeedTabBodyForTest(loading: false, feed: jobs),
+    ));
+    // Drain staggered-entrance timers (index * 40 ms, max 8 items → 320 ms).
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(BackdropFilter), findsNothing);
+  });
+
+  testWidgets('MyJobsTab body hirer empty state — no CTA button', (tester) async {
+    await tester.pumpWidget(_l10nWrap(
+      MyJobsTabBodyForTest(
+          loading: false, myJobs: const [], role: 'hirer'),
+    ));
+    await tester.pump();
+    expect(find.byType(EmptyState), findsOneWidget);
+    // Hirer uses FAB, not an in-EmptyState button
+    expect(find.byType(ElevatedButton), findsNothing);
+  });
+
+  testWidgets('MyJobsTab body worker empty — has action label', (tester) async {
+    await tester.pumpWidget(_l10nWrap(
+      MyJobsTabBodyForTest(
+          loading: false, myJobs: const [], role: 'worker'),
+    ));
+    await tester.pump();
+    expect(find.byType(EmptyState), findsOneWidget);
+    // Worker empty state shows a CTA pointing to feed
+    final emptyState = tester.widget<EmptyState>(find.byType(EmptyState));
+    expect(emptyState.actionLabel, isNotNull);
+  });
+}

@@ -151,5 +151,17 @@
   "statusDisputed": "Bahsli",
   "@statusDisputed": {},
   "statusExpired": "Muddati o'tgan",
-  "@statusExpired": {}
+  "@statusExpired": {},
+  "feedEmptyTitle": "Hozircha ochiq ishlar yo'q",
+  "feedEmptyBody": "Yangilash uchun pastga torting yoki keyinroq qaytib keling.",
+  "feedEmptyAction": "Yangilash",
+  "feedErrorAction": "Qayta urinish",
+  "myJobsEmptyWorkerTitle": "Faol ishlar yo'q",
+  "myJobsEmptyWorkerBody": "Lentani ko'rib chiqing va ishga murojaat qiling.",
+  "myJobsEmptyHirerTitle": "Hali ish e'lonlari yo'q",
+  "myJobsEmptyHirerBody": "Birinchi ishni e'lon qilish uchun + tugmasini bosing.",
+  "myJobsErrorAction": "Qayta urinish",
+  "activeEmptyTitle": "Hozircha faol ishlar yo'q",
+  "activeEmptyBody": "Ishni boshlaganingizda faol ishlar shu yerda ko'rinadi.",
+  "activeErrorAction": "Qayta urinish"
 }

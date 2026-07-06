@@ -8,9 +8,13 @@ import 'package:provider/provider.dart';
 import '../core/lifecycle.dart';
 import '../core/realtime.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../models/job.dart';
 import '../providers/auth_provider.dart';
 import '../providers/jobs_provider.dart';
 import '../providers/notifications_provider.dart';
+import '../ui/components/empty_state.dart';
+import '../ui/components/skeleton.dart';
+import '../ui/motion.dart';
 import '../ui/tokens.dart';
 import '../widgets/job_card.dart';
 import '../widgets/notification_bell.dart';
@@ -174,6 +178,7 @@ class _FeedTab extends StatefulWidget {
 class _FeedTabState extends State<_FeedTab> {
   StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
+  bool _entered = false;
 
   @override
   void initState() {
@@ -187,6 +192,7 @@ class _FeedTabState extends State<_FeedTab> {
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
         if (mounted) context.read<JobsProvider>().loadFeed();
       });
+      setState(() => _entered = true);
     });
   }
 
@@ -208,22 +214,81 @@ class _FeedTabState extends State<_FeedTab> {
       ),
       body: RefreshIndicator(
         onRefresh: () => jobs.loadFeed(),
-        child: jobs.feedLoading
-            ? const Center(child: CircularProgressIndicator())
-            : jobs.feed.isEmpty
-                ? _Empty(text: t.feedEmpty)
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: jobs.feed.length,
-                    itemBuilder: (_, i) => JobCard(
-                      job: jobs.feed[i],
-                      onTap: () => _open(context, jobs.feed[i].id),
-                    ),
-                  ),
+        child: _FeedTabBody(
+          loading: jobs.feedLoading,
+          error: jobs.feedError,
+          feed: jobs.feed,
+          entered: _entered,
+          onRetry: () => jobs.loadFeed(),
+        ),
       ),
     );
   }
 }
+
+class _FeedTabBody extends StatelessWidget {
+  const _FeedTabBody({
+    this.loading = false,
+    this.error,
+    this.feed = const [],
+    this.entered = true,
+    this.onRetry,
+  });
+
+  final bool loading;
+  final String? error;
+  final List<Job> feed;
+  final bool entered;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    if (loading && feed.isEmpty) {
+      return const SkeletonList(itemCount: 5, itemHeight: 100);
+    }
+    if (error != null && feed.isEmpty) {
+      return _ErrorBody(
+          message: error!, onRetry: onRetry, retryLabel: t.feedErrorAction);
+    }
+    if (feed.isEmpty) {
+      return EmptyState(
+        icon: Icons.inbox_outlined,
+        title: t.feedEmptyTitle,
+        body: t.feedEmptyBody,
+        actionLabel: t.feedEmptyAction,
+        onAction: onRetry,
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: feed.length,
+      itemBuilder: (ctx, i) => _StaggeredItem(
+        index: i,
+        entered: entered,
+        child: JobCard(job: feed[i], onTap: () => _open(ctx, feed[i].id)),
+      ),
+    );
+  }
+}
+
+/// @visibleForTesting factory — lets tests instantiate the body without the
+/// full subscription stack that wraps it inside _FeedTabState.
+@visibleForTesting
+// ignore: non_constant_identifier_names
+Widget FeedTabBodyForTest({
+  bool loading = false,
+  String? error,
+  List<Job> feed = const [],
+  bool entered = true,
+  VoidCallback? onRetry,
+}) =>
+    _FeedTabBody(
+        loading: loading,
+        error: error,
+        feed: feed,
+        entered: entered,
+        onRetry: onRetry);
 
 // ── Worker: my active job ─────────────────────────────────────────────────────
 class _WorkerActiveTab extends StatefulWidget {
@@ -235,6 +300,7 @@ class _WorkerActiveTab extends StatefulWidget {
 class _WorkerActiveTabState extends State<_WorkerActiveTab> {
   StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
+  bool _entered = false;
 
   @override
   void initState() {
@@ -250,6 +316,7 @@ class _WorkerActiveTabState extends State<_WorkerActiveTab> {
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
         if (mounted) context.read<JobsProvider>().loadMyJobsActive('worker');
       });
+      setState(() => _entered = true);
     });
   }
 
@@ -271,18 +338,13 @@ class _WorkerActiveTabState extends State<_WorkerActiveTab> {
       ),
       body: RefreshIndicator(
         onRefresh: () => jobs.loadMyJobsActive('worker'),
-        child: jobs.myActiveJobsLoading && jobs.myActiveJobs.isEmpty
-            ? const Center(child: CircularProgressIndicator())
-            : jobs.myActiveJobs.isEmpty
-                ? _Empty(text: t.activeEmpty)
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: jobs.myActiveJobs.length,
-                    itemBuilder: (_, i) => JobCard(
-                      job: jobs.myActiveJobs[i],
-                      onTap: () => _open(context, jobs.myActiveJobs[i].id),
-                    ),
-                  ),
+        child: _ActiveTabBody(
+          loading: jobs.myActiveJobsLoading,
+          error: jobs.myActiveJobsError,
+          activeJobs: jobs.myActiveJobs,
+          entered: _entered,
+          onRetry: () => jobs.loadMyJobsActive('worker'),
+        ),
       ),
     );
   }
@@ -298,6 +360,7 @@ class _PostedJobsTab extends StatefulWidget {
 class _PostedJobsTabState extends State<_PostedJobsTab> {
   StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
+  bool _entered = false;
 
   @override
   void initState() {
@@ -313,6 +376,7 @@ class _PostedJobsTabState extends State<_PostedJobsTab> {
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
         if (mounted) context.read<JobsProvider>().loadMyJobs('hirer');
       });
+      setState(() => _entered = true);
     });
   }
 
@@ -334,18 +398,14 @@ class _PostedJobsTabState extends State<_PostedJobsTab> {
       ),
       body: RefreshIndicator(
         onRefresh: () => jobs.loadMyJobs('hirer'),
-        child: jobs.myJobsLoading && jobs.myJobs.isEmpty
-            ? const Center(child: CircularProgressIndicator())
-            : jobs.myJobs.isEmpty
-                ? _Empty(text: t.postingsEmpty)
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: jobs.myJobs.length,
-                    itemBuilder: (_, i) => JobCard(
-                      job: jobs.myJobs[i],
-                      onTap: () => _open(context, jobs.myJobs[i].id),
-                    ),
-                  ),
+        child: _MyJobsTabBody(
+          loading: jobs.myJobsLoading,
+          error: jobs.myJobsError,
+          myJobs: jobs.myJobs,
+          role: 'hirer',
+          entered: _entered,
+          onRetry: () => jobs.loadMyJobs('hirer'),
+        ),
       ),
     );
   }
@@ -361,6 +421,7 @@ class _HirerActiveTab extends StatefulWidget {
 class _HirerActiveTabState extends State<_HirerActiveTab> {
   StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
+  bool _entered = false;
 
   @override
   void initState() {
@@ -376,6 +437,7 @@ class _HirerActiveTabState extends State<_HirerActiveTab> {
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
         if (mounted) context.read<JobsProvider>().loadMyJobsActive('hirer');
       });
+      setState(() => _entered = true);
     });
   }
 
@@ -397,40 +459,264 @@ class _HirerActiveTabState extends State<_HirerActiveTab> {
       ),
       body: RefreshIndicator(
         onRefresh: () => jobs.loadMyJobsActive('hirer'),
-        child: jobs.myActiveJobsLoading && jobs.myActiveJobs.isEmpty
-            ? const Center(child: CircularProgressIndicator())
-            : jobs.myActiveJobs.isEmpty
-                ? _Empty(text: t.activeEmpty)
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: jobs.myActiveJobs.length,
-                    itemBuilder: (_, i) => JobCard(
-                      job: jobs.myActiveJobs[i],
-                      onTap: () => _open(context, jobs.myActiveJobs[i].id),
-                    ),
-                  ),
+        child: _ActiveTabBody(
+          loading: jobs.myActiveJobsLoading,
+          error: jobs.myActiveJobsError,
+          activeJobs: jobs.myActiveJobs,
+          isHirer: true,
+          entered: _entered,
+          onRetry: () => jobs.loadMyJobsActive('hirer'),
+        ),
       ),
     );
   }
 }
+
+// ── Shared body widgets ──────────────────────────────────────────────────────
+
+/// Body for _PostedJobsTab (hirer) and also used by MyJobsTabBodyForTest.
+class _MyJobsTabBody extends StatelessWidget {
+  const _MyJobsTabBody({
+    required this.loading,
+    required this.myJobs,
+    required this.role,
+    this.error,
+    this.entered = true,
+    this.onRetry,
+  });
+
+  final bool loading;
+  final String? error;
+  final List<Job> myJobs;
+  final String role;
+  final bool entered;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final isHirer = role == 'hirer';
+    final listPadding = EdgeInsets.only(
+      left: 16,
+      right: 16,
+      top: 16,
+      bottom: isHirer ? 88 + MediaQuery.of(context).padding.bottom : 16,
+    );
+
+    if (loading && myJobs.isEmpty) {
+      return const SkeletonList(itemCount: 5, itemHeight: 100);
+    }
+    if (error != null && myJobs.isEmpty) {
+      return _ErrorBody(
+          message: error!,
+          onRetry: onRetry,
+          retryLabel: t.myJobsErrorAction);
+    }
+    if (myJobs.isEmpty) {
+      return EmptyState(
+        icon: isHirer ? Icons.post_add_outlined : Icons.work_off_outlined,
+        title: isHirer ? t.myJobsEmptyHirerTitle : t.myJobsEmptyWorkerTitle,
+        body: isHirer ? t.myJobsEmptyHirerBody : t.myJobsEmptyWorkerBody,
+        // Hirer uses FAB to post — no in-state CTA button.
+        actionLabel: isHirer ? null : t.navWorkerFeed,
+        onAction: isHirer ? null : () {},
+      );
+    }
+    return ListView.builder(
+      padding: listPadding,
+      itemCount: myJobs.length,
+      itemBuilder: (ctx, i) => _StaggeredItem(
+        index: i,
+        entered: entered,
+        child: JobCard(
+            job: myJobs[i], onTap: () => _open(ctx, myJobs[i].id)),
+      ),
+    );
+  }
+}
+
+/// @visibleForTesting factory for the posted/myJobs tab body.
+@visibleForTesting
+// ignore: non_constant_identifier_names
+Widget MyJobsTabBodyForTest({
+  bool loading = false,
+  String? error,
+  List<Job> myJobs = const [],
+  String role = 'worker',
+  bool entered = true,
+  VoidCallback? onRetry,
+}) =>
+    _MyJobsTabBody(
+        loading: loading,
+        error: error,
+        myJobs: myJobs,
+        role: role,
+        entered: entered,
+        onRetry: onRetry);
+
+/// Body for _WorkerActiveTab and _HirerActiveTab.
+class _ActiveTabBody extends StatelessWidget {
+  const _ActiveTabBody({
+    required this.loading,
+    required this.activeJobs,
+    this.error,
+    this.isHirer = false,
+    this.entered = true,
+    this.onRetry,
+  });
+
+  final bool loading;
+  final String? error;
+  final List<Job> activeJobs;
+  final bool isHirer;
+  final bool entered;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final listPadding = EdgeInsets.only(
+      left: 16,
+      right: 16,
+      top: 16,
+      bottom: isHirer ? 88 + MediaQuery.of(context).padding.bottom : 16,
+    );
+
+    if (loading && activeJobs.isEmpty) {
+      return const SkeletonList(itemCount: 5, itemHeight: 100);
+    }
+    if (error != null && activeJobs.isEmpty) {
+      return _ErrorBody(
+          message: error!,
+          onRetry: onRetry,
+          retryLabel: t.activeErrorAction);
+    }
+    if (activeJobs.isEmpty) {
+      return EmptyState(
+        icon: Icons.work_off_outlined,
+        title: t.activeEmptyTitle,
+        body: t.activeEmptyBody,
+      );
+    }
+    return ListView.builder(
+      padding: listPadding,
+      itemCount: activeJobs.length,
+      itemBuilder: (ctx, i) => _StaggeredItem(
+        index: i,
+        entered: entered,
+        child: JobCard(
+            job: activeJobs[i],
+            onTap: () => _open(ctx, activeJobs[i].id)),
+      ),
+    );
+  }
+}
+
+// ── Shared helpers ───────────────────────────────────────────────────────────
 
 void _open(BuildContext context, int jobId) {
   Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: jobId)));
 }
 
-class _Empty extends StatelessWidget {
-  const _Empty({required this.text});
-  final String text;
+/// First-page staggered entrance: transform+opacity only (spec §2.4).
+/// Items beyond index 8 start at full opacity to avoid animating resumed scroll.
+class _StaggeredItem extends StatefulWidget {
+  const _StaggeredItem({
+    required this.index,
+    required this.entered,
+    required this.child,
+  });
+  final int index;
+  final bool entered;
+  final Widget child;
+
   @override
-  Widget build(BuildContext context) => ListView(
-        children: [
-          const SizedBox(height: 120),
-          Icon(Icons.inbox_outlined,
-              size: 64, color: AppTokens.of(context).textMuted),
-          const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center,
-              style: TextStyle(color: AppTokens.of(context).textSecondary)),
-        ],
+  State<_StaggeredItem> createState() => _StaggeredItemState();
+}
+
+class _StaggeredItemState extends State<_StaggeredItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _slide;
+  static const int _maxStagger = 8;
+
+  @override
+  void initState() {
+    super.initState();
+    final skip = widget.index > _maxStagger;
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: AppMotion.slow,
+      value: skip ? 1.0 : 0.0,
+    );
+    _opacity = CurvedAnimation(parent: _ctrl, curve: AppMotion.curve);
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.04),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: AppMotion.curve));
+
+    if (!skip && widget.entered) _scheduleForward();
+  }
+
+  @override
+  void didUpdateWidget(_StaggeredItem old) {
+    super.didUpdateWidget(old);
+    if (!old.entered && widget.entered && widget.index <= _maxStagger) {
+      _scheduleForward();
+    }
+  }
+
+  void _scheduleForward() {
+    Future.delayed(Duration(milliseconds: widget.index * 40), () {
+      if (mounted) _ctrl.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: _opacity,
+        child: SlideTransition(position: _slide, child: widget.child),
       );
+}
+
+class _ErrorBody extends StatelessWidget {
+  const _ErrorBody(
+      {required this.message,
+      required this.retryLabel,
+      this.onRetry});
+  final String message;
+  final String retryLabel;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTokens.of(context);
+    return ListView(children: [
+      const SizedBox(height: 80),
+      Icon(Icons.cloud_off_outlined, size: 48, color: t.textMuted),
+      const SizedBox(height: 12),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Text(message,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: t.textSecondary, fontSize: 13)),
+      ),
+      const SizedBox(height: 16),
+      Center(
+        child: FilledButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: Text(retryLabel),
+        ),
+      ),
+    ]);
+  }
 }

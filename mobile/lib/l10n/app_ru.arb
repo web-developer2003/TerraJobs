@@ -151,5 +151,17 @@
   "statusDisputed": "Спор",
   "@statusDisputed": {},
   "statusExpired": "Просрочен",
-  "@statusExpired": {}
+  "@statusExpired": {},
+  "feedEmptyTitle": "Открытых вакансий пока нет",
+  "feedEmptyBody": "Потяните вниз для обновления или загляните позже.",
+  "feedEmptyAction": "Обновить",
+  "feedErrorAction": "Повторить",
+  "myJobsEmptyWorkerTitle": "Активных работ нет",
+  "myJobsEmptyWorkerBody": "Просмотрите ленту и откликнитесь на вакансию.",
+  "myJobsEmptyHirerTitle": "Вакансий ещё нет",
+  "myJobsEmptyHirerBody": "Нажмите + чтобы разместить первую вакансию.",
+  "myJobsErrorAction": "Повторить",
+  "activeEmptyTitle": "Активных работ пока нет",
+  "activeEmptyBody": "Активные работы появятся здесь, когда вы начнёте работать.",
+  "activeErrorAction": "Повторить"
 }
