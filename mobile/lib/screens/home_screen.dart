@@ -43,7 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final pages = <Widget>[
       if (isWorker) ...[
         const _FeedTab(),          // 0 – Ish topish
-        const _WorkerActiveTab(),  // 1 – Faol (worker's own active job)
+        _WorkerActiveTab(onGoToFeed: () => setState(() => _index = 0)),  // 1 – Faol (worker's own active job)
         const InboxScreen(),       // 2 – Chat
         const WalletScreen(),      // 3 – Hamyon
         const ProfileScreen(),     // 4 – Profil
@@ -292,7 +292,8 @@ Widget FeedTabBodyForTest({
 
 // ── Worker: my active job ─────────────────────────────────────────────────────
 class _WorkerActiveTab extends StatefulWidget {
-  const _WorkerActiveTab();
+  const _WorkerActiveTab({this.onGoToFeed});
+  final VoidCallback? onGoToFeed;
   @override
   State<_WorkerActiveTab> createState() => _WorkerActiveTabState();
 }
@@ -344,6 +345,7 @@ class _WorkerActiveTabState extends State<_WorkerActiveTab> {
           activeJobs: jobs.myActiveJobs,
           entered: _entered,
           onRetry: () => jobs.loadMyJobsActive('worker'),
+          onGoToFeed: widget.onGoToFeed,
         ),
       ),
     );
@@ -466,6 +468,7 @@ class _HirerActiveTabState extends State<_HirerActiveTab> {
           isHirer: true,
           entered: _entered,
           onRetry: () => jobs.loadMyJobsActive('hirer'),
+          hasFab: false,
         ),
       ),
     );
@@ -563,6 +566,8 @@ class _ActiveTabBody extends StatelessWidget {
     this.isHirer = false,
     this.entered = true,
     this.onRetry,
+    this.onGoToFeed,
+    this.hasFab = false,
   });
 
   final bool loading;
@@ -571,6 +576,8 @@ class _ActiveTabBody extends StatelessWidget {
   final bool isHirer;
   final bool entered;
   final VoidCallback? onRetry;
+  final VoidCallback? onGoToFeed;
+  final bool hasFab;
 
   @override
   Widget build(BuildContext context) {
@@ -579,7 +586,7 @@ class _ActiveTabBody extends StatelessWidget {
       left: 16,
       right: 16,
       top: 16,
-      bottom: isHirer ? 88 + MediaQuery.of(context).padding.bottom : 16,
+      bottom: hasFab ? 88 + MediaQuery.of(context).padding.bottom : 16,
     );
 
     if (loading && activeJobs.isEmpty) {
@@ -596,6 +603,8 @@ class _ActiveTabBody extends StatelessWidget {
         icon: Icons.work_off_outlined,
         title: t.activeEmptyTitle,
         body: t.activeEmptyBody,
+        actionLabel: isHirer ? null : t.navWorkerFeed,
+        onAction: isHirer ? null : onGoToFeed,
       );
     }
     return ListView.builder(
@@ -611,6 +620,29 @@ class _ActiveTabBody extends StatelessWidget {
     );
   }
 }
+
+/// @visibleForTesting factory for the active tab body (worker and hirer).
+@visibleForTesting
+// ignore: non_constant_identifier_names
+Widget ActiveTabBodyForTest({
+  bool loading = false,
+  String? error,
+  List<Job> activeJobs = const [],
+  bool isHirer = false,
+  bool entered = true,
+  VoidCallback? onRetry,
+  VoidCallback? onGoToFeed,
+  bool hasFab = false,
+}) =>
+    _ActiveTabBody(
+        loading: loading,
+        error: error,
+        activeJobs: activeJobs,
+        isHirer: isHirer,
+        entered: entered,
+        onRetry: onRetry,
+        onGoToFeed: onGoToFeed,
+        hasFab: hasFab);
 
 // ── Shared helpers ───────────────────────────────────────────────────────────
 

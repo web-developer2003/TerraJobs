@@ -96,4 +96,92 @@ void main() {
     final emptyState = tester.widget<EmptyState>(find.byType(EmptyState));
     expect(emptyState.actionLabel, isNotNull);
   });
+
+  testWidgets('ActiveTab worker empty state has onGoToFeed action', (tester) async {
+    bool actionTapped = false;
+    await tester.pumpWidget(_l10nWrap(
+      ActiveTabBodyForTest(
+        loading: false,
+        activeJobs: const [],
+        isHirer: false,
+        onGoToFeed: () => actionTapped = true,
+      ),
+    ));
+    await tester.pump();
+    expect(find.byType(EmptyState), findsOneWidget);
+    final emptyState = tester.widget<EmptyState>(find.byType(EmptyState));
+    expect(emptyState.actionLabel, isNotNull);
+    expect(emptyState.onAction, isNotNull);
+    // Simulate tapping the action
+    emptyState.onAction?.call();
+    expect(actionTapped, isTrue);
+  });
+
+  testWidgets('ActiveTab hirer empty state has no action button', (tester) async {
+    await tester.pumpWidget(_l10nWrap(
+      ActiveTabBodyForTest(
+        loading: false,
+        activeJobs: const [],
+        isHirer: true,
+      ),
+    ));
+    await tester.pump();
+    expect(find.byType(EmptyState), findsOneWidget);
+    final emptyState = tester.widget<EmptyState>(find.byType(EmptyState));
+    expect(emptyState.actionLabel, isNull);
+    expect(emptyState.onAction, isNull);
+  });
+
+  testWidgets('ActiveTab uses normal padding when hasFab is false', (tester) async {
+    final jobs = [
+      Job(
+        id: 1,
+        title: 'Job 1',
+        description: '',
+        city: 'Toshkent',
+        district: '',
+        days: 1,
+        status: 'attached',
+      ),
+    ];
+    await tester.pumpWidget(_l10nWrap(
+      ActiveTabBodyForTest(
+        loading: false,
+        activeJobs: jobs,
+        hasFab: false,
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final listView = tester.widget<ListView>(find.byType(ListView));
+    // When hasFab is false, bottom padding should be 16
+    expect((listView.padding as EdgeInsets).bottom, 16.0);
+  });
+
+  testWidgets('ActiveTab uses FAB padding when hasFab is true', (tester) async {
+    final jobs = [
+      Job(
+        id: 1,
+        title: 'Job 1',
+        description: '',
+        city: 'Toshkent',
+        district: '',
+        days: 1,
+        status: 'attached',
+      ),
+    ];
+    await tester.pumpWidget(_l10nWrap(
+      ActiveTabBodyForTest(
+        loading: false,
+        activeJobs: jobs,
+        hasFab: true,
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final listView = tester.widget<ListView>(find.byType(ListView));
+    // When hasFab is true, bottom padding should be 88 + status bar height
+    // We'll check that it's at least 88
+    expect((listView.padding as EdgeInsets).bottom, greaterThanOrEqualTo(88.0));
+  });
 }
