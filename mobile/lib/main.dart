@@ -118,7 +118,7 @@ class _HandsmanAppState extends State<HandsmanApp> {
     return Provider<AppLifecycleManager>.value(
       value: _lifecycle,
       child: MaterialApp(
-        onGenerateTitle: (ctx) => AppLocalizations.of(ctx)!.appTitle,
+        onGenerateTitle: (ctx) => AppLocalizations.of(ctx).appTitle,
         debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
         scaffoldMessengerKey: scaffoldMessengerKey,

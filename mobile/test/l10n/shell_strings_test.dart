@@ -16,7 +16,7 @@ void main() {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       onGenerateTitle: (ctx) {
-        generatedTitle = AppLocalizations.of(ctx)!.appTitle;
+        generatedTitle = AppLocalizations.of(ctx).appTitle;
         return generatedTitle!;
       },
       home: const SizedBox.shrink(),
@@ -37,7 +37,7 @@ void main() {
       ],
       supportedLocales: AppLocalizations.supportedLocales,
       onGenerateTitle: (ctx) {
-        generatedTitle = AppLocalizations.of(ctx)!.appTitle;
+        generatedTitle = AppLocalizations.of(ctx).appTitle;
         return generatedTitle!;
       },
       home: const SizedBox.shrink(),
