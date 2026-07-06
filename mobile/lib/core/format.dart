@@ -41,3 +41,38 @@ String _ruDayPlural(int n) {
   if (mod10 >= 2 && mod10 <= 4) return 'дня';
   return 'дней';
 }
+
+/// Normalizes a masked Uzbek phone number to E.164 format (+998XXXXXXXXX).
+///
+/// Accepts:
+///   - masked form from UzPhoneInputFormatter: "+998 90 123 45 67"
+///   - clean E.164: "+998901234567"
+///   - bare 9-digit subscriber string: "901234567"
+///   - country-code-prefixed without plus: "998901234567"
+///
+/// Returns "+998XXXXXXXXX" (13 chars total, no spaces).
+/// If fewer than 9 subscriber digits can be extracted, returns [masked]
+/// unchanged so the server surfaces a 400 (not a client crash).
+String e164FromMasked(String masked) {
+  // Strip every non-digit character.
+  var digits = masked.replaceAll(RegExp(r'\D'), '');
+
+  // If we got 12 digits starting with 998, that's +998 + 9 subscriber digits.
+  if (digits.length == 12 && digits.startsWith('998')) {
+    digits = digits.substring(3);
+  }
+  // Also handle edge case of 13 digits (e.g. a user pasted "+998..." as digits
+  // with a spurious leading zero). Unlikely but safe to normalise.
+  if (digits.length > 9 && digits.startsWith('998')) {
+    digits = digits.substring(3);
+  }
+  // Take at most 9 subscriber digits.
+  if (digits.length > 9) digits = digits.substring(0, 9);
+
+  if (digits.length < 9) {
+    // Can't form a valid number — return as-is so the backend surfaces 400.
+    return masked;
+  }
+
+  return '+998$digits';
+}

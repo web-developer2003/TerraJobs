@@ -3,6 +3,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/format.dart';
 
 void main() {
+  group('e164FromMasked', () {
+    test('converts masked format "+998 90 123 45 67" → "+998901234567"', () {
+      expect(e164FromMasked('+998 90 123 45 67'), equals('+998901234567'));
+    });
+
+    test('converts masked with varied spacing "+998 71 200 00 01" → "+998712000001"', () {
+      expect(e164FromMasked('+998 71 200 00 01'), equals('+998712000001'));
+    });
+
+    test('passes through already-clean E.164 "+998901234567" unchanged', () {
+      expect(e164FromMasked('+998901234567'), equals('+998901234567'));
+    });
+
+    test('converts bare 9-digit subscriber "901234567" → "+998901234567"', () {
+      expect(e164FromMasked('901234567'), equals('+998901234567'));
+    });
+
+    test('strips leading country code from 12-digit no-plus "998901234567"', () {
+      expect(e164FromMasked('998901234567'), equals('+998901234567'));
+    });
+
+    test('returns input unchanged when fewer than 9 subscriber digits remain', () {
+      const short = '+998 90 12';
+      expect(e164FromMasked(short), equals(short));
+    });
+
+    test('handles empty string without throwing', () {
+      expect(() => e164FromMasked(''), returnsNormally);
+    });
+
+    test('maximum 9 subscriber digits — does not over-truncate', () {
+      // 9 subscriber digits → exactly +998 + 9 digits = 13 chars
+      final result = e164FromMasked('+998 90 123 45 67');
+      expect(result.length, equals(13));
+      expect(result, startsWith('+998'));
+    });
+  });
+
   group('formatSom', () {
     test('uz: groups with narrow no-break space, label so\'m', () {
       expect(formatSom(150000, 'uz'), "150 000 so'm");

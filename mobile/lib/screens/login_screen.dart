@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
+import '../core/format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../ui/app_theme.dart';
@@ -82,10 +83,9 @@ class _LoginScreenState extends State<LoginScreen>
 
     setState(() => _busy = true);
     try {
-      // Task 9 will wrap this in e164FromMasked(); for now pass trimmed value.
       await context
           .read<AuthProvider>()
-          .login(_phone.text.trim(), _password.text);
+          .login(e164FromMasked(_phone.text.trim()), _password.text);
       // AuthProvider notifies listeners; root Consumer navigates automatically.
     } on ValidationException catch (e) {
       // Show per-field errors inline; re-run form validation to paint them.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
+import '../core/format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../ui/app_theme.dart';
@@ -57,9 +58,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     setState(() => _busy = true);
     try {
-      // Task 9 will wrap _phone.text.trim() in e164FromMasked().
       await context.read<AuthProvider>().register(
-            phone: _phone.text.trim(),
+            phone: e164FromMasked(_phone.text.trim()),
             password: _password.text,
             role: _role,
             firstName: _name.text.trim(),
