@@ -136,16 +136,19 @@ class _HandsmanAppState extends State<HandsmanApp> {
         supportedLocales: AppLocalizations.supportedLocales,
         // Uz-first: if the device has uz it wins; otherwise prefer ru over en.
         localeListResolutionCallback: (deviceLocales, supported) {
-          if (deviceLocales == null) return supported.first; // uz (first in ARB)
+          // supportedLocales is generated alphabetically (en first), so the
+          // uz-default must be explicit, not supported.first.
+          const uz = Locale('uz');
+          if (deviceLocales == null) return uz;
           for (final pref in ['uz', 'ru', 'en']) {
             if (deviceLocales.any((l) => l.languageCode == pref)) {
               return supported.firstWhere(
                 (s) => s.languageCode == pref,
-                orElse: () => supported.first,
+                orElse: () => uz,
               );
             }
           }
-          return supported.first;
+          return uz;
         },
         // ─────────────────────────────────────────────────────────────────
         home: const _Root(),

@@ -25,4 +25,9 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get commonLoading => 'Yuklanmoqda…';
+
+  @override
+  String formatDays(int count) {
+    return '$count kun';
+  }
 }

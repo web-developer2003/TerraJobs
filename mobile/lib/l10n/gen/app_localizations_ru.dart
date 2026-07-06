@@ -25,4 +25,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get commonLoading => 'Загрузка…';
+
+  @override
+  String formatDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '1 день',
+    );
+    return '$_temp0';
+  }
 }
