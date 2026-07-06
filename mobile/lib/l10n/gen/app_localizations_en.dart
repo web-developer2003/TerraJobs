@@ -188,4 +188,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get registerTimeoutError => 'Request timed out. Try again.';
+
+  @override
+  String get postJobTitle => 'Post a job';
+
+  @override
+  String get postJobTitleLabel => 'Title';
+
+  @override
+  String get postJobTitleValidatorEmpty => 'Enter a job title';
+
+  @override
+  String get postJobTitleValidatorShort =>
+      'Title must be at least 3 characters';
+
+  @override
+  String get postJobDescLabel => 'Description';
+
+  @override
+  String get postJobDescHint => 'Describe the work in detail';
+
+  @override
+  String get postJobCategoryLabel => 'Category';
+
+  @override
+  String get postJobCategoryValidatorEmpty => 'Select a category';
+
+  @override
+  String get postJobCityLabel => 'City';
+
+  @override
+  String get postJobDistrictLabel => 'District';
+
+  @override
+  String get postJobAddressLabel => 'Address';
+
+  @override
+  String get postJobAddressHint => 'Shown only to the hired worker';
+
+  @override
+  String get postJobDaysLabel => 'Days';
+
+  @override
+  String get postJobPayPreviewLabel => 'Estimated daily earnings';
+
+  @override
+  String get postJobButton => 'Post job';
+
+  @override
+  String get postJobLeaveTitle => 'Discard changes?';
+
+  @override
+  String get postJobLeaveBody =>
+      'You have unsaved changes. Leave without posting?';
+
+  @override
+  String get postJobLeaveConfirm => 'Discard';
+
+  @override
+  String get postJobLeaveCancel => 'Keep editing';
 }

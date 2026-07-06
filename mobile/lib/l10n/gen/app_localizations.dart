@@ -435,6 +435,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Request timed out. Try again.'**
   String get registerTimeoutError;
+
+  /// No description provided for @postJobTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Post a job'**
+  String get postJobTitle;
+
+  /// No description provided for @postJobTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get postJobTitleLabel;
+
+  /// No description provided for @postJobTitleValidatorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a job title'**
+  String get postJobTitleValidatorEmpty;
+
+  /// No description provided for @postJobTitleValidatorShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Title must be at least 3 characters'**
+  String get postJobTitleValidatorShort;
+
+  /// No description provided for @postJobDescLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get postJobDescLabel;
+
+  /// No description provided for @postJobDescHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the work in detail'**
+  String get postJobDescHint;
+
+  /// No description provided for @postJobCategoryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get postJobCategoryLabel;
+
+  /// No description provided for @postJobCategoryValidatorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a category'**
+  String get postJobCategoryValidatorEmpty;
+
+  /// No description provided for @postJobCityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get postJobCityLabel;
+
+  /// No description provided for @postJobDistrictLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'District'**
+  String get postJobDistrictLabel;
+
+  /// No description provided for @postJobAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get postJobAddressLabel;
+
+  /// No description provided for @postJobAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown only to the hired worker'**
+  String get postJobAddressHint;
+
+  /// No description provided for @postJobDaysLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get postJobDaysLabel;
+
+  /// No description provided for @postJobPayPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated daily earnings'**
+  String get postJobPayPreviewLabel;
+
+  /// No description provided for @postJobButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Post job'**
+  String get postJobButton;
+
+  /// No description provided for @postJobLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get postJobLeaveTitle;
+
+  /// No description provided for @postJobLeaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsaved changes. Leave without posting?'**
+  String get postJobLeaveBody;
+
+  /// No description provided for @postJobLeaveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get postJobLeaveConfirm;
+
+  /// No description provided for @postJobLeaveCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get postJobLeaveCancel;
 }
 
 class _AppLocalizationsDelegate

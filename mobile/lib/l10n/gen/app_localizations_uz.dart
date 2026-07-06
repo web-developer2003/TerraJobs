@@ -185,4 +185,63 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get registerTimeoutError =>
       'So\'rov vaqti tugadi. Qaytadan urinib ko\'ring.';
+
+  @override
+  String get postJobTitle => 'E\'lon berish';
+
+  @override
+  String get postJobTitleLabel => 'Sarlavha';
+
+  @override
+  String get postJobTitleValidatorEmpty => 'Ish sarlavhasini kiriting';
+
+  @override
+  String get postJobTitleValidatorShort =>
+      'Sarlavha kamida 3 ta belgidan iborat bo\'lishi kerak';
+
+  @override
+  String get postJobDescLabel => 'Tavsif';
+
+  @override
+  String get postJobDescHint => 'Ishni batafsil tasvirlab bering';
+
+  @override
+  String get postJobCategoryLabel => 'Kategoriya';
+
+  @override
+  String get postJobCategoryValidatorEmpty => 'Kategoriya tanlang';
+
+  @override
+  String get postJobCityLabel => 'Shahar';
+
+  @override
+  String get postJobDistrictLabel => 'Tuman';
+
+  @override
+  String get postJobAddressLabel => 'Manzil';
+
+  @override
+  String get postJobAddressHint => 'Faqat yollangan ishchiga ko\'rsatiladi';
+
+  @override
+  String get postJobDaysLabel => 'Kunlar';
+
+  @override
+  String get postJobPayPreviewLabel => 'Taxminiy kunlik ish haqi';
+
+  @override
+  String get postJobButton => 'E\'lon berish';
+
+  @override
+  String get postJobLeaveTitle => 'O\'zgarishlarni bekor qilasizmi?';
+
+  @override
+  String get postJobLeaveBody =>
+      'Saqlanmagan o\'zgarishlar mavjud. E\'lon bermay chiqasizmi?';
+
+  @override
+  String get postJobLeaveConfirm => 'Bekor qilish';
+
+  @override
+  String get postJobLeaveCancel => 'Tahrirlashni davom ettirish';
 }

@@ -192,4 +192,63 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get registerTimeoutError =>
       'Время запроса истекло. Попробуйте ещё раз.';
+
+  @override
+  String get postJobTitle => 'Разместить вакансию';
+
+  @override
+  String get postJobTitleLabel => 'Заголовок';
+
+  @override
+  String get postJobTitleValidatorEmpty => 'Введите название работы';
+
+  @override
+  String get postJobTitleValidatorShort =>
+      'Название должно содержать не менее 3 символов';
+
+  @override
+  String get postJobDescLabel => 'Описание';
+
+  @override
+  String get postJobDescHint => 'Подробно опишите работу';
+
+  @override
+  String get postJobCategoryLabel => 'Категория';
+
+  @override
+  String get postJobCategoryValidatorEmpty => 'Выберите категорию';
+
+  @override
+  String get postJobCityLabel => 'Город';
+
+  @override
+  String get postJobDistrictLabel => 'Район';
+
+  @override
+  String get postJobAddressLabel => 'Адрес';
+
+  @override
+  String get postJobAddressHint => 'Показывается только нанятому работнику';
+
+  @override
+  String get postJobDaysLabel => 'Дни';
+
+  @override
+  String get postJobPayPreviewLabel => 'Предполагаемый дневной заработок';
+
+  @override
+  String get postJobButton => 'Разместить вакансию';
+
+  @override
+  String get postJobLeaveTitle => 'Отменить изменения?';
+
+  @override
+  String get postJobLeaveBody =>
+      'Есть несохранённые изменения. Выйти без публикации?';
+
+  @override
+  String get postJobLeaveConfirm => 'Отменить';
+
+  @override
+  String get postJobLeaveCancel => 'Продолжить редактирование';
 }
