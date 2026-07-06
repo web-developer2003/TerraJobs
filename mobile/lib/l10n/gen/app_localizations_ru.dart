@@ -38,4 +38,28 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get navWorkerFeed => 'Найти работу';
+
+  @override
+  String get navWorkerActive => 'Активные';
+
+  @override
+  String get navChat => 'Чат';
+
+  @override
+  String get navWallet => 'Кошелёк';
+
+  @override
+  String get navProfile => 'Профиль';
+
+  @override
+  String get navHirerPostings => 'Мои объявления';
+
+  @override
+  String get navHirerActive => 'Активные';
+
+  @override
+  String get navPostJob => 'Разместить';
 }

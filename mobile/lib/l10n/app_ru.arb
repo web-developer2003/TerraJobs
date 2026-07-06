@@ -10,5 +10,13 @@
   "@formatDays": {
     "description": "Количество рабочих дней.",
     "placeholders": { "count": { "type": "int" } }
-  }
+  },
+  "navWorkerFeed": "Найти работу",
+  "navWorkerActive": "Активные",
+  "navChat": "Чат",
+  "navWallet": "Кошелёк",
+  "navProfile": "Профиль",
+  "navHirerPostings": "Мои объявления",
+  "navHirerActive": "Активные",
+  "navPostJob": "Разместить"
 }

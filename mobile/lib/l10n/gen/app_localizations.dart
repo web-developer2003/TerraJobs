@@ -141,6 +141,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 day} other{{count} days}}'**
   String formatDays(int count);
+
+  /// Worker tab 0: job feed.
+  ///
+  /// In en, this message translates to:
+  /// **'Find work'**
+  String get navWorkerFeed;
+
+  /// Worker tab 1: active jobs.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get navWorkerActive;
+
+  /// Chat tab label.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get navChat;
+
+  /// Wallet tab label.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get navWallet;
+
+  /// Profile tab label.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get navProfile;
+
+  /// Hirer tab 0: all posted jobs.
+  ///
+  /// In en, this message translates to:
+  /// **'My postings'**
+  String get navHirerPostings;
+
+  /// Hirer tab 1: in-progress jobs.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get navHirerActive;
+
+  /// Hirer FAB label.
+  ///
+  /// In en, this message translates to:
+  /// **'Post a job'**
+  String get navPostJob;
 }
 
 class _AppLocalizationsDelegate

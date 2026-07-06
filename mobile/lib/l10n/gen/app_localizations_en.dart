@@ -36,4 +36,28 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get navWorkerFeed => 'Find work';
+
+  @override
+  String get navWorkerActive => 'Active';
+
+  @override
+  String get navChat => 'Chat';
+
+  @override
+  String get navWallet => 'Wallet';
+
+  @override
+  String get navProfile => 'Profile';
+
+  @override
+  String get navHirerPostings => 'My postings';
+
+  @override
+  String get navHirerActive => 'Active';
+
+  @override
+  String get navPostJob => 'Post a job';
 }

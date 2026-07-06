@@ -30,4 +30,28 @@ class AppLocalizationsUz extends AppLocalizations {
   String formatDays(int count) {
     return '$count kun';
   }
+
+  @override
+  String get navWorkerFeed => 'Ish topish';
+
+  @override
+  String get navWorkerActive => 'Faol';
+
+  @override
+  String get navChat => 'Chat';
+
+  @override
+  String get navWallet => 'Hamyon';
+
+  @override
+  String get navProfile => 'Profil';
+
+  @override
+  String get navHirerPostings => 'E\'lonlarim';
+
+  @override
+  String get navHirerActive => 'Faol';
+
+  @override
+  String get navPostJob => 'E\'lon berish';
 }

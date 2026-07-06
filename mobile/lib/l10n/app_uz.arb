@@ -10,5 +10,13 @@
   "@formatDays": {
     "description": "Kundagi ish kunlari soni.",
     "placeholders": { "count": { "type": "int" } }
-  }
+  },
+  "navWorkerFeed": "Ish topish",
+  "navWorkerActive": "Faol",
+  "navChat": "Chat",
+  "navWallet": "Hamyon",
+  "navProfile": "Profil",
+  "navHirerPostings": "E'lonlarim",
+  "navHirerActive": "Faol",
+  "navPostJob": "E'lon berish"
 }

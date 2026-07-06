@@ -16,5 +16,21 @@
   "@formatDays": {
     "description": "Day count with plural.",
     "placeholders": { "count": { "type": "int" } }
-  }
+  },
+  "navWorkerFeed": "Find work",
+  "@navWorkerFeed": { "description": "Worker tab 0: job feed." },
+  "navWorkerActive": "Active",
+  "@navWorkerActive": { "description": "Worker tab 1: active jobs." },
+  "navChat": "Chat",
+  "@navChat": { "description": "Chat tab label." },
+  "navWallet": "Wallet",
+  "@navWallet": { "description": "Wallet tab label." },
+  "navProfile": "Profile",
+  "@navProfile": { "description": "Profile tab label." },
+  "navHirerPostings": "My postings",
+  "@navHirerPostings": { "description": "Hirer tab 0: all posted jobs." },
+  "navHirerActive": "Active",
+  "@navHirerActive": { "description": "Hirer tab 1: in-progress jobs." },
+  "navPostJob": "Post a job",
+  "@navPostJob": { "description": "Hirer FAB label." }
 }

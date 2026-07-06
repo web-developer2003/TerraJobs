@@ -70,6 +70,25 @@ class JobsProvider extends ChangeNotifier {
     }
   }
 
+  /// Hirer "Faol" tab: jobs with a worker attached and in progress.
+  Future<void> loadMyJobsActive(String role) async {
+    _myJobsLoading = true;
+    _myJobsError = null;
+    notifyListeners();
+    try {
+      final data = await api.get('/jobs/', query: {
+        'mine': role,
+        'status': 'attached,in_progress,proof_uploaded',
+      });
+      myJobs = _parseList(data);
+    } on ApiException catch (e) {
+      _myJobsError = e.message;
+    } finally {
+      _myJobsLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<Job> loadJob(int id) async {
     final data = await api.get('/jobs/$id/');
     return Job.fromJson(data);
