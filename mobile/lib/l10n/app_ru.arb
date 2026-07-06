@@ -22,5 +22,8 @@
   "inboxTitle": "Чат",
   "inboxEmptyTitle": "Нет переписок",
   "inboxEmptyBody": "Переписки появятся здесь, когда вы свяжетесь с автором объявления.",
-  "inboxJobPrefix": "Работа"
+  "inboxJobPrefix": "Работа",
+  "feedEmpty": "Сейчас нет открытых заказов.",
+  "activeEmpty": "Активных заказов пока нет.",
+  "postingsEmpty": "Вы ещё не разместили объявлений."
 }

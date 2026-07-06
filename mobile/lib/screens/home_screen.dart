@@ -1,5 +1,6 @@
 // mobile/lib/screens/home_screen.dart
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -151,10 +152,13 @@ class _GlassPillNav extends StatelessWidget {
     // NavigationBar background is already driven by tokens via navigationBarTheme
     // in AppTheme (surfaceStrong). The BackdropFilter adds the blur on top.
     return ClipRect(
-      child: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: onDestinationSelected,
-        destinations: destinations,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: NavigationBar(
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onDestinationSelected,
+          destinations: destinations,
+        ),
       ),
     );
   }
@@ -207,7 +211,7 @@ class _FeedTabState extends State<_FeedTab> {
         child: jobs.feedLoading
             ? const Center(child: CircularProgressIndicator())
             : jobs.feed.isEmpty
-                ? _Empty(text: t.commonLoading)
+                ? _Empty(text: t.feedEmpty)
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: jobs.feed.length,
@@ -237,14 +241,14 @@ class _WorkerActiveTabState extends State<_WorkerActiveTab> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<JobsProvider>().loadMyJobs('worker');
+      context.read<JobsProvider>().loadMyJobsActive('worker');
       _rtSub = context.read<NotificationsProvider>().events.listen((e) {
         if (mounted && e.isNotification) {
-          context.read<JobsProvider>().loadMyJobs('worker');
+          context.read<JobsProvider>().loadMyJobsActive('worker');
         }
       });
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
-        if (mounted) context.read<JobsProvider>().loadMyJobs('worker');
+        if (mounted) context.read<JobsProvider>().loadMyJobsActive('worker');
       });
     });
   }
@@ -266,17 +270,17 @@ class _WorkerActiveTabState extends State<_WorkerActiveTab> {
         actions: const [NotificationBell()],
       ),
       body: RefreshIndicator(
-        onRefresh: () => jobs.loadMyJobs('worker'),
-        child: jobs.myJobsLoading && jobs.myJobs.isEmpty
+        onRefresh: () => jobs.loadMyJobsActive('worker'),
+        child: jobs.myActiveJobsLoading && jobs.myActiveJobs.isEmpty
             ? const Center(child: CircularProgressIndicator())
-            : jobs.myJobs.isEmpty
-                ? _Empty(text: t.commonLoading)
+            : jobs.myActiveJobs.isEmpty
+                ? _Empty(text: t.activeEmpty)
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: jobs.myJobs.length,
+                    itemCount: jobs.myActiveJobs.length,
                     itemBuilder: (_, i) => JobCard(
-                      job: jobs.myJobs[i],
-                      onTap: () => _open(context, jobs.myJobs[i].id),
+                      job: jobs.myActiveJobs[i],
+                      onTap: () => _open(context, jobs.myActiveJobs[i].id),
                     ),
                   ),
       ),
@@ -333,7 +337,7 @@ class _PostedJobsTabState extends State<_PostedJobsTab> {
         child: jobs.myJobsLoading && jobs.myJobs.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : jobs.myJobs.isEmpty
-                ? _Empty(text: t.commonLoading)
+                ? _Empty(text: t.postingsEmpty)
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: jobs.myJobs.length,
@@ -393,16 +397,16 @@ class _HirerActiveTabState extends State<_HirerActiveTab> {
       ),
       body: RefreshIndicator(
         onRefresh: () => jobs.loadMyJobsActive('hirer'),
-        child: jobs.myJobsLoading && jobs.myJobs.isEmpty
+        child: jobs.myActiveJobsLoading && jobs.myActiveJobs.isEmpty
             ? const Center(child: CircularProgressIndicator())
-            : jobs.myJobs.isEmpty
-                ? _Empty(text: t.commonLoading)
+            : jobs.myActiveJobs.isEmpty
+                ? _Empty(text: t.activeEmpty)
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: jobs.myJobs.length,
+                    itemCount: jobs.myActiveJobs.length,
                     itemBuilder: (_, i) => JobCard(
-                      job: jobs.myJobs[i],
-                      onTap: () => _open(context, jobs.myJobs[i].id),
+                      job: jobs.myActiveJobs[i],
+                      onTap: () => _open(context, jobs.myActiveJobs[i].id),
                     ),
                   ),
       ),

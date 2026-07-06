@@ -11,17 +11,22 @@ class JobsProvider extends ChangeNotifier {
 
   List<Job> feed = [];
   List<Job> myJobs = [];
+  List<Job> myActiveJobs = [];
   List<Category> categories = [];
 
   bool _feedLoading = false;
   bool _myJobsLoading = false;
+  bool _myActiveJobsLoading = false;
   String? _feedError;
   String? _myJobsError;
+  String? _myActiveJobsError;
 
   bool get feedLoading => _feedLoading;
   bool get myJobsLoading => _myJobsLoading;
+  bool get myActiveJobsLoading => _myActiveJobsLoading;
   String? get feedError => _feedError;
   String? get myJobsError => _myJobsError;
+  String? get myActiveJobsError => _myActiveJobsError;
 
   /// Legacy alias for the feed spinner (kept until screens migrate).
   bool get loading => _feedLoading;
@@ -70,21 +75,22 @@ class JobsProvider extends ChangeNotifier {
     }
   }
 
-  /// Hirer "Faol" tab: jobs with a worker attached and in progress.
+  /// Active jobs (attached / in_progress / proof_uploaded) for both hirer and
+  /// worker active tabs. Writes ONLY [myActiveJobs] — never touches [myJobs].
   Future<void> loadMyJobsActive(String role) async {
-    _myJobsLoading = true;
-    _myJobsError = null;
+    _myActiveJobsLoading = true;
+    _myActiveJobsError = null;
     notifyListeners();
     try {
       final data = await api.get('/jobs/', query: {
         'mine': role,
         'status': 'attached,in_progress,proof_uploaded',
       });
-      myJobs = _parseList(data);
+      myActiveJobs = _parseList(data);
     } on ApiException catch (e) {
-      _myJobsError = e.message;
+      _myActiveJobsError = e.message;
     } finally {
-      _myJobsLoading = false;
+      _myActiveJobsLoading = false;
       notifyListeners();
     }
   }

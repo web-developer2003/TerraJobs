@@ -73,4 +73,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inboxJobPrefix => 'Job';
+
+  @override
+  String get feedEmpty => 'No open jobs right now.';
+
+  @override
+  String get activeEmpty => 'No active jobs yet.';
+
+  @override
+  String get postingsEmpty => 'You haven\'t posted any jobs yet.';
 }

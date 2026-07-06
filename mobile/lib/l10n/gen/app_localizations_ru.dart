@@ -75,4 +75,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get inboxJobPrefix => 'Работа';
+
+  @override
+  String get feedEmpty => 'Сейчас нет открытых заказов.';
+
+  @override
+  String get activeEmpty => 'Активных заказов пока нет.';
+
+  @override
+  String get postingsEmpty => 'Вы ещё не разместили объявлений.';
 }

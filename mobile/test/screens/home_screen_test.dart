@@ -16,6 +16,44 @@ import 'package:provider/provider.dart';
 
 import '../helpers/test_stubs.dart';
 
+// Hirer home with two separate job lists seeded into the provider
+Widget _pumpHirerWithJobs({
+  required String postedTitle,
+  required String activeTitle,
+}) {
+  mockSecureStorage();
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<AuthProvider>(create: (_) => _FakeAuth(_hirerUser())),
+      ChangeNotifierProvider(
+        create: (_) => JobsProvider(splitJobsApiClient(
+          postedJobJson: '{"id":10,"title":"$postedTitle"}',
+          activeJobJson: '{"id":20,"title":"$activeTitle"}',
+        )),
+      ),
+      ChangeNotifierProvider(create: (_) => WalletProvider(fakeApiClient())),
+      ChangeNotifierProvider(create: (_) => NotificationsProvider(fakeApiClient())),
+      ChangeNotifierProvider(create: (_) => LocaleProvider()),
+      Provider<AppLifecycleManager>(
+        create: (_) => AppLifecycleManager(onPause: () {}, onResume: () {}),
+        dispose: (_, m) => m.dispose(),
+      ),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.light(),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('en'),
+      home: const HomeScreen(),
+    ),
+  );
+}
+
 // Minimal fake ----------------------------------------------------------------
 class _FakeAuth extends AuthProvider {
   _FakeAuth(AppUser appUser) : super(fakeApiClient(), FakeTokenStore()) {
@@ -99,5 +137,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     // FAB is hidden on non-zero index (no animation frames remain)
     expect(find.text("E'lon berish"), findsNothing);
+  });
+
+  // C1 regression: hirer's two tabs must read from separate provider fields
+  // so an IndexedStack (both alive simultaneously) cannot clobber each other.
+  testWidgets('hirer tab0 shows posted job, tab1 shows active job independently',
+      (tester) async {
+    await tester.pumpWidget(_pumpHirerWithJobs(
+      postedTitle: 'Posted Job Title',
+      activeTitle: 'Active Job Title',
+    ));
+    // Let both initState postFrameCallbacks fire and their futures resolve.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Tab 0 (_PostedJobsTab) is visible by default — should show posted job.
+    expect(find.text('Posted Job Title'), findsOneWidget);
+    expect(find.text('Active Job Title'), findsNothing);
+
+    // Switch to tab 1 (_HirerActiveTab).
+    final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    navBar.onDestinationSelected!(1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Tab 1 should show active job, tab 0 content no longer visible.
+    expect(find.text('Active Job Title'), findsOneWidget);
+    expect(find.text('Posted Job Title'), findsNothing);
   });
 }

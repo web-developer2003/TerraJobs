@@ -213,6 +213,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Job'**
   String get inboxJobPrefix;
+
+  /// Empty state for the worker job feed.
+  ///
+  /// In en, this message translates to:
+  /// **'No open jobs right now.'**
+  String get feedEmpty;
+
+  /// Empty state for active jobs tabs (worker and hirer).
+  ///
+  /// In en, this message translates to:
+  /// **'No active jobs yet.'**
+  String get activeEmpty;
+
+  /// Empty state for hirer posted jobs tab.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t posted any jobs yet.'**
+  String get postingsEmpty;
 }
 
 class _AppLocalizationsDelegate

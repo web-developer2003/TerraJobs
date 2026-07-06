@@ -22,5 +22,8 @@
   "inboxTitle": "Chat",
   "inboxEmptyTitle": "Suhbatlar yo'q",
   "inboxEmptyBody": "Ish e'lonchisi bilan bog'langaningizda suhbatlar shu yerda ko'rinadi.",
-  "inboxJobPrefix": "Ish"
+  "inboxJobPrefix": "Ish",
+  "feedEmpty": "Hozircha ochiq ishlar yo'q.",
+  "activeEmpty": "Hozircha faol ishlar yo'q.",
+  "postingsEmpty": "Siz hali e'lon joylamagansiz."
 }

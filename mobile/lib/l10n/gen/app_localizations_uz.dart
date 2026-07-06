@@ -67,4 +67,13 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get inboxJobPrefix => 'Ish';
+
+  @override
+  String get feedEmpty => 'Hozircha ochiq ishlar yo\'q.';
+
+  @override
+  String get activeEmpty => 'Hozircha faol ishlar yo\'q.';
+
+  @override
+  String get postingsEmpty => 'Siz hali e\'lon joylamagansiz.';
 }

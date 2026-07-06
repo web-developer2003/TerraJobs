@@ -36,9 +36,57 @@ class _StubHttpClient extends http.BaseClient {
   }
 }
 
+/// Stub HTTP client that returns different job lists for the two hirer tabs.
+/// GET /jobs/?mine=hirer              → [{"id":1,"title":"Posted Job",...}]
+/// GET /jobs/?mine=hirer&status=...   → [{"id":2,"title":"Active Job",...}]
+/// All other list endpoints return []; /wallet/ returns {}.
+class _SplitJobsStubClient extends http.BaseClient {
+  _SplitJobsStubClient(
+      {required this.postedJobJson, required this.activeJobJson});
+
+  final String postedJobJson;
+  final String activeJobJson;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final path = request.url.path;
+    if (path.endsWith('/wallet/')) {
+      return _respond('{}');
+    }
+    if (path.contains('/jobs/')) {
+      final params = request.url.queryParameters;
+      if (params.containsKey('status')) {
+        return _respond('[$activeJobJson]');
+      }
+      if (params['mine'] != null) {
+        return _respond('[$postedJobJson]');
+      }
+    }
+    return _respond('[]');
+  }
+
+  static http.StreamedResponse _respond(String json) {
+    return http.StreamedResponse(Stream.value(utf8.encode(json)), 200);
+  }
+}
+
 /// ApiClient that never makes real network calls. Use in widget tests
 /// that construct providers but don't exercise network paths.
 ApiClient fakeApiClient() => ApiClient(FakeTokenStore(), client: _StubHttpClient());
+
+/// ApiClient whose /jobs/ endpoint returns different lists for the two hirer
+/// tabs (by detecting the `status` query param). Used for C1 regression test.
+ApiClient splitJobsApiClient({
+  required String postedJobJson,
+  required String activeJobJson,
+}) =>
+    ApiClient(
+      FakeTokenStore(),
+      client: _SplitJobsStubClient(
+        postedJobJson: postedJobJson,
+        activeJobJson: activeJobJson,
+      ),
+    );
 
 /// Stubs the flutter_secure_storage method channel (used by ThemeProvider and
 /// LocaleProvider constructors) so widget tests can pump the full app.

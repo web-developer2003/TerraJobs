@@ -40,5 +40,11 @@
   "inboxEmptyBody": "Conversations appear here when you contact a job poster.",
   "@inboxEmptyBody": { "description": "Empty state body on inbox." },
   "inboxJobPrefix": "Job",
-  "@inboxJobPrefix": { "description": "Prefix before job id when title is unknown, e.g. 'Job #42'." }
+  "@inboxJobPrefix": { "description": "Prefix before job id when title is unknown, e.g. 'Job #42'." },
+  "feedEmpty": "No open jobs right now.",
+  "@feedEmpty": { "description": "Empty state for the worker job feed." },
+  "activeEmpty": "No active jobs yet.",
+  "@activeEmpty": { "description": "Empty state for active jobs tabs (worker and hirer)." },
+  "postingsEmpty": "You haven't posted any jobs yet.",
+  "@postingsEmpty": { "description": "Empty state for hirer posted jobs tab." }
 }
