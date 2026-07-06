@@ -10,10 +10,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   provider: ^6.1.2          # lightweight state management (good on low-end phones)
   http: ^1.2.1              # smaller footprint than dio
   flutter_secure_storage: ^9.2.2   # JWT storage
-  intl: ^0.19.0            # number/date formatting (UZS, dates)
+  intl: ^0.20.2            # number/date formatting (UZS, dates)
   image_picker: ^1.1.2     # capture proof photos with the camera
   web_socket_channel: ^3.0.3   # live chat + live notifications (3.x: web^1.0 compat w/ firebase)
   cross_file: ^0.3.4       # XFile abstraction for web-safe file handling
@@ -30,6 +32,7 @@ dev_dependencies:
   flutter_native_splash: ^2.4.6     # generates native splash for both modes
 
 flutter:
+  generate: true
   uses-material-design: true
   fonts:
     - family: Manrope

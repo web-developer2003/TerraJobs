@@ -1,0 +1,9 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Handsman",
+  "commonRetry": "Повторить",
+  "commonCancel": "Отмена",
+  "commonSave": "Сохранить",
+  "commonError": "Что-то пошло не так",
+  "commonLoading": "Загрузка…"
+}

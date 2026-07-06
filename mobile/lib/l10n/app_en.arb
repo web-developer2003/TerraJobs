@@ -1,0 +1,15 @@
+{
+  "@@locale": "en",
+  "appTitle": "Handsman",
+  "@appTitle": { "description": "App title shown in browser tab / about screen." },
+  "commonRetry": "Retry",
+  "@commonRetry": { "description": "Generic retry button label." },
+  "commonCancel": "Cancel",
+  "@commonCancel": { "description": "Generic cancel / dismiss label." },
+  "commonSave": "Save",
+  "@commonSave": { "description": "Generic save / confirm label." },
+  "commonError": "Something went wrong",
+  "@commonError": { "description": "Generic fallback error message." },
+  "commonLoading": "Loading…",
+  "@commonLoading": { "description": "Generic in-progress indicator label." }
+}

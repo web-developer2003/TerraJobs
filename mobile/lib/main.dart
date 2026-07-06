@@ -15,6 +15,9 @@ import 'screens/home_screen.dart';
 import 'screens/job_detail_screen.dart';
 import 'screens/login_screen.dart';
 import 'ui/app_theme.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'l10n/gen/app_localizations.dart';
 
 void main() {
   // Platform channels (secure storage in AuthProvider.bootstrap) are used
@@ -110,6 +113,8 @@ class _HandsmanAppState extends State<HandsmanApp> {
   @override
   Widget build(BuildContext context) {
     final themeMode = context.watch<ThemeProvider>().mode;
+    final lang = context.watch<LocaleProvider>().lang;
+    final locale = Locale(lang);
     return Provider<AppLifecycleManager>.value(
       value: _lifecycle,
       child: MaterialApp(
@@ -120,6 +125,29 @@ class _HandsmanAppState extends State<HandsmanApp> {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         themeMode: themeMode,
+        // ── Localizations ────────────────────────────────────────────────
+        locale: locale,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        // Uz-first: if the device has uz it wins; otherwise prefer ru over en.
+        localeListResolutionCallback: (deviceLocales, supported) {
+          if (deviceLocales == null) return supported.first; // uz (first in ARB)
+          for (final pref in ['uz', 'ru', 'en']) {
+            if (deviceLocales.any((l) => l.languageCode == pref)) {
+              return supported.firstWhere(
+                (s) => s.languageCode == pref,
+                orElse: () => supported.first,
+              );
+            }
+          }
+          return supported.first;
+        },
+        // ─────────────────────────────────────────────────────────────────
         home: const _Root(),
         // Lets the live-notification banner deep-link into a job from anywhere.
         onGenerateRoute: (settings) {

@@ -1,0 +1,9 @@
+{
+  "@@locale": "uz",
+  "appTitle": "Handsman",
+  "commonRetry": "Qayta urinish",
+  "commonCancel": "Bekor qilish",
+  "commonSave": "Saqlash",
+  "commonError": "Xatolik yuz berdi",
+  "commonLoading": "Yuklanmoqda…"
+}
