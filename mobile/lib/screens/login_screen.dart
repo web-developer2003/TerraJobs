@@ -1,30 +1,112 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api_exception.dart';
+import '../l10n/gen/app_localizations.dart';
 import '../providers/auth_provider.dart';
+import '../ui/app_theme.dart';
+import '../ui/components/app_banner.dart';
+import '../ui/components/app_button.dart';
+import '../ui/components/app_text_field.dart';
+import '../ui/components/branded_loader.dart';
+import '../ui/motion.dart';
+import '../ui/tokens.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
-  final _phone = TextEditingController(text: '+998');
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin {
+  final _formKey = GlobalKey<FormState>();
+  final _phone = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
-  String? _error;
+
+  // Per-field server errors (ValidationException.fieldErrors).
+  String? _phoneServerError;
+  String? _passwordServerError;
+
+  // Entrance animation
+  late final AnimationController _entranceCtrl = AnimationController(
+    vsync: this,
+    duration: AppMotion.slow,
+  );
+  late final Animation<double> _opacity =
+      Tween<double>(begin: 0.0, end: 1.0).animate(
+    CurvedAnimation(parent: _entranceCtrl, curve: AppMotion.curve),
+  );
+  late final Animation<Offset> _slide =
+      Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(
+    CurvedAnimation(parent: _entranceCtrl, curve: AppMotion.curve),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // Let the page-transition frame settle, then start the entrance animation.
+    // addPostFrameCallback avoids creating a raw Timer (which fake_async
+    // would flag as pending at widget disposal in tests).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _entranceCtrl.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _entranceCtrl.dispose();
+    _phone.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  // Strips the mask and counts subscriber digits (everything after +998).
+  static int _subscriberDigitCount(String maskedPhone) {
+    final raw = maskedPhone.replaceAll(RegExp(r'\D'), '');
+    // raw starts with 998 from the formatter prefix
+    if (raw.startsWith('998')) return raw.length - 3;
+    return raw.length;
+  }
 
   Future<void> _submit() async {
+    // Clear previous server errors before re-validating.
     setState(() {
-      _busy = true;
-      _error = null;
+      _phoneServerError = null;
+      _passwordServerError = null;
     });
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() => _busy = true);
     try {
-      await context.read<AuthProvider>().login(_phone.text.trim(), _password.text);
-    } catch (e) {
-      setState(() => _error = 'Login failed. Check your phone and password.');
+      // Task 9 will wrap this in e164FromMasked(); for now pass trimmed value.
+      await context
+          .read<AuthProvider>()
+          .login(_phone.text.trim(), _password.text);
+      // AuthProvider notifies listeners; root Consumer navigates automatically.
+    } on ValidationException catch (e) {
+      // Show per-field errors inline; re-run form validation to paint them.
+      setState(() {
+        _phoneServerError =
+            e.fieldErrors['phone']?.join(' ') ??
+            e.fieldErrors['non_field_errors']?.join(' ');
+        _passwordServerError = e.fieldErrors['password']?.join(' ');
+      });
+      _formKey.currentState?.validate();
+    } on NetworkException catch (_) {
+      if (!mounted) return;
+      final t = AppLocalizations.of(context);
+      AppBanners.show(title: t.loginNetworkError);
+    } on ApiTimeoutException catch (_) {
+      if (!mounted) return;
+      final t = AppLocalizations.of(context);
+      AppBanners.show(title: t.loginTimeoutError);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      AppBanners.show(title: e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -32,59 +114,110 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final tokens = AppTokens.of(context);
+
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 24),
-                Icon(Icons.handyman,
-                    size: 64, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 12),
-                Text('Handsman',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                const Text('Find work. Find workers.',
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 36),
-                TextField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Phone'),
+        child: FadeTransition(
+          opacity: _opacity,
+          child: SlideTransition(
+            position: _slide,
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 40),
+                    // ── Logo mark hero ──────────────────────────────────────
+                    const Center(child: BrandedLoader(size: 64)),
+                    const SizedBox(height: 16),
+                    Text(
+                      t.loginTitle,
+                      textAlign: TextAlign.center,
+                      style: AppTheme.text(
+                          size: 28,
+                          weight: 800,
+                          color: tokens.textPrimary,
+                          height: 1.15),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      t.loginSubtitle,
+                      textAlign: TextAlign.center,
+                      style: AppTheme.text(
+                          size: 15,
+                          weight: 500,
+                          color: tokens.textSecondary),
+                    ),
+                    const SizedBox(height: 36),
+                    // ── Form ────────────────────────────────────────────────
+                    Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AppTextField(
+                            controller: _phone,
+                            label: t.loginPhoneLabel,
+                            hint: t.loginPhoneHint,
+                            keyboardType: TextInputType.phone,
+                            inputFormatters: [UzPhoneInputFormatter()],
+                            validator: (v) {
+                              if (_phoneServerError != null) {
+                                return _phoneServerError;
+                              }
+                              if (v == null || v.trim().isEmpty) {
+                                return t.loginPhoneValidatorEmpty;
+                              }
+                              if (_subscriberDigitCount(v) < 9) {
+                                return t.loginPhoneValidatorShort;
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          AppTextField(
+                            controller: _password,
+                            label: t.loginPasswordLabel,
+                            obscure: true,
+                            validator: (v) {
+                              if (_passwordServerError != null) {
+                                return _passwordServerError;
+                              }
+                              if (v == null || v.isEmpty) {
+                                return t.loginPasswordValidatorEmpty;
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 28),
+                          AppButton.primary(
+                            label: t.loginButton,
+                            onPressed: _busy ? null : _submit,
+                            loading: _busy,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const RegisterScreen())),
+                      child: Text(
+                        t.loginNoAccount,
+                        style: AppTheme.text(
+                            size: 14,
+                            weight: 500,
+                            color: tokens.primary),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _password,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Password'),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_error!,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error)),
-                ],
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _busy ? null : _submit,
-                  child: _busy
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Log in'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const RegisterScreen())),
-                  child: const Text("Don't have an account? Register"),
-                ),
-              ],
+              ),
             ),
           ),
         ),

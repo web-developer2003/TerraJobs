@@ -231,6 +231,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You haven\'t posted any jobs yet.'**
   String get postingsEmpty;
+
+  /// Login screen headline
+  ///
+  /// In en, this message translates to:
+  /// **'Log in'**
+  String get loginTitle;
+
+  /// No description provided for @loginSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back'**
+  String get loginSubtitle;
+
+  /// No description provided for @loginPhoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get loginPhoneLabel;
+
+  /// No description provided for @loginPhoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'+998 90 123 45 67'**
+  String get loginPhoneHint;
+
+  /// No description provided for @loginPhoneValidatorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your phone number'**
+  String get loginPhoneValidatorEmpty;
+
+  /// No description provided for @loginPhoneValidatorShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter all 9 digits'**
+  String get loginPhoneValidatorShort;
+
+  /// No description provided for @loginPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get loginPasswordLabel;
+
+  /// No description provided for @loginPasswordValidatorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password'**
+  String get loginPasswordValidatorEmpty;
+
+  /// No description provided for @loginButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in'**
+  String get loginButton;
+
+  /// No description provided for @loginNoAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t have an account? Register'**
+  String get loginNoAccount;
+
+  /// No description provided for @loginNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection. Check your network.'**
+  String get loginNetworkError;
+
+  /// No description provided for @loginTimeoutError.
+  ///
+  /// In en, this message translates to:
+  /// **'Request timed out. Try again.'**
+  String get loginTimeoutError;
 }
 
 class _AppLocalizationsDelegate

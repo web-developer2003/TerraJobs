@@ -84,4 +84,41 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get postingsEmpty => 'Вы ещё не разместили объявлений.';
+
+  @override
+  String get loginTitle => 'Войти';
+
+  @override
+  String get loginSubtitle => 'С возвращением';
+
+  @override
+  String get loginPhoneLabel => 'Номер телефона';
+
+  @override
+  String get loginPhoneHint => '+998 90 123 45 67';
+
+  @override
+  String get loginPhoneValidatorEmpty => 'Введите номер телефона';
+
+  @override
+  String get loginPhoneValidatorShort => 'Введите все 9 цифр';
+
+  @override
+  String get loginPasswordLabel => 'Пароль';
+
+  @override
+  String get loginPasswordValidatorEmpty => 'Введите пароль';
+
+  @override
+  String get loginButton => 'Войти';
+
+  @override
+  String get loginNoAccount => 'Нет аккаунта? Зарегистрируйтесь';
+
+  @override
+  String get loginNetworkError =>
+      'Нет подключения к интернету. Проверьте сеть.';
+
+  @override
+  String get loginTimeoutError => 'Время запроса истекло. Попробуйте ещё раз.';
 }

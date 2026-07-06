@@ -82,4 +82,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get postingsEmpty => 'You haven\'t posted any jobs yet.';
+
+  @override
+  String get loginTitle => 'Log in';
+
+  @override
+  String get loginSubtitle => 'Welcome back';
+
+  @override
+  String get loginPhoneLabel => 'Phone';
+
+  @override
+  String get loginPhoneHint => '+998 90 123 45 67';
+
+  @override
+  String get loginPhoneValidatorEmpty => 'Enter your phone number';
+
+  @override
+  String get loginPhoneValidatorShort => 'Enter all 9 digits';
+
+  @override
+  String get loginPasswordLabel => 'Password';
+
+  @override
+  String get loginPasswordValidatorEmpty => 'Enter your password';
+
+  @override
+  String get loginButton => 'Log in';
+
+  @override
+  String get loginNoAccount => 'Don\'t have an account? Register';
+
+  @override
+  String get loginNetworkError => 'No internet connection. Check your network.';
+
+  @override
+  String get loginTimeoutError => 'Request timed out. Try again.';
 }

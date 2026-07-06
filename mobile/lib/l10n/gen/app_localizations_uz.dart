@@ -76,4 +76,42 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get postingsEmpty => 'Siz hali e\'lon joylamagansiz.';
+
+  @override
+  String get loginTitle => 'Kirish';
+
+  @override
+  String get loginSubtitle => 'Xush kelibsiz';
+
+  @override
+  String get loginPhoneLabel => 'Telefon raqam';
+
+  @override
+  String get loginPhoneHint => '+998 90 123 45 67';
+
+  @override
+  String get loginPhoneValidatorEmpty => 'Telefon raqamingizni kiriting';
+
+  @override
+  String get loginPhoneValidatorShort => '9 ta raqamning barchasini kiriting';
+
+  @override
+  String get loginPasswordLabel => 'Parol';
+
+  @override
+  String get loginPasswordValidatorEmpty => 'Parolingizni kiriting';
+
+  @override
+  String get loginButton => 'Kirish';
+
+  @override
+  String get loginNoAccount => 'Hisobingiz yo\'qmi? Ro\'yxatdan o\'ting';
+
+  @override
+  String get loginNetworkError =>
+      'Internet aloqasi yo\'q. Tarmoqni tekshiring.';
+
+  @override
+  String get loginTimeoutError =>
+      'So\'rov vaqti tugadi. Qaytadan urinib ko\'ring.';
 }
