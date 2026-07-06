@@ -38,22 +38,32 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _init() async {
-    // 1. Open / fetch the conversation for this job (optionally with a specific user).
-    final convo = await _api.get(
-      '/jobs/${widget.jobId}/conversation/',
-      query: widget.withUserId != null ? {'with': widget.withUserId} : null,
-    );
-    _conversationId = convo['id'];
-    // 2. Load history.
-    final data = await _api.get('/conversations/$_conversationId/messages/');
-    final results = data is Map ? (data['results'] ?? []) : data;
-    setState(() {
-      _messages
-        ..clear()
-        ..addAll((results as List).map((m) => Message.fromJson(m)));
-    });
-    _connectSocket();
-    _jumpToBottom();
+    try {
+      // 1. Open / fetch the conversation for this job (optionally with a specific user).
+      final convo = await _api.get(
+        '/jobs/${widget.jobId}/conversation/',
+        query: widget.withUserId != null ? {'with': widget.withUserId} : null,
+      );
+      _conversationId = convo['id'] as int?;
+      // 2. Load history.
+      final data = await _api.get('/conversations/$_conversationId/messages/');
+      final results = data is Map ? (data['results'] ?? []) : data;
+      if (mounted) {
+        setState(() {
+          _messages
+            ..clear()
+            ..addAll((results as List).map((m) => Message.fromJson(m)));
+        });
+      }
+      _connectSocket();
+      _jumpToBottom();
+    } on ApiException catch (_) {
+      // Transient or auth error — conversation loads as empty; user can retry
+      // by going back and reopening.
+    } catch (_) {
+      // Programming/type error from a bad server response — swallow so the
+      // screen stays on rather than crashing.
+    }
   }
 
   void _connectSocket() {

@@ -32,5 +32,13 @@
   "navHirerActive": "Active",
   "@navHirerActive": { "description": "Hirer tab 1: in-progress jobs." },
   "navPostJob": "Post a job",
-  "@navPostJob": { "description": "Hirer FAB label." }
+  "@navPostJob": { "description": "Hirer FAB label." },
+  "inboxTitle": "Chat",
+  "@inboxTitle": { "description": "Inbox screen app bar title." },
+  "inboxEmptyTitle": "No conversations yet",
+  "@inboxEmptyTitle": { "description": "Empty state title on inbox." },
+  "inboxEmptyBody": "Conversations appear here when you contact a job poster.",
+  "@inboxEmptyBody": { "description": "Empty state body on inbox." },
+  "inboxJobPrefix": "Job",
+  "@inboxJobPrefix": { "description": "Prefix before job id when title is unknown, e.g. 'Job #42'." }
 }

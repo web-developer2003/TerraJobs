@@ -62,4 +62,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get navPostJob => 'Разместить';
+
+  @override
+  String get inboxTitle => 'Чат';
+
+  @override
+  String get inboxEmptyTitle => 'Нет переписок';
+
+  @override
+  String get inboxEmptyBody =>
+      'Переписки появятся здесь, когда вы свяжетесь с автором объявления.';
+
+  @override
+  String get inboxJobPrefix => 'Работа';
 }

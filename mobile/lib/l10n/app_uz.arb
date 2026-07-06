@@ -18,5 +18,9 @@
   "navProfile": "Profil",
   "navHirerPostings": "E'lonlarim",
   "navHirerActive": "Faol",
-  "navPostJob": "E'lon berish"
+  "navPostJob": "E'lon berish",
+  "inboxTitle": "Chat",
+  "inboxEmptyTitle": "Suhbatlar yo'q",
+  "inboxEmptyBody": "Ish e'lonchisi bilan bog'langaningizda suhbatlar shu yerda ko'rinadi.",
+  "inboxJobPrefix": "Ish"
 }

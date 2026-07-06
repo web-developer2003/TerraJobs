@@ -189,6 +189,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Post a job'**
   String get navPostJob;
+
+  /// Inbox screen app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get inboxTitle;
+
+  /// Empty state title on inbox.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversations yet'**
+  String get inboxEmptyTitle;
+
+  /// Empty state body on inbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations appear here when you contact a job poster.'**
+  String get inboxEmptyBody;
+
+  /// Prefix before job id when title is unknown, e.g. 'Job #42'.
+  ///
+  /// In en, this message translates to:
+  /// **'Job'**
+  String get inboxJobPrefix;
 }
 
 class _AppLocalizationsDelegate

@@ -60,4 +60,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navPostJob => 'Post a job';
+
+  @override
+  String get inboxTitle => 'Chat';
+
+  @override
+  String get inboxEmptyTitle => 'No conversations yet';
+
+  @override
+  String get inboxEmptyBody =>
+      'Conversations appear here when you contact a job poster.';
+
+  @override
+  String get inboxJobPrefix => 'Job';
 }

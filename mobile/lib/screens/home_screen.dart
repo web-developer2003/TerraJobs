@@ -13,19 +13,11 @@ import '../providers/notifications_provider.dart';
 import '../ui/tokens.dart';
 import '../widgets/job_card.dart';
 import '../widgets/notification_bell.dart';
+import 'inbox_screen.dart';
 import 'job_detail_screen.dart';
 import 'post_job_screen.dart';
 import 'profile_screen.dart';
 import 'wallet_screen.dart';
-
-// Task 4 will replace this placeholder with InboxScreen.
-// ignore: prefer_const_constructors_in_immutables
-class _ChatPlaceholder extends StatelessWidget {
-  const _ChatPlaceholder();
-  @override
-  Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator()));
-}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -47,13 +39,13 @@ class _HomeScreenState extends State<HomeScreen> {
       if (isWorker) ...[
         const _FeedTab(),          // 0 – Ish topish
         const _WorkerActiveTab(),  // 1 – Faol (worker's own active job)
-        const _ChatPlaceholder(),  // 2 – Chat (Task 4)
+        const InboxScreen(),       // 2 – Chat
         const WalletScreen(),      // 3 – Hamyon
         const ProfileScreen(),     // 4 – Profil
       ] else ...[
         const _PostedJobsTab(),    // 0 – E'lonlarim (posted + offer-pending)
         const _HirerActiveTab(),   // 1 – Faol (attached/in-progress/proof_uploaded)
-        const _ChatPlaceholder(),  // 2 – Chat (Task 4)
+        const InboxScreen(),       // 2 – Chat
         const ProfileScreen(),     // 3 – Profil
       ],
     ];

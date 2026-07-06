@@ -54,4 +54,17 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get navPostJob => 'E\'lon berish';
+
+  @override
+  String get inboxTitle => 'Chat';
+
+  @override
+  String get inboxEmptyTitle => 'Suhbatlar yo\'q';
+
+  @override
+  String get inboxEmptyBody =>
+      'Ish e\'lonchisi bilan bog\'langaningizda suhbatlar shu yerda ko\'rinadi.';
+
+  @override
+  String get inboxJobPrefix => 'Ish';
 }

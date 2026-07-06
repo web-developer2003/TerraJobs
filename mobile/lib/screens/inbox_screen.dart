@@ -1,0 +1,172 @@
+// mobile/lib/screens/inbox_screen.dart
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../core/api_client.dart';
+import '../l10n/gen/app_localizations.dart';
+import '../models/chat.dart';
+import '../providers/auth_provider.dart';
+import '../ui/components/empty_state.dart';
+import '../ui/components/skeleton.dart';
+import '../ui/tokens.dart';
+import 'chat_screen.dart';
+
+/// Chat inbox: lists all conversations the current user is a participant in.
+///
+/// Architecture: direct ApiClient call (no separate provider).
+/// Phase D will add realtime updates; NO unread badges or realtime here.
+///
+/// API: GET /conversations/ → List<Conversation>
+/// Backend endpoint: chat/views.py ConversationListView
+class InboxScreen extends StatefulWidget {
+  const InboxScreen({super.key});
+
+  @override
+  State<InboxScreen> createState() => _InboxScreenState();
+}
+
+class _InboxScreenState extends State<InboxScreen> {
+  List<Conversation>? _conversations;
+  bool _loading = true;
+  String? _error;
+  late final ApiClient _api;
+
+  @override
+  void initState() {
+    super.initState();
+    _api = context.read<AuthProvider>().api;
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await _api.get('/conversations/');
+      final list = data is List ? data : (data['results'] ?? []) as List;
+      setState(() {
+        _conversations = list
+            .map((j) => Conversation.fromJson(j as Map<String, dynamic>))
+            .toList();
+      });
+    } on ApiException catch (e) {
+      setState(() => _error = e.message);
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  void _openConversation(BuildContext context, Conversation conv) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ChatScreen(jobId: conv.jobId),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(t.inboxTitle)),
+      body: _buildBody(context, t),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, AppLocalizations t) {
+    if (_loading) {
+      return const SkeletonList(itemCount: 6, itemHeight: 72);
+    }
+    if (_error != null) {
+      return EmptyState(
+        icon: Icons.error_outline,
+        title: t.commonError,
+        body: _error,
+        actionLabel: t.commonRetry,
+        onAction: _load,
+      );
+    }
+    final convs = _conversations ?? [];
+    if (convs.isEmpty) {
+      return EmptyState(
+        icon: Icons.chat_bubble_outline,
+        title: t.inboxEmptyTitle,
+        body: t.inboxEmptyBody,
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        itemCount: convs.length,
+        itemBuilder: (_, i) => _ConversationTile(
+          conversation: convs[i],
+          onTap: () => _openConversation(context, convs[i]),
+          jobPrefix: t.inboxJobPrefix,
+        ),
+      ),
+    );
+  }
+}
+
+class _ConversationTile extends StatelessWidget {
+  const _ConversationTile({
+    required this.conversation,
+    required this.onTap,
+    required this.jobPrefix,
+  });
+
+  final Conversation conversation;
+  final VoidCallback onTap;
+  final String jobPrefix;
+
+  /// Format an ISO-8601 timestamp to a short relative display string.
+  /// Falls back to empty string on parse error.
+  String _relativeTime(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    try {
+      final dt = DateTime.parse(iso).toLocal();
+      final now = DateTime.now();
+      final diff = now.difference(dt);
+      if (diff.inMinutes < 1) return '<1m';
+      if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+      if (diff.inHours < 24) return '${diff.inHours}h';
+      return '${diff.inDays}d';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTokens.of(context);
+    final theme = Theme.of(context);
+    final conv = conversation;
+    final title = conv.jobTitle ?? '$jobPrefix #${conv.jobId}';
+    final preview = conv.lastMessage?.text ?? '';
+    final time = _relativeTime(conv.lastMessageAt);
+
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: t.surface,
+        child: Icon(Icons.chat_bubble_outline, color: t.primary, size: 20),
+      ),
+      title: Text(title,
+          style: theme.textTheme.titleSmall,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis),
+      subtitle: preview.isEmpty
+          ? null
+          : Text(preview,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: t.textSecondary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+      trailing: time.isEmpty
+          ? null
+          : Text(time,
+              style: theme.textTheme.labelSmall
+                  ?.copyWith(color: t.textMuted)),
+      onTap: onTap,
+    );
+  }
+}
