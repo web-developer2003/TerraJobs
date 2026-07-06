@@ -11,5 +11,10 @@
   "commonError": "Something went wrong",
   "@commonError": { "description": "Generic fallback error message." },
   "commonLoading": "Loading…",
-  "@commonLoading": { "description": "Generic in-progress indicator label." }
+  "@commonLoading": { "description": "Generic in-progress indicator label." },
+  "formatDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@formatDays": {
+    "description": "Day count with plural.",
+    "placeholders": { "count": { "type": "int" } }
+  }
 }

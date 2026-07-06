@@ -5,5 +5,10 @@
   "commonCancel": "Отмена",
   "commonSave": "Сохранить",
   "commonError": "Что-то пошло не так",
-  "commonLoading": "Загрузка…"
+  "commonLoading": "Загрузка…",
+  "formatDays": "{count, plural, =1{1 день} few{{count} дня} many{{count} дней} other{{count} дня}}",
+  "@formatDays": {
+    "description": "Количество рабочих дней.",
+    "placeholders": { "count": { "type": "int" } }
+  }
 }

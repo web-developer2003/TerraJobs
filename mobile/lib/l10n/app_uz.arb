@@ -5,5 +5,10 @@
   "commonCancel": "Bekor qilish",
   "commonSave": "Saqlash",
   "commonError": "Xatolik yuz berdi",
-  "commonLoading": "Yuklanmoqda…"
+  "commonLoading": "Yuklanmoqda…",
+  "formatDays": "{count} kun",
+  "@formatDays": {
+    "description": "Kundagi ish kunlari soni.",
+    "placeholders": { "count": { "type": "int" } }
+  }
 }
