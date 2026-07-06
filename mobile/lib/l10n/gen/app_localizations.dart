@@ -543,6 +543,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep editing'**
   String get postJobLeaveCancel;
+
+  /// No description provided for @jobCardDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} day} other{{count} days}}'**
+  String jobCardDays(int count);
+
+  /// No description provided for @jobCardApplicants.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} applicant} other{{count} applicants}}'**
+  String jobCardApplicants(int count);
+
+  /// No description provided for @jobCardPayPerDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}/day'**
+  String jobCardPayPerDay(String amount);
+
+  /// No description provided for @statusPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get statusPosted;
+
+  /// No description provided for @statusAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Attached'**
+  String get statusAttached;
+
+  /// No description provided for @statusInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get statusInProgress;
+
+  /// No description provided for @statusProofUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Proof uploaded'**
+  String get statusProofUploaded;
+
+  /// No description provided for @statusCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get statusCompleted;
+
+  /// No description provided for @statusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get statusCancelled;
+
+  /// No description provided for @statusDisputed.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputed'**
+  String get statusDisputed;
+
+  /// No description provided for @statusExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get statusExpired;
 }
 
 class _AppLocalizationsDelegate

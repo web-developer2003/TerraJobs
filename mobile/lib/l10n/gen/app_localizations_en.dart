@@ -244,4 +244,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get postJobLeaveCancel => 'Keep editing';
+
+  @override
+  String jobCardDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '$count day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jobCardApplicants(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count applicants',
+      one: '$count applicant',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jobCardPayPerDay(String amount) {
+    return '$amount/day';
+  }
+
+  @override
+  String get statusPosted => 'Open';
+
+  @override
+  String get statusAttached => 'Attached';
+
+  @override
+  String get statusInProgress => 'In progress';
+
+  @override
+  String get statusProofUploaded => 'Proof uploaded';
+
+  @override
+  String get statusCompleted => 'Completed';
+
+  @override
+  String get statusCancelled => 'Cancelled';
+
+  @override
+  String get statusDisputed => 'Disputed';
+
+  @override
+  String get statusExpired => 'Expired';
 }

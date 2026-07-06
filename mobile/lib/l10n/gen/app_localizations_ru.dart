@@ -248,4 +248,57 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get postJobLeaveCancel => 'Продолжить редактирование';
+
+  @override
+  String jobCardDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jobCardApplicants(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count заявок',
+      few: '$count заявки',
+      one: '$count заявка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jobCardPayPerDay(String amount) {
+    return '$amount/день';
+  }
+
+  @override
+  String get statusPosted => 'Открыт';
+
+  @override
+  String get statusAttached => 'Назначен';
+
+  @override
+  String get statusInProgress => 'В процессе';
+
+  @override
+  String get statusProofUploaded => 'Результат загружен';
+
+  @override
+  String get statusCompleted => 'Завершён';
+
+  @override
+  String get statusCancelled => 'Отменён';
+
+  @override
+  String get statusDisputed => 'Спор';
+
+  @override
+  String get statusExpired => 'Просрочен';
 }

@@ -241,4 +241,55 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get postJobLeaveCancel => 'Tahrirlashni davom ettirish';
+
+  @override
+  String jobCardDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kun',
+      one: '$count kun',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jobCardApplicants(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ta ariza',
+      one: '$count ta ariza',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jobCardPayPerDay(String amount) {
+    return '$amount/kun';
+  }
+
+  @override
+  String get statusPosted => 'Ochiq';
+
+  @override
+  String get statusAttached => 'Biriktirilgan';
+
+  @override
+  String get statusInProgress => 'Jarayonda';
+
+  @override
+  String get statusProofUploaded => 'Dalil yuklangan';
+
+  @override
+  String get statusCompleted => 'Yakunlangan';
+
+  @override
+  String get statusCancelled => 'Bekor qilingan';
+
+  @override
+  String get statusDisputed => 'Bahsli';
+
+  @override
+  String get statusExpired => 'Muddati o\'tgan';
 }
