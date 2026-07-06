@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
-import '../core/format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../models/user.dart';
 import '../providers/jobs_provider.dart';
@@ -26,7 +25,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
   static const int _maxDays = 30;
 
   final _formKey = GlobalKey<FormState>();
-  final _categoryFieldKey = GlobalKey<FormFieldState<Category>>();
   final _title = TextEditingController();
   final _desc = TextEditingController();
   final _city = TextEditingController(text: _defaultCity);
@@ -39,13 +37,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
   // Per-field server errors (ValidationException.fieldErrors).
   String? _titleServerError;
   String? _categoryServerError;
-
-  // Pay preview: approximate daily earnings assuming the platform's 10%
-  // commission deducted from a nominal 50 000 so'm reference rate. Shown as
-  // a hint only — the real daily rate is locked when a worker is hired.
-  static const double _nominalDailyRate = 50000;
-  static const double _commissionRate = 0.10;
-  double get _dailyEarnings => _nominalDailyRate * (1 - _commissionRate);
 
   bool get _isDirty =>
       _title.text.isNotEmpty ||
@@ -135,7 +126,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final tokens = AppTokens.of(context);
     final cats = context.watch<JobsProvider>().categories;
 
     return PopScope(
@@ -170,7 +160,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
 
               // ── Category picker (chips from live provider categories) ──
               FormField<Category>(
-                key: _categoryFieldKey,
                 validator: (_) {
                   if (_categoryServerError != null) return _categoryServerError;
                   if (_category == null) return t.postJobCategoryValidatorEmpty;
@@ -235,23 +224,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 label: t.postJobDaysLabel,
                 onChanged: (v) => setState(() => _days = v),
               ),
-              const SizedBox(height: 16),
-
-              // ── Pay preview ────────────────────────────────────────────
-              Row(children: [
-                Flexible(
-                  child: Text(
-                    '${t.postJobPayPreviewLabel}: ',
-                    style: AppTheme.text(
-                        size: 13, weight: 500, color: tokens.textSecondary),
-                  ),
-                ),
-                Text(
-                  formatSom(_dailyEarnings, t.localeName),
-                  style: AppTheme.text(
-                      size: 13, weight: 700, color: tokens.textPrimary),
-                ),
-              ]),
               const SizedBox(height: 28),
 
               // ── Submit ─────────────────────────────────────────────────

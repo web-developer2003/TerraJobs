@@ -227,9 +227,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get postJobDaysLabel => 'Kunlar';
 
   @override
-  String get postJobPayPreviewLabel => 'Taxminiy kunlik ish haqi';
-
-  @override
   String get postJobButton => 'E\'lon berish';
 
   @override

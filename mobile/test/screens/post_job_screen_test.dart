@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import 'package:handsman/core/api_exception.dart';
 import 'package:handsman/core/app_keys.dart';
-import 'package:handsman/core/format.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/models/job.dart';
 import 'package:handsman/models/user.dart';
@@ -234,17 +233,7 @@ void main() {
     expect(tester.widget<IconButton>(plusBtn).onPressed, isNull);
   });
 
-  // ── 6. Pay preview via formatSom ──────────────────────────────────────────
-  testWidgets('shows estimated daily earnings via formatSom', (tester) async {
-    _tallViewport(tester);
-    await tester.pumpWidget(_wrap(jobs));
-    await tester.pump();
-
-    // 50 000 nominal rate minus 10% commission = 45 000, en locale label.
-    expect(find.text(formatSom(45000, 'en')), findsOneWidget);
-  });
-
-  // ── 7. Dirty-form leave guard ─────────────────────────────────────────────
+  // ── 6. Dirty-form leave guard ────────────────────────────────────────────
   testWidgets('dirty form: back shows confirm dialog; Keep editing stays',
       (tester) async {
     _tallViewport(tester);
@@ -284,7 +273,7 @@ void main() {
     expect(find.byType(PostJobScreen), findsNothing);
   });
 
-  // ── 8. Successful submit calls postJob and pops ───────────────────────────
+  // ── 7. Successful submit calls postJob and pops ────────────────────────
   testWidgets('successful submit calls postJob with form values and pops',
       (tester) async {
     _tallViewport(tester);
@@ -313,7 +302,7 @@ void main() {
     expect(find.byType(PostJobScreen), findsNothing);
   });
 
-  // ── 9. ValidationException shows inline field error ───────────────────────
+  // ── 8. ValidationException shows inline field error ────────────────────
   testWidgets('ValidationException surfaces title field error inline',
       (tester) async {
     _tallViewport(tester);
@@ -341,7 +330,7 @@ void main() {
     expect(find.byType(PostJobScreen), findsOneWidget); // no pop on failure
   });
 
-  // ── 10. NetworkException surfaces via AppBanners ──────────────────────────
+  // ── 9. NetworkException surfaces via AppBanners ───────────────────────────
   testWidgets('NetworkException surfaces via AppBanners (not inline)',
       (tester) async {
     _tallViewport(tester);

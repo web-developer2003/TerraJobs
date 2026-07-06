@@ -141,8 +141,6 @@
   "@postJobAddressHint": {},
   "postJobDaysLabel": "Days",
   "@postJobDaysLabel": {},
-  "postJobPayPreviewLabel": "Estimated daily earnings",
-  "@postJobPayPreviewLabel": {},
   "postJobButton": "Post job",
   "@postJobButton": {},
   "postJobLeaveTitle": "Discard changes?",

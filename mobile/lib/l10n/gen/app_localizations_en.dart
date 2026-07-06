@@ -230,9 +230,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get postJobDaysLabel => 'Days';
 
   @override
-  String get postJobPayPreviewLabel => 'Estimated daily earnings';
-
-  @override
   String get postJobButton => 'Post job';
 
   @override

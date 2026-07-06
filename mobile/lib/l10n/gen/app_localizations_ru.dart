@@ -234,9 +234,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get postJobDaysLabel => 'Дни';
 
   @override
-  String get postJobPayPreviewLabel => 'Предполагаемый дневной заработок';
-
-  @override
   String get postJobButton => 'Разместить вакансию';
 
   @override

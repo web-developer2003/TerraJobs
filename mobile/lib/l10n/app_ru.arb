@@ -120,8 +120,6 @@
   "@postJobAddressHint": {},
   "postJobDaysLabel": "Дни",
   "@postJobDaysLabel": {},
-  "postJobPayPreviewLabel": "Предполагаемый дневной заработок",
-  "@postJobPayPreviewLabel": {},
   "postJobButton": "Разместить вакансию",
   "@postJobButton": {},
   "postJobLeaveTitle": "Отменить изменения?",

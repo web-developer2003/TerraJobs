@@ -514,12 +514,6 @@ abstract class AppLocalizations {
   /// **'Days'**
   String get postJobDaysLabel;
 
-  /// No description provided for @postJobPayPreviewLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Estimated daily earnings'**
-  String get postJobPayPreviewLabel;
-
   /// No description provided for @postJobButton.
   ///
   /// In en, this message translates to:
