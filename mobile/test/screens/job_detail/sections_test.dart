@@ -4,11 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/models/job.dart';
 import 'package:handsman/models/user.dart';
+import 'package:handsman/providers/locale_provider.dart';
 import 'package:handsman/screens/job_detail/applicants_section.dart';
 import 'package:handsman/screens/job_detail/days_section.dart';
 import 'package:handsman/screens/job_detail/detail_error_view.dart';
 import 'package:handsman/screens/job_detail/job_header_section.dart';
+import 'package:handsman/screens/job_detail/offer_section.dart';
 import 'package:handsman/ui/app_theme.dart';
+import 'package:provider/provider.dart';
+
+import '../../helpers/test_stubs.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
       theme: AppTheme.light(),
@@ -22,6 +27,17 @@ Widget _wrap(Widget child) => MaterialApp(
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(body: SingleChildScrollView(child: child)),
     );
+
+// offer_section.dart widgets use L10n.t(context, ...), which reads
+// LocaleProvider from the tree — wrap with that provider too, and stub
+// secure storage since LocaleProvider's constructor reads from it.
+Widget _wrapWithLocale(Widget child) {
+  mockSecureStorage();
+  return ChangeNotifierProvider<LocaleProvider>(
+    create: (_) => LocaleProvider(),
+    child: _wrap(child),
+  );
+}
 
 Job _job({String status = 'posted', List<JobDay> days = const []}) => Job(
       id: 1,
@@ -161,6 +177,199 @@ void main() {
       await tester.tap(find.text('Confirm'));
       await tester.pump();
       expect(calls, 1);
+    });
+
+    // Item 2b: PopupMenu routing pin. A swapped 'upload' <-> 'done' mapping
+    // in _DayTile.onSelected must fail this test.
+    testWidgets(
+        "selecting 'upload' menu item fires onUpload, not onMarkDone",
+        (tester) async {
+      int uploadCalls = 0;
+      int markDoneCalls = 0;
+      final day = JobDay(
+          id: 4,
+          dayIndex: 1,
+          status: 'pending',
+          commissionAmount: 0,
+          captured: false);
+      await tester.pumpWidget(_wrap(DaysSection(
+        days: [day],
+        isWorker: true,
+        isHirer: false,
+        busy: false,
+        onUpload: (_) => uploadCalls++,
+        onMarkDone: (_) => markDoneCalls++,
+        onConfirm: (_) {},
+      )));
+      await tester.pump();
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Upload photo'));
+      await tester.pumpAndSettle();
+      expect(uploadCalls, 1);
+      expect(markDoneCalls, 0);
+    });
+
+    testWidgets(
+        "selecting 'Mark as done' menu item fires onMarkDone, not onUpload",
+        (tester) async {
+      int uploadCalls = 0;
+      int markDoneCalls = 0;
+      final day = JobDay(
+          id: 5,
+          dayIndex: 1,
+          status: 'pending',
+          commissionAmount: 0,
+          captured: false);
+      await tester.pumpWidget(_wrap(DaysSection(
+        days: [day],
+        isWorker: true,
+        isHirer: false,
+        busy: false,
+        onUpload: (_) => uploadCalls++,
+        onMarkDone: (_) => markDoneCalls++,
+        onConfirm: (_) {},
+      )));
+      await tester.pump();
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mark as done'));
+      await tester.pumpAndSettle();
+      expect(markDoneCalls, 1);
+      expect(uploadCalls, 0);
+    });
+
+    // Item 2c: hirer confirm-day busy pin.
+    testWidgets('busy:true disables the Confirm button', (tester) async {
+      final day = JobDay(
+          id: 6,
+          dayIndex: 1,
+          status: 'proof_uploaded',
+          commissionAmount: 0,
+          captured: false);
+      await tester.pumpWidget(_wrap(DaysSection(
+        days: [day],
+        isWorker: false,
+        isHirer: true,
+        busy: true,
+        onUpload: (_) {},
+        onMarkDone: (_) {},
+        onConfirm: (_) {},
+      )));
+      await tester.pump();
+      final btn = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Confirm'));
+      expect(btn.onPressed, isNull);
+    });
+  });
+
+  group('WorkerOfferCard (offer_section.dart)', () {
+    testWidgets(
+        'renders accept+decline buttons and commission/lock-in copy',
+        (tester) async {
+      await tester.pumpWidget(_wrapWithLocale(WorkerOfferCard(
+        busy: false,
+        onAccept: () {},
+        onDecline: () {},
+        onChat: () {},
+      )));
+      await tester.pump();
+      expect(find.text("You've been offered this job!"), findsOneWidget);
+      expect(
+          find.text(
+              'Accept to lock in. The platform commission will be reserved from your wallet when you accept.'),
+          findsOneWidget);
+      expect(
+          find.text(
+              '• A worker can only be on one active job at a time.'),
+          findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Decline'), findsOneWidget);
+    });
+
+    testWidgets('accept fires onAccept once', (tester) async {
+      int calls = 0;
+      await tester.pumpWidget(_wrapWithLocale(WorkerOfferCard(
+        busy: false,
+        onAccept: () => calls++,
+        onDecline: () {},
+        onChat: () {},
+      )));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+      await tester.pump();
+      expect(calls, 1);
+    });
+
+    testWidgets('decline fires onDecline once', (tester) async {
+      int calls = 0;
+      await tester.pumpWidget(_wrapWithLocale(WorkerOfferCard(
+        busy: false,
+        onAccept: () {},
+        onDecline: () => calls++,
+        onChat: () {},
+      )));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Decline'));
+      await tester.pump();
+      expect(calls, 1);
+    });
+
+    testWidgets('busy:true disables BOTH accept and decline', (tester) async {
+      await tester.pumpWidget(_wrapWithLocale(WorkerOfferCard(
+        busy: true,
+        onAccept: () {},
+        onDecline: () {},
+        onChat: () {},
+      )));
+      await tester.pump();
+      final accept =
+          tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Accept'));
+      final decline = tester
+          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Decline'));
+      expect(accept.onPressed, isNull);
+      expect(decline.onPressed, isNull);
+    });
+  });
+
+  group('HirerOfferAwaitingCard (offer_section.dart)', () {
+    testWidgets('renders rescind button', (tester) async {
+      await tester.pumpWidget(_wrapWithLocale(HirerOfferAwaitingCard(
+        workerName: 'Ali Valiyev',
+        busy: false,
+        onRescind: () {},
+        onChat: () {},
+      )));
+      await tester.pump();
+      expect(find.text('Ali Valiyev'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Rescind offer'),
+          findsOneWidget);
+    });
+
+    testWidgets('fires onRescind', (tester) async {
+      int calls = 0;
+      await tester.pumpWidget(_wrapWithLocale(HirerOfferAwaitingCard(
+        workerName: 'Ali Valiyev',
+        busy: false,
+        onRescind: () => calls++,
+        onChat: () {},
+      )));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Rescind offer'));
+      await tester.pump();
+      expect(calls, 1);
+    });
+
+    testWidgets('busy:true disables rescind', (tester) async {
+      await tester.pumpWidget(_wrapWithLocale(HirerOfferAwaitingCard(
+        workerName: 'Ali Valiyev',
+        busy: true,
+        onRescind: () {},
+        onChat: () {},
+      )));
+      await tester.pump();
+      final btn = tester.widget<OutlinedButton>(
+          find.widgetWithText(OutlinedButton, 'Rescind offer'));
+      expect(btn.onPressed, isNull);
     });
   });
 
