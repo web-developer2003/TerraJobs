@@ -27,6 +27,7 @@ class _ChatScreenState extends State<ChatScreen> {
   int _meId = 0;
   WebSocketChannel? _channel;
   late ApiClient _api;
+  String? _error;
 
   @override
   void initState() {
@@ -57,12 +58,10 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       _connectSocket();
       _jumpToBottom();
-    } on ApiException catch (_) {
-      // Transient or auth error — conversation loads as empty; user can retry
-      // by going back and reopening.
-    } catch (_) {
-      // Programming/type error from a bad server response — swallow so the
-      // screen stays on rather than crashing.
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
     }
   }
 
@@ -116,39 +115,61 @@ class _ChatScreenState extends State<ChatScreen> {
       body: Column(
         children: [
           Expanded(
-            child: _conversationId == null
-                ? const Center(child: CircularProgressIndicator())
-                : ListView.builder(
-                    controller: _scroll,
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _messages.length,
-                    itemBuilder: (_, i) {
-                      final m = _messages[i];
-                      final mine = m.senderId == _meId;
-                      return Align(
-                        alignment: mine
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 4),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 10),
-                          constraints: BoxConstraints(
-                              maxWidth:
-                                  MediaQuery.of(context).size.width * 0.72),
-                          decoration: BoxDecoration(
-                            color: mine
-                                ? scheme.primary
-                                : scheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Text(m.text,
-                              style: TextStyle(
-                                  color: mine ? Colors.white : null)),
+            child: _error != null && _conversationId == null
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
-                      );
-                    },
-                  ),
+                        const SizedBox(height: 16),
+                        TextButton(
+                          onPressed: () {
+                            setState(() => _error = null);
+                            _init();
+                          },
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  )
+                : _conversationId == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : ListView.builder(
+                        controller: _scroll,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _messages.length,
+                        itemBuilder: (_, i) {
+                          final m = _messages[i];
+                          final mine = m.senderId == _meId;
+                          return Align(
+                            alignment: mine
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              constraints: BoxConstraints(
+                                  maxWidth:
+                                      MediaQuery.of(context).size.width * 0.72),
+                              decoration: BoxDecoration(
+                                color: mine
+                                    ? scheme.primary
+                                    : scheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Text(m.text,
+                                  style: TextStyle(
+                                      color: mine ? Colors.white : null)),
+                            ),
+                          );
+                        },
+                      ),
           ),
           SafeArea(
             child: Padding(
