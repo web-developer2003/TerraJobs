@@ -478,4 +478,58 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get jobDetailNotFound => 'Ish topilmadi.';
+
+  @override
+  String get workerProfileTitle => 'Ishchi profili';
+
+  @override
+  String get workerProfileAbout => 'Haqida';
+
+  @override
+  String get workerProfileRecentJobs => 'So\'nggi bajarilgan ishlar';
+
+  @override
+  String get workerProfileNoJobs => 'Hali bajarilgan ishlar yo\'q.';
+
+  @override
+  String get workerProfileReviews => 'Sharhlar';
+
+  @override
+  String get workerProfileNoReviews => 'Hali sharhlar yo\'q.';
+
+  @override
+  String get workerProfileVerified => 'Shaxs tasdiqlangan';
+
+  @override
+  String get workerProfileRating => 'Reyting';
+
+  @override
+  String get workerProfileJobsCompleted => 'Ishlar';
+
+  @override
+  String get workerProfileDailyRate => 'Kunlik narx';
+
+  @override
+  String get workerProfileOfferButton =>
+      'Bu ishni ushbu ishchiga taklif qilish';
+
+  @override
+  String get workerProfileOfferSending => 'Taklif yuborilmoqda…';
+
+  @override
+  String get workerProfileOfferConfirmTitle =>
+      'Ushbu ishchiga taklif yuborilsinmi?';
+
+  @override
+  String get workerProfileOfferConfirmBody =>
+      'Ishchi bildirishnoma oladi va qabul qilish yoki rad etish imkoniyatiga ega bo\'ladi.';
+
+  @override
+  String get workerProfileOfferConfirmLabel => 'Taklif yuborish';
+
+  @override
+  String get workerProfileOfferConfirmCancel => 'Bekor qilish';
+
+  @override
+  String get workerProfileChatTooltip => 'Ushbu ishchi bilan suhbat';
 }

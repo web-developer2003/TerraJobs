@@ -477,4 +477,56 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get jobDetailNotFound => 'Job not found.';
+
+  @override
+  String get workerProfileTitle => 'Worker profile';
+
+  @override
+  String get workerProfileAbout => 'About';
+
+  @override
+  String get workerProfileRecentJobs => 'Recent completed jobs';
+
+  @override
+  String get workerProfileNoJobs => 'No completed jobs yet.';
+
+  @override
+  String get workerProfileReviews => 'Reviews';
+
+  @override
+  String get workerProfileNoReviews => 'No reviews yet.';
+
+  @override
+  String get workerProfileVerified => 'Identity verified';
+
+  @override
+  String get workerProfileRating => 'Rating';
+
+  @override
+  String get workerProfileJobsCompleted => 'Jobs';
+
+  @override
+  String get workerProfileDailyRate => 'Daily rate';
+
+  @override
+  String get workerProfileOfferButton => 'Offer this job to worker';
+
+  @override
+  String get workerProfileOfferSending => 'Sending offer…';
+
+  @override
+  String get workerProfileOfferConfirmTitle => 'Send offer to this worker?';
+
+  @override
+  String get workerProfileOfferConfirmBody =>
+      'They will receive a notification and can accept or decline.';
+
+  @override
+  String get workerProfileOfferConfirmLabel => 'Send offer';
+
+  @override
+  String get workerProfileOfferConfirmCancel => 'Cancel';
+
+  @override
+  String get workerProfileChatTooltip => 'Chat with this worker';
 }

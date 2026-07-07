@@ -217,5 +217,22 @@
   "@jobDetailCommissionHeld": {"placeholders": {"amount": {"type": "String"}}},
   "jobDetailErrorTitle": "Ish yuklab bo'lmadi.",
   "jobDetailRetry": "Qayta urinish",
-  "jobDetailNotFound": "Ish topilmadi."
+  "jobDetailNotFound": "Ish topilmadi.",
+  "workerProfileTitle": "Ishchi profili",
+  "workerProfileAbout": "Haqida",
+  "workerProfileRecentJobs": "So'nggi bajarilgan ishlar",
+  "workerProfileNoJobs": "Hali bajarilgan ishlar yo'q.",
+  "workerProfileReviews": "Sharhlar",
+  "workerProfileNoReviews": "Hali sharhlar yo'q.",
+  "workerProfileVerified": "Shaxs tasdiqlangan",
+  "workerProfileRating": "Reyting",
+  "workerProfileJobsCompleted": "Ishlar",
+  "workerProfileDailyRate": "Kunlik narx",
+  "workerProfileOfferButton": "Bu ishni ushbu ishchiga taklif qilish",
+  "workerProfileOfferSending": "Taklif yuborilmoqda…",
+  "workerProfileOfferConfirmTitle": "Ushbu ishchiga taklif yuborilsinmi?",
+  "workerProfileOfferConfirmBody": "Ishchi bildirishnoma oladi va qabul qilish yoki rad etish imkoniyatiga ega bo'ladi.",
+  "workerProfileOfferConfirmLabel": "Taklif yuborish",
+  "workerProfileOfferConfirmCancel": "Bekor qilish",
+  "workerProfileChatTooltip": "Ushbu ishchi bilan suhbat"
 }

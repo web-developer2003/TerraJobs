@@ -487,4 +487,57 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get jobDetailNotFound => 'Вакансия не найдена.';
+
+  @override
+  String get workerProfileTitle => 'Профиль работника';
+
+  @override
+  String get workerProfileAbout => 'О работнике';
+
+  @override
+  String get workerProfileRecentJobs => 'Недавние выполненные работы';
+
+  @override
+  String get workerProfileNoJobs => 'Выполненных работ пока нет.';
+
+  @override
+  String get workerProfileReviews => 'Отзывы';
+
+  @override
+  String get workerProfileNoReviews => 'Отзывов пока нет.';
+
+  @override
+  String get workerProfileVerified => 'Личность подтверждена';
+
+  @override
+  String get workerProfileRating => 'Рейтинг';
+
+  @override
+  String get workerProfileJobsCompleted => 'Работы';
+
+  @override
+  String get workerProfileDailyRate => 'Цена за день';
+
+  @override
+  String get workerProfileOfferButton => 'Предложить работу этому работнику';
+
+  @override
+  String get workerProfileOfferSending => 'Отправка предложения…';
+
+  @override
+  String get workerProfileOfferConfirmTitle =>
+      'Отправить предложение работнику?';
+
+  @override
+  String get workerProfileOfferConfirmBody =>
+      'Работник получит уведомление и сможет принять или отклонить.';
+
+  @override
+  String get workerProfileOfferConfirmLabel => 'Отправить предложение';
+
+  @override
+  String get workerProfileOfferConfirmCancel => 'Отмена';
+
+  @override
+  String get workerProfileChatTooltip => 'Чат с этим работником';
 }

@@ -940,6 +940,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Job not found.'**
   String get jobDetailNotFound;
+
+  /// No description provided for @workerProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Worker profile'**
+  String get workerProfileTitle;
+
+  /// No description provided for @workerProfileAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get workerProfileAbout;
+
+  /// No description provided for @workerProfileRecentJobs.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent completed jobs'**
+  String get workerProfileRecentJobs;
+
+  /// No description provided for @workerProfileNoJobs.
+  ///
+  /// In en, this message translates to:
+  /// **'No completed jobs yet.'**
+  String get workerProfileNoJobs;
+
+  /// No description provided for @workerProfileReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews'**
+  String get workerProfileReviews;
+
+  /// No description provided for @workerProfileNoReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'No reviews yet.'**
+  String get workerProfileNoReviews;
+
+  /// No description provided for @workerProfileVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity verified'**
+  String get workerProfileVerified;
+
+  /// No description provided for @workerProfileRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get workerProfileRating;
+
+  /// No description provided for @workerProfileJobsCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Jobs'**
+  String get workerProfileJobsCompleted;
+
+  /// No description provided for @workerProfileDailyRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily rate'**
+  String get workerProfileDailyRate;
+
+  /// No description provided for @workerProfileOfferButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer this job to worker'**
+  String get workerProfileOfferButton;
+
+  /// No description provided for @workerProfileOfferSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending offer…'**
+  String get workerProfileOfferSending;
+
+  /// No description provided for @workerProfileOfferConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send offer to this worker?'**
+  String get workerProfileOfferConfirmTitle;
+
+  /// No description provided for @workerProfileOfferConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They will receive a notification and can accept or decline.'**
+  String get workerProfileOfferConfirmBody;
+
+  /// No description provided for @workerProfileOfferConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Send offer'**
+  String get workerProfileOfferConfirmLabel;
+
+  /// No description provided for @workerProfileOfferConfirmCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get workerProfileOfferConfirmCancel;
+
+  /// No description provided for @workerProfileChatTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat with this worker'**
+  String get workerProfileChatTooltip;
 }
 
 class _AppLocalizationsDelegate

@@ -217,5 +217,22 @@
   "@jobDetailCommissionHeld": {"placeholders": {"amount": {"type": "String"}}},
   "jobDetailErrorTitle": "Не удалось загрузить вакансию.",
   "jobDetailRetry": "Повторить",
-  "jobDetailNotFound": "Вакансия не найдена."
+  "jobDetailNotFound": "Вакансия не найдена.",
+  "workerProfileTitle": "Профиль работника",
+  "workerProfileAbout": "О работнике",
+  "workerProfileRecentJobs": "Недавние выполненные работы",
+  "workerProfileNoJobs": "Выполненных работ пока нет.",
+  "workerProfileReviews": "Отзывы",
+  "workerProfileNoReviews": "Отзывов пока нет.",
+  "workerProfileVerified": "Личность подтверждена",
+  "workerProfileRating": "Рейтинг",
+  "workerProfileJobsCompleted": "Работы",
+  "workerProfileDailyRate": "Цена за день",
+  "workerProfileOfferButton": "Предложить работу этому работнику",
+  "workerProfileOfferSending": "Отправка предложения…",
+  "workerProfileOfferConfirmTitle": "Отправить предложение работнику?",
+  "workerProfileOfferConfirmBody": "Работник получит уведомление и сможет принять или отклонить.",
+  "workerProfileOfferConfirmLabel": "Отправить предложение",
+  "workerProfileOfferConfirmCancel": "Отмена",
+  "workerProfileChatTooltip": "Чат с этим работником"
 }
