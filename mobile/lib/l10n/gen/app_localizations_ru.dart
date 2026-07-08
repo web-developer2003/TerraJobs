@@ -690,4 +690,37 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsFooter => 'Настройки сохраняются на этом устройстве.';
+
+  @override
+  String get notificationsTitle => 'Уведомления';
+
+  @override
+  String get notificationsMarkAllRead => 'Отметить всё прочитанным';
+
+  @override
+  String get notificationsEmpty => 'Всё прочитано';
+
+  @override
+  String get notificationsEmptyBody => 'Уведомлений пока нет.';
+
+  @override
+  String get notificationsTimeNow => 'сейчас';
+
+  @override
+  String notificationsTimeMinutes(int n) {
+    return '$n мин назад';
+  }
+
+  @override
+  String notificationsTimeHours(int n) {
+    return '$n ч назад';
+  }
+
+  @override
+  String notificationsTimeDays(int n) {
+    return '$n д назад';
+  }
+
+  @override
+  String get notificationsError => 'Не удалось обновить уведомление';
 }

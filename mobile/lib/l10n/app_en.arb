@@ -428,5 +428,24 @@
   "settingsLangRu": "Русский",
   "@settingsLangRu": {},
   "settingsFooter": "Preferences are saved on this device.",
-  "@settingsFooter": {}
+  "@settingsFooter": {},
+
+  "notificationsTitle": "Notifications",
+  "@notificationsTitle": {},
+  "notificationsMarkAllRead": "Mark all read",
+  "@notificationsMarkAllRead": {},
+  "notificationsEmpty": "All caught up",
+  "@notificationsEmpty": {},
+  "notificationsEmptyBody": "You have no notifications yet.",
+  "@notificationsEmptyBody": {},
+  "notificationsTimeNow": "now",
+  "@notificationsTimeNow": {},
+  "notificationsTimeMinutes": "{n}m ago",
+  "@notificationsTimeMinutes": { "placeholders": { "n": { "type": "int" } } },
+  "notificationsTimeHours": "{n}h ago",
+  "@notificationsTimeHours": { "placeholders": { "n": { "type": "int" } } },
+  "notificationsTimeDays": "{n}d ago",
+  "@notificationsTimeDays": { "placeholders": { "n": { "type": "int" } } },
+  "notificationsError": "Could not update notification",
+  "@notificationsError": {}
 }

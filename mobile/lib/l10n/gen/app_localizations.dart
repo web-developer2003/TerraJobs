@@ -1336,6 +1336,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preferences are saved on this device.'**
   String get settingsFooter;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsTitle;
+
+  /// No description provided for @notificationsMarkAllRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get notificationsMarkAllRead;
+
+  /// No description provided for @notificationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'All caught up'**
+  String get notificationsEmpty;
+
+  /// No description provided for @notificationsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no notifications yet.'**
+  String get notificationsEmptyBody;
+
+  /// No description provided for @notificationsTimeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'now'**
+  String get notificationsTimeNow;
+
+  /// No description provided for @notificationsTimeMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}m ago'**
+  String notificationsTimeMinutes(int n);
+
+  /// No description provided for @notificationsTimeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}h ago'**
+  String notificationsTimeHours(int n);
+
+  /// No description provided for @notificationsTimeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}d ago'**
+  String notificationsTimeDays(int n);
+
+  /// No description provided for @notificationsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update notification'**
+  String get notificationsError;
 }
 
 class _AppLocalizationsDelegate

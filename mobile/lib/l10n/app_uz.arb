@@ -285,5 +285,18 @@
   "settingsLangEn": "English",
   "settingsLangUz": "O‘zbekcha",
   "settingsLangRu": "Русский",
-  "settingsFooter": "Sozlamalar qurilmada saqlanadi."
+  "settingsFooter": "Sozlamalar qurilmada saqlanadi.",
+
+  "notificationsTitle": "Bildirishnomalar",
+  "notificationsMarkAllRead": "Barchasini o‘qilgan deb belgilash",
+  "notificationsEmpty": "Hamma narsa o‘qildi",
+  "notificationsEmptyBody": "Hozircha bildirishnomalar yo‘q.",
+  "notificationsTimeNow": "hozir",
+  "notificationsTimeMinutes": "{n} daqiqa oldin",
+  "@notificationsTimeMinutes": { "placeholders": { "n": { "type": "int" } } },
+  "notificationsTimeHours": "{n} soat oldin",
+  "@notificationsTimeHours": { "placeholders": { "n": { "type": "int" } } },
+  "notificationsTimeDays": "{n} kun oldin",
+  "@notificationsTimeDays": { "placeholders": { "n": { "type": "int" } } },
+  "notificationsError": "Bildirishnomani yangilashda xato"
 }

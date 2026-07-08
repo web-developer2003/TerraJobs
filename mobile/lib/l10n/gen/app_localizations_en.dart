@@ -679,4 +679,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsFooter => 'Preferences are saved on this device.';
+
+  @override
+  String get notificationsTitle => 'Notifications';
+
+  @override
+  String get notificationsMarkAllRead => 'Mark all read';
+
+  @override
+  String get notificationsEmpty => 'All caught up';
+
+  @override
+  String get notificationsEmptyBody => 'You have no notifications yet.';
+
+  @override
+  String get notificationsTimeNow => 'now';
+
+  @override
+  String notificationsTimeMinutes(int n) {
+    return '${n}m ago';
+  }
+
+  @override
+  String notificationsTimeHours(int n) {
+    return '${n}h ago';
+  }
+
+  @override
+  String notificationsTimeDays(int n) {
+    return '${n}d ago';
+  }
+
+  @override
+  String get notificationsError => 'Could not update notification';
 }

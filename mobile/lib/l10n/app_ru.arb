@@ -285,5 +285,18 @@
   "settingsLangEn": "English",
   "settingsLangUz": "O‘zbekcha",
   "settingsLangRu": "Русский",
-  "settingsFooter": "Настройки сохраняются на этом устройстве."
+  "settingsFooter": "Настройки сохраняются на этом устройстве.",
+
+  "notificationsTitle": "Уведомления",
+  "notificationsMarkAllRead": "Отметить всё прочитанным",
+  "notificationsEmpty": "Всё прочитано",
+  "notificationsEmptyBody": "Уведомлений пока нет.",
+  "notificationsTimeNow": "сейчас",
+  "notificationsTimeMinutes": "{n} мин назад",
+  "@notificationsTimeMinutes": { "placeholders": { "n": { "type": "int" } } },
+  "notificationsTimeHours": "{n} ч назад",
+  "@notificationsTimeHours": { "placeholders": { "n": { "type": "int" } } },
+  "notificationsTimeDays": "{n} д назад",
+  "@notificationsTimeDays": { "placeholders": { "n": { "type": "int" } } },
+  "notificationsError": "Не удалось обновить уведомление"
 }

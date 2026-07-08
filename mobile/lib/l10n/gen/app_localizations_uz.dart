@@ -682,4 +682,37 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get settingsFooter => 'Sozlamalar qurilmada saqlanadi.';
+
+  @override
+  String get notificationsTitle => 'Bildirishnomalar';
+
+  @override
+  String get notificationsMarkAllRead => 'Barchasini o‘qilgan deb belgilash';
+
+  @override
+  String get notificationsEmpty => 'Hamma narsa o‘qildi';
+
+  @override
+  String get notificationsEmptyBody => 'Hozircha bildirishnomalar yo‘q.';
+
+  @override
+  String get notificationsTimeNow => 'hozir';
+
+  @override
+  String notificationsTimeMinutes(int n) {
+    return '$n daqiqa oldin';
+  }
+
+  @override
+  String notificationsTimeHours(int n) {
+    return '$n soat oldin';
+  }
+
+  @override
+  String notificationsTimeDays(int n) {
+    return '$n kun oldin';
+  }
+
+  @override
+  String get notificationsError => 'Bildirishnomani yangilashda xato';
 }
