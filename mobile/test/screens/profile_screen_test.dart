@@ -8,6 +8,8 @@
 // be called on dismiss/cancel — that method carries the beforeLogout
 // teardown choreography (push unregister + realtime disconnect) that this
 // screen must not reimplement or bypass.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +24,7 @@ import 'package:handsman/providers/auth_provider.dart';
 import 'package:handsman/screens/profile_screen.dart';
 import 'package:handsman/ui/app_theme.dart';
 import 'package:handsman/ui/components/app_banner.dart';
+import 'package:handsman/ui/components/app_button.dart';
 import 'package:handsman/ui/components/app_text_field.dart';
 import 'package:handsman/ui/components/glass_card.dart';
 
@@ -44,6 +47,7 @@ class FakeAuthProvider extends AuthProvider {
   int updateWorkerProfileCallCount = 0;
   Map<String, dynamic>? lastUpdateWorkerProfileBody;
   Object? updateWorkerProfileThrows;
+  Completer<void>? updateWorkerProfileCompleter;
 
   @override
   Future<void> logout() async {
@@ -54,6 +58,9 @@ class FakeAuthProvider extends AuthProvider {
   Future<void> updateWorkerProfile(Map<String, dynamic> body) async {
     updateWorkerProfileCallCount++;
     lastUpdateWorkerProfileBody = body;
+    if (updateWorkerProfileCompleter != null) {
+      await updateWorkerProfileCompleter!.future;
+    }
     if (updateWorkerProfileThrows != null) throw updateWorkerProfileThrows!;
   }
 }
@@ -310,4 +317,47 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  // ── 12. Save button is busy-gated: shows loading, second tap does nothing,
+  //      completes on provider resolution ────────────────────────────────
+  testWidgets('profileScreen_editRateDialog_saveButton_busyGuard',
+      (tester) async {
+    final saveCompleter = Completer<void>();
+    final auth = FakeAuthProvider(_workerUser(dailyRate: 50000));
+    auth.updateWorkerProfileCompleter = saveCompleter;
+
+    await tester.pumpWidget(_wrap(auth));
+    await tester.pump();
+
+    final loc = AppLocalizations.of(tester.element(find.byType(ProfileScreen)));
+    await tester.tap(find.text(loc.profileDailyRate));
+    await tester.pump();
+    await tester.enterText(find.byType(AppTextField), '75000');
+    await tester.pump();
+
+    // Tap Save (the AppButton is the second button in the dialog actions)
+    final appButtonFinder = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(AppButton),
+    );
+    await tester.tap(appButtonFinder);
+    await tester.pump();
+
+    // Call count should be 1
+    expect(auth.updateWorkerProfileCallCount, 1);
+
+    // Second tap should do nothing (button is disabled)
+    await tester.tap(appButtonFinder, warnIfMissed: false);
+    await tester.pump();
+
+    // Call count should still be 1
+    expect(auth.updateWorkerProfileCallCount, 1);
+
+    // Complete the future
+    saveCompleter.complete();
+    await tester.pump();
+
+    // Dialog should pop
+    expect(find.byType(AlertDialog), findsNothing);
+  });
 }

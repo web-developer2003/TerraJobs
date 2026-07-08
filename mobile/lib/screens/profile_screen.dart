@@ -8,6 +8,7 @@ import '../core/format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../ui/components/app_banner.dart';
+import '../ui/components/app_button.dart';
 import '../ui/components/app_text_field.dart';
 import '../ui/components/confirm_dialog.dart';
 import '../ui/components/glass_card.dart';
@@ -194,25 +195,12 @@ class ProfileScreen extends StatelessWidget {
   ) async {
     final controller =
         TextEditingController(text: currentRate.toStringAsFixed(0));
-    final value = await showDialog<double>(
+    await showDialog(
       context: context,
       builder: (ctx) =>
           _EditRateDialog(controller: controller, t: t, lang: lang),
     );
     controller.dispose();
-    if (value == null || !context.mounted) return;
-
-    try {
-      await context.read<AuthProvider>().updateWorkerProfile({'daily_rate': value});
-    } on NetworkException {
-      if (context.mounted) AppBanners.show(title: t.loginNetworkError);
-    } on ApiTimeoutException {
-      if (context.mounted) AppBanners.show(title: t.loginTimeoutError);
-    } on ApiException catch (e) {
-      if (context.mounted) AppBanners.show(title: e.message);
-    } catch (e) {
-      if (context.mounted) AppBanners.show(title: e.toString());
-    }
   }
 }
 
@@ -290,6 +278,7 @@ class _EditRateDialog extends StatefulWidget {
 
 class _EditRateDialogState extends State<_EditRateDialog> {
   String _preview = '';
+  bool _busy = false;
 
   @override
   void initState() {
@@ -305,6 +294,26 @@ class _EditRateDialogState extends State<_EditRateDialog> {
           ? widget.t.profileEditRatePreview(formatSom(v, widget.lang))
           : '';
     });
+  }
+
+  Future<void> _save() async {
+    final v = double.tryParse(widget.controller.text);
+    if (v == null || v <= 0) return;
+
+    setState(() => _busy = true);
+    try {
+      await context.read<AuthProvider>().updateWorkerProfile({'daily_rate': v});
+      if (mounted) Navigator.pop(context);
+    } on NetworkException {
+      if (mounted) AppBanners.show(title: widget.t.loginNetworkError);
+    } on ApiTimeoutException {
+      if (mounted) AppBanners.show(title: widget.t.loginTimeoutError);
+    } on ApiException catch (e) {
+      if (mounted) AppBanners.show(title: e.message);
+    } catch (e) {
+      if (mounted) AppBanners.show(title: e.toString());
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -342,16 +351,13 @@ class _EditRateDialogState extends State<_EditRateDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _busy ? null : () => Navigator.pop(context),
           child: Text(t.profileEditRateCancel),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-          onPressed: () {
-            final v = double.tryParse(widget.controller.text);
-            if (v != null && v > 0) Navigator.pop(context, v);
-          },
-          child: Text(t.profileEditRateSave),
+        AppButton.primary(
+          loading: _busy,
+          onPressed: _busy ? null : _save,
+          label: t.profileEditRateSave,
         ),
       ],
     );
