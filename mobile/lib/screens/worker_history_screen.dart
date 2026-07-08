@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
+import '../core/error_text.dart';
 import '../core/format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../providers/jobs_provider.dart';
@@ -62,7 +63,10 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
           .loadWorkerHistory(widget.workerId);
       if (mounted) setState(() => _data = d);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        final loc = AppLocalizations.of(context);
+        setState(() => _error = describeApiError(e, loc));
+      }
     }
   }
 
@@ -318,7 +322,8 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
                   contentPadding: EdgeInsets.zero,
                   leading:
                       Icon(Icons.work_outline, size: 20, color: t.textMuted),
-                  title: Text(m['title']?.toString() ?? 'Untitled',
+                  title: Text(
+                      m['title']?.toString() ?? loc.workerProfileUntitledJob,
                       style: TextStyle(
                           fontFamily: 'Manrope',
                           fontSize: 14,

@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:handsman/core/api_exception.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/providers/jobs_provider.dart';
 import 'package:handsman/screens/worker_history_screen.dart';
@@ -25,6 +26,20 @@ class _FakeJobsProvider extends ChangeNotifier implements JobsProvider {
   @override
   Future<Map<String, dynamic>> loadWorkerHistory(int workerId) async =>
       historyData;
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// Issue 5: loadWorkerHistory always fails with [error] — exercises
+/// WorkerHistoryScreen._load's error path.
+class _ThrowingJobsProvider extends ChangeNotifier implements JobsProvider {
+  final Object error;
+  _ThrowingJobsProvider(this.error);
+
+  @override
+  Future<Map<String, dynamic>> loadWorkerHistory(int workerId) async =>
+      throw error;
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
@@ -421,5 +436,36 @@ void main() {
 
     // Verify pop result is true
     expect(capturedResult, isTrue);
+  });
+
+  // Issue 5: load paths used e.toString(), which for a NetworkException
+  // leaks "NetworkException: ... (HTTP -)" straight into the UI. Verify the
+  // shared describeApiError mapper is wired into _load.
+  testWidgets(
+      'NetworkException on load shows the localized message, not the raw '
+      'exception type', (tester) async {
+    final provider = _ThrowingJobsProvider(const NetworkException('offline'));
+    await tester.pumpWidget(MultiProvider(
+      providers: [ChangeNotifierProvider<JobsProvider>.value(value: provider)],
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        locale: const Locale('uz'),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const WorkerHistoryScreen(workerId: 1, jobId: 1),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.textContaining('NetworkException'), findsNothing);
+    // uz commonNetworkError.
+    expect(find.text("Internet aloqasi yo'q. Tarmoqni tekshiring."),
+        findsOneWidget);
   });
 }

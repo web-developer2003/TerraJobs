@@ -72,6 +72,15 @@ class _JobDetailStubClient extends http.BaseClient {
       http.StreamedResponse(Stream.value(utf8.encode(json)), 200);
 }
 
+/// Issue 5: every request fails at the transport level — ApiClient wraps
+/// this as a NetworkException.
+class _ThrowingJobDetailStubClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    throw Exception('Network error: Connection refused');
+  }
+}
+
 class _FakeAuth extends AuthProvider {
   _FakeAuth(AppUser appUser) : super(fakeApiClient(), FakeTokenStore()) {
     user = appUser;
@@ -158,6 +167,47 @@ void main() {
         find.ancestor(of: listViewFinder, matching: find.byType(Expanded)),
         findsOneWidget,
       );
+    });
+  });
+
+  group('Orchestrator — Issue 5: load-path error is localized', () {
+    // job_detail_screen._load used to set `_error = e.toString()`, which
+    // for a NetworkException leaks "NetworkException: ... (HTTP -)" (see
+    // ApiException.toString()). It must now go through the shared
+    // describeApiError mapper.
+    testWidgets(
+        'a NetworkException on load shows the localized message, not the '
+        'raw exception type', (tester) async {
+      mockSecureStorage();
+      final api =
+          ApiClient(FakeTokenStore(), client: _ThrowingJobDetailStubClient());
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(
+              create: (_) => _FakeAuth(_hirerUser())),
+          ChangeNotifierProvider(create: (_) => JobsProvider(api)),
+          ChangeNotifierProvider(create: (_) => NotificationsProvider(api)),
+          ChangeNotifierProvider(create: (_) => LocaleProvider()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          locale: const Locale('uz'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const JobDetailScreen(jobId: 1),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('NetworkException'), findsNothing);
+      // uz commonNetworkError.
+      expect(find.text("Internet aloqasi yo'q. Tarmoqni tekshiring."),
+          findsOneWidget);
     });
   });
 

@@ -6,6 +6,8 @@
   "commonSave": "Saqlash",
   "commonError": "Xatolik yuz berdi",
   "commonLoading": "Yuklanmoqda…",
+  "commonNetworkError": "Internet aloqasi yo'q. Tarmoqni tekshiring.",
+  "commonTimeoutError": "So'rov vaqti tugadi. Qaytadan urinib ko'ring.",
   "formatDays": "{count} kun",
   "@formatDays": {
     "description": "Kundagi ish kunlari soni.",
@@ -246,6 +248,7 @@
   "workerProfileOfferConfirmLabel": "Taklif yuborish",
   "workerProfileOfferConfirmCancel": "Bekor qilish",
   "workerProfileChatTooltip": "Ushbu ishchi bilan suhbat",
+  "workerProfileUntitledJob": "Nomsiz",
   "walletTitle": "Hamyon",
   "walletAvailableBalance": "Mavjud balans",
   "walletReserved": "Band qilingan",

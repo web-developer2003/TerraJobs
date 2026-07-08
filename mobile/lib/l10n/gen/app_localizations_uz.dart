@@ -27,6 +27,14 @@ class AppLocalizationsUz extends AppLocalizations {
   String get commonLoading => 'Yuklanmoqda…';
 
   @override
+  String get commonNetworkError =>
+      'Internet aloqasi yo\'q. Tarmoqni tekshiring.';
+
+  @override
+  String get commonTimeoutError =>
+      'So\'rov vaqti tugadi. Qaytadan urinib ko\'ring.';
+
+  @override
   String formatDays(int count) {
     return '$count kun';
   }
@@ -553,6 +561,9 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get workerProfileChatTooltip => 'Ushbu ishchi bilan suhbat';
+
+  @override
+  String get workerProfileUntitledJob => 'Nomsiz';
 
   @override
   String get walletTitle => 'Hamyon';

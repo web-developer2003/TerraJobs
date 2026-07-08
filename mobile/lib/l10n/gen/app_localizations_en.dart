@@ -27,6 +27,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonLoading => 'Loading…';
 
   @override
+  String get commonNetworkError =>
+      'No internet connection. Check your network.';
+
+  @override
+  String get commonTimeoutError => 'Request timed out. Try again.';
+
+  @override
   String formatDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -550,6 +557,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workerProfileChatTooltip => 'Chat with this worker';
+
+  @override
+  String get workerProfileUntitledJob => 'Untitled';
 
   @override
   String get walletTitle => 'Wallet';

@@ -136,6 +136,18 @@ abstract class AppLocalizations {
   /// **'Loading…'**
   String get commonLoading;
 
+  /// Generic load-path message for NetworkException (mirrors loginNetworkError's copy).
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection. Check your network.'**
+  String get commonNetworkError;
+
+  /// Generic load-path message for ApiTimeoutException (mirrors loginTimeoutError's copy).
+  ///
+  /// In en, this message translates to:
+  /// **'Request timed out. Try again.'**
+  String get commonTimeoutError;
+
   /// Day count with plural.
   ///
   /// In en, this message translates to:
@@ -1084,6 +1096,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chat with this worker'**
   String get workerProfileChatTooltip;
+
+  /// Fallback title for a recent job entry with no title in the payload.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get workerProfileUntitledJob;
 
   /// No description provided for @walletTitle.
   ///

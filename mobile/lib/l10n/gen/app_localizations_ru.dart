@@ -27,6 +27,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get commonLoading => 'Загрузка…';
 
   @override
+  String get commonNetworkError =>
+      'Нет подключения к интернету. Проверьте сеть.';
+
+  @override
+  String get commonTimeoutError => 'Время запроса истекло. Попробуйте ещё раз.';
+
+  @override
   String formatDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -561,6 +568,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get workerProfileChatTooltip => 'Чат с этим работником';
+
+  @override
+  String get workerProfileUntitledJob => 'Без названия';
 
   @override
   String get walletTitle => 'Кошелёк';

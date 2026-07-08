@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_client.dart';
+import '../core/error_text.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../models/chat.dart';
 import '../providers/auth_provider.dart';
@@ -53,13 +54,17 @@ class _InboxScreenState extends State<InboxScreen> {
               .toList();
         });
       }
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      // A malformed payload (e.g. a Conversation.fromJson cast failure)
-      // isn't an ApiException — without this, it escapes _load entirely and
-      // the screen is stuck showing a misleading empty state forever.
-      if (mounted) setState(() => _error = e.toString());
+      // describeApiError covers both typed ApiException failures (Network/
+      // Timeout get a localized message, other ApiExceptions use their
+      // server-provided detail) AND a malformed payload (e.g. a
+      // Conversation.fromJson cast failure, which isn't an ApiException —
+      // without this generic catch it escaped _load entirely and the
+      // screen was stuck showing a misleading empty state forever).
+      if (mounted) {
+        final loc = AppLocalizations.of(context);
+        setState(() => _error = describeApiError(e, loc));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

@@ -34,6 +34,15 @@ class _FixedHttpClient extends http.BaseClient {
 ApiClient _apiWith(String body) =>
     ApiClient(FakeTokenStore(), client: _FixedHttpClient(body));
 
+/// Issue 5: every request fails at the transport level — ApiClient wraps
+/// this as a NetworkException.
+class _ThrowingHttpClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    throw Exception('Network error: Connection refused');
+  }
+}
+
 class _FakeAuth extends ChangeNotifier implements AuthProvider {
   _FakeAuth(this.api);
   @override final ApiClient api;
@@ -226,5 +235,35 @@ void main() {
     expect(find.text("Suhbatlar yo'q"), findsNothing);
     expect(find.text('Xatolik yuz berdi'), findsOneWidget);
     expect(find.text('Qayta urinish'), findsOneWidget);
+  });
+
+  // Issue 5: _load used e.toString(), which for a NetworkException leaked
+  // "NetworkException: ... (HTTP -)" straight into the error body text.
+  testWidgets(
+      'a NetworkException on load shows the localized message, not the '
+      'raw exception type', (tester) async {
+    mockSecureStorage();
+    final api = ApiClient(FakeTokenStore(), client: _ThrowingHttpClient());
+    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>(
+      create: (_) => _FakeAuth(api),
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('uz'),
+        home: const InboxScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('NetworkException'), findsNothing);
+    // uz commonNetworkError — shown as the EmptyState body.
+    expect(find.text("Internet aloqasi yo'q. Tarmoqni tekshiring."),
+        findsOneWidget);
   });
 }

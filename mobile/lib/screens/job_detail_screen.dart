@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
+import '../core/error_text.dart';
 import '../core/realtime.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../models/job.dart';
@@ -99,8 +100,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     } catch (e, stack) {
       debugPrint('Failed to load job ${widget.jobId}: $e\n$stack');
       if (mounted) {
+        final loc = AppLocalizations.of(context);
         setState(() {
-          _error = e.toString();
+          _error = describeApiError(e, loc);
           _loading = false;
         });
       }

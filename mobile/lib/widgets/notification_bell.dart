@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/gen/app_localizations.dart';
 import '../providers/notifications_provider.dart';
 import '../screens/notifications_screen.dart';
 
@@ -12,12 +13,15 @@ class NotificationBell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = context.watch<NotificationsProvider>();
+    final t = AppLocalizations.of(context);
     return Stack(
       clipBehavior: Clip.none,
       children: [
         IconButton(
           icon: const Icon(Icons.notifications_outlined),
-          tooltip: 'Notifications',
+          // Reuses notificationsTitle — same underlying string ("Notifications")
+          // as the screen this icon opens.
+          tooltip: t.notificationsTitle,
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => const NotificationsScreen(),
           )),

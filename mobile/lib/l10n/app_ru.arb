@@ -6,6 +6,8 @@
   "commonSave": "Сохранить",
   "commonError": "Что-то пошло не так",
   "commonLoading": "Загрузка…",
+  "commonNetworkError": "Нет подключения к интернету. Проверьте сеть.",
+  "commonTimeoutError": "Время запроса истекло. Попробуйте ещё раз.",
   "formatDays": "{count, plural, =1{1 день} few{{count} дня} many{{count} дней} other{{count} дня}}",
   "@formatDays": {
     "description": "Количество рабочих дней.",
@@ -246,6 +248,7 @@
   "workerProfileOfferConfirmLabel": "Отправить предложение",
   "workerProfileOfferConfirmCancel": "Отмена",
   "workerProfileChatTooltip": "Чат с этим работником",
+  "workerProfileUntitledJob": "Без названия",
   "walletTitle": "Кошелёк",
   "walletAvailableBalance": "Доступный баланс",
   "walletReserved": "Зарезервировано",
