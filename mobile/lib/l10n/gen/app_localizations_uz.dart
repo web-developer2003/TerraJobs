@@ -69,6 +69,15 @@ class AppLocalizationsUz extends AppLocalizations {
   String get inboxJobPrefix => 'Ish';
 
   @override
+  String get chatTitle => 'Suhbat';
+
+  @override
+  String get chatInputHint => 'Xabar…';
+
+  @override
+  String get chatLoading => 'Suhbat yuklanmoqda…';
+
+  @override
   String get feedEmpty => 'Hozircha ochiq ishlar yo\'q.';
 
   @override

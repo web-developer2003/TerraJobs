@@ -77,6 +77,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get inboxJobPrefix => 'Работа';
 
   @override
+  String get chatTitle => 'Чат';
+
+  @override
+  String get chatInputHint => 'Сообщение…';
+
+  @override
+  String get chatLoading => 'Загрузка чата…';
+
+  @override
   String get feedEmpty => 'Сейчас нет открытых заказов.';
 
   @override

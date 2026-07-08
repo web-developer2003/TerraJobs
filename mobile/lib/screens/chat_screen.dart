@@ -6,8 +6,11 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../core/api_client.dart';
 import '../core/config.dart';
+import '../l10n/gen/app_localizations.dart';
 import '../models/chat.dart';
 import '../providers/auth_provider.dart';
+import '../ui/components/branded_loader.dart';
+import '../ui/tokens.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.jobId, this.withUserId});
@@ -107,11 +110,31 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
+  List<dynamic> _buildItems(List<Message> messages) {
+    final items = <dynamic>[];
+    DateTime? lastDay;
+    for (final m in messages) {
+      DateTime? ts;
+      try {
+        ts = DateTime.parse(m.createdAt).toLocal();
+      } catch (_) {}
+      if (ts != null) {
+        final day = DateTime(ts.year, ts.month, ts.day);
+        if (lastDay == null || day != lastDay) {
+          items.add(day);
+          lastDay = day;
+        }
+      }
+      items.add(m);
+    }
+    return items;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final t = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Chat')),
+      appBar: AppBar(title: Text(t.chatTitle)),
       body: Column(
         children: [
           Expanded(
@@ -138,61 +161,190 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   )
                 : _conversationId == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView.builder(
-                        controller: _scroll,
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _messages.length,
-                        itemBuilder: (_, i) {
-                          final m = _messages[i];
-                          final mine = m.senderId == _meId;
-                          return Align(
-                            alignment: mine
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(vertical: 4),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 10),
-                              constraints: BoxConstraints(
-                                  maxWidth:
-                                      MediaQuery.of(context).size.width * 0.72),
-                              decoration: BoxDecoration(
-                                color: mine
-                                    ? scheme.primary
-                                    : scheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Text(m.text,
-                                  style: TextStyle(
-                                      color: mine ? Colors.white : null)),
-                            ),
-                          );
-                        },
-                      ),
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const BrandedLoader(),
+                            const SizedBox(height: 16),
+                            Text(t.chatLoading),
+                          ],
+                        ),
+                      )
+                    : Builder(builder: (_) {
+                        final flat = _buildItems(_messages);
+                        return ListView.builder(
+                          controller: _scroll,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 12),
+                          itemCount: flat.length,
+                          itemBuilder: (_, i) {
+                            final item = flat[i];
+                            if (item is DateTime) {
+                              return _DaySeparator(date: item);
+                            }
+                            final m = item as Message;
+                            return _BubbleRow(message: m, meId: _meId);
+                          },
+                        );
+                      }),
           ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(8),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _input,
-                      decoration:
-                          const InputDecoration(hintText: 'Message…'),
-                      onSubmitted: (_) => _send(),
+                      minLines: 1,
+                      maxLines: 5,
+                      decoration: InputDecoration(hintText: t.chatInputHint),
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
-                      onPressed: _send, icon: const Icon(Icons.send)),
+                      onPressed: _send,
+                      icon: const Icon(Icons.send_rounded)),
                 ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+// ── Exported for widget tests ─────────────────────────────────────────────
+
+@visibleForTesting
+typedef BubbleRowForTest = _BubbleRow;
+
+@visibleForTesting
+typedef DaySeparatorForTest = _DaySeparator;
+
+// ── Private widgets ───────────────────────────────────────────────────────
+
+class _BubbleRow extends StatelessWidget {
+  const _BubbleRow({
+    required this.message,
+    required this.meId,
+    // Reserved for sender-name lookup wiring (participant names), a
+    // separate workstream; exercised directly by widget tests via the
+    // BubbleRowForTest export.
+    // ignore: unused_element_parameter
+    this.senderName,
+  });
+  final Message message;
+  final int meId;
+  final String? senderName;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = AppTokens.of(context);
+    final theme = Theme.of(context);
+    final mine = message.senderId == meId;
+
+    // Parse timestamp — fall back gracefully if malformed.
+    DateTime? ts;
+    try {
+      ts = DateTime.parse(message.createdAt).toLocal();
+    } catch (_) {}
+    final timeStr = ts != null
+        ? '${ts.hour.toString().padLeft(2, '0')}:${ts.minute.toString().padLeft(2, '0')}'
+        : '';
+
+    final bubbleColor = mine ? tok.primary : tok.surface;
+    final textColor = mine ? Colors.white : tok.textPrimary;
+    final timeColor =
+        mine ? Colors.white.withValues(alpha: 0.7) : tok.textMuted;
+
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+        constraints:
+            BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
+        child: Column(
+          crossAxisAlignment:
+              mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            if (!mine && senderName != null) ...[
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 2),
+                child: Text(
+                  senderName!,
+                  style:
+                      theme.textTheme.labelSmall?.copyWith(color: tok.accent),
+                ),
+              ),
+            ],
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                color: bubbleColor,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(18),
+                  topRight: const Radius.circular(18),
+                  bottomLeft: Radius.circular(mine ? 18 : 4),
+                  bottomRight: Radius.circular(mine ? 4 : 18),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(message.text,
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: textColor)),
+                  if (timeStr.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(timeStr,
+                        style: theme.textTheme.labelSmall
+                            ?.copyWith(color: timeColor, fontSize: 10)),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DaySeparator extends StatelessWidget {
+  const _DaySeparator({required this.date});
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = AppTokens.of(context);
+    final label =
+        '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(children: [
+        Expanded(child: Divider(color: tok.border, thickness: 1)),
+        const SizedBox(width: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: tok.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: tok.border),
+          ),
+          child: Text(label,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelSmall
+                  ?.copyWith(color: tok.textSecondary)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Divider(color: tok.border, thickness: 1)),
+      ]),
     );
   }
 }

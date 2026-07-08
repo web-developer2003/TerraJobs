@@ -75,6 +75,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inboxJobPrefix => 'Job';
 
   @override
+  String get chatTitle => 'Chat';
+
+  @override
+  String get chatInputHint => 'Message…';
+
+  @override
+  String get chatLoading => 'Loading conversation…';
+
+  @override
   String get feedEmpty => 'No open jobs right now.';
 
   @override

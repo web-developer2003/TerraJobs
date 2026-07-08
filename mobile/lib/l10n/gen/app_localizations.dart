@@ -214,6 +214,24 @@ abstract class AppLocalizations {
   /// **'Job'**
   String get inboxJobPrefix;
 
+  /// Chat conversation screen app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get chatTitle;
+
+  /// Placeholder text in the chat message input field.
+  ///
+  /// In en, this message translates to:
+  /// **'Message…'**
+  String get chatInputHint;
+
+  /// Loading label shown while the conversation is being fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading conversation…'**
+  String get chatLoading;
+
   /// Empty state for the worker job feed.
   ///
   /// In en, this message translates to:
