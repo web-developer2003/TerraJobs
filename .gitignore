@@ -61,3 +61,4 @@ mobile/android/key.properties
 *.swp
 *.log
 .fuse_hidden*
+screenshots/
