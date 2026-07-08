@@ -30,15 +30,28 @@ class Skeleton extends StatelessWidget {
 
 /// A non-scrollable column of skeleton boxes sized like a list.
 class SkeletonList extends StatelessWidget {
-  const SkeletonList({super.key, this.itemCount = 6, this.itemHeight = 84});
+  const SkeletonList({
+    super.key,
+    this.itemCount = 6,
+    this.itemHeight = 84,
+    this.shrinkWrap = false,
+  });
 
   final int itemCount;
   final double itemHeight;
+
+  /// When true, sizes the internal ListView to its content (and disables
+  /// its own scrolling) instead of expanding to fill the viewport. Set
+  /// this when embedding SkeletonList as a child of another scrollable —
+  /// without it, a bare ListView.separated inside e.g. an outer ListView
+  /// throws "Vertical viewport was given unbounded height".
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
       padding: const EdgeInsets.all(16),
+      shrinkWrap: shrinkWrap,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: itemCount,
       separatorBuilder: (_, __) => const SizedBox(height: 12),

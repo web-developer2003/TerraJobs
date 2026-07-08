@@ -100,47 +100,60 @@ class _WalletScreenState extends State<WalletScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(t.walletTitle)),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            _HeroBalanceCard(
+      body: Column(
+        children: [
+          // Hero balance card — pinned above the scroll (not a ListView
+          // child): its GlassCard(blur: true) is only within the static
+          // surface perf budget (spec §2.5) if it never scrolls.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: _HeroBalanceCard(
               wallet: w,
               busy: _topUpBusy,
               onTopUp: _topUpBusy ? null : _topUp,
             ),
+          ),
 
-            // Wallet-load error — a separate channel from the ledger error
-            // below, so a failed history fetch can never masquerade as a
-            // balance failure (and vice versa).
-            if (wp.error != null) ...[
-              const SizedBox(height: 12),
-              _InlineError(message: wp.error!),
-            ],
+          // Wallet-load error — a separate channel from the ledger error
+          // below, so a failed history fetch can never masquerade as a
+          // balance failure (and vice versa). Lives alongside the hero
+          // (also pinned) since it describes the balance, not the history.
+          if (wp.error != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: _InlineError(message: wp.error!, onRetry: _load),
+            ),
 
-            const SizedBox(height: 28),
-            Text(t.walletHistory, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+                children: [
+                  Text(t.walletHistory, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 12),
 
-            if (wp.ledgerLoading && wp.ledger.isEmpty)
-              const SkeletonList(itemCount: 5, itemHeight: 64)
-            else if (wp.ledgerError != null && wp.ledger.isEmpty)
-              _LedgerErrorBlock(message: wp.ledgerError!, onRetry: _retryLedger)
-            else if (wp.ledger.isEmpty)
-              EmptyState(
-                icon: Icons.receipt_long_outlined,
-                title: t.walletEmpty,
-                body: t.walletEmptyBody,
-              )
-            else
-              ...wp.ledger.map((e) => _LedgerRow(
-                    entry: e,
-                    label: _labelFor(e.type, t),
-                    icon: _iconFor(e.type),
-                  )),
-          ],
-        ),
+                  if (wp.ledgerLoading && wp.ledger.isEmpty)
+                    const SkeletonList(itemCount: 5, itemHeight: 64, shrinkWrap: true)
+                  else if (wp.ledgerError != null && wp.ledger.isEmpty)
+                    _LedgerErrorBlock(message: wp.ledgerError!, onRetry: _retryLedger)
+                  else if (wp.ledger.isEmpty)
+                    EmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: t.walletEmpty,
+                      body: t.walletEmptyBody,
+                    )
+                  else
+                    ...wp.ledger.map((e) => _LedgerRow(
+                          entry: e,
+                          label: _labelFor(e.type, t),
+                          icon: _iconFor(e.type),
+                        )),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -166,8 +179,9 @@ class _WalletScreenState extends State<WalletScreen> {
 
 // ── Hero balance card ────────────────────────────────────────────────────
 //
-// GlassCard(blur: true) — a static surface above the scroll, allowed by the
-// perf budget (spec §2.5). The balance figure is a count-up
+// GlassCard(blur: true) — pinned outside the scrolling ledger list (see
+// WalletScreen.build), a genuinely static surface as required by the perf
+// budget (spec §2.5). The balance figure is a count-up
 // TweenAnimationBuilder that only runs once real wallet data exists;
 // whenever [wallet] is null (still loading, or a failed load) we render a
 // skeleton placeholder instead of formatting a fake "0 so'm" — the provider
@@ -246,14 +260,18 @@ class _BalanceSkeleton extends StatelessWidget {
   Widget build(BuildContext context) => const Skeleton.line(height: 36, width: 180);
 }
 
-/// Inline, non-blurred error text (perf budget §2.5 — no blur off the
-/// static hero surface).
+/// Inline, non-blurred wallet-balance error with a retry action (perf
+/// budget §2.5 — no blur off the static hero surface). Mirrors
+/// [_LedgerErrorBlock]'s retry affordance so a failed balance fetch is as
+/// recoverable as a failed history fetch.
 class _InlineError extends StatelessWidget {
-  const _InlineError({required this.message});
+  const _InlineError({required this.message, required this.onRetry});
   final String message;
+  final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
     final tok = AppTokens.of(context);
     return Container(
       padding: const EdgeInsets.all(12),
@@ -262,8 +280,22 @@ class _InlineError extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: tok.danger.withValues(alpha: 0.25)),
       ),
-      child: Text(message,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tok.danger)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(message,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tok.danger)),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: 140,
+            child: AppButton.secondary(
+              label: t.commonRetry,
+              icon: Icons.refresh,
+              onPressed: onRetry,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

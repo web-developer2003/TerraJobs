@@ -135,6 +135,25 @@ void main() {
     );
   });
 
+  // ── 1b. Nested ledger skeleton must not throw an unbounded-height error ──
+  // Reviewer repro: wallet already loaded (loading=false, wallet!=null) but
+  // the ledger fetch just kicked off (ledgerLoading=true, ledger=[]) — the
+  // exact state _load() produces on every screen open (load() resolves,
+  // then loadLedger() sets ledgerLoading=true + notifyListeners before its
+  // own network await) and on every pull-to-refresh.
+  testWidgets('walletScreen_ledgerSkeleton_duringLoad_doesNotThrow', (tester) async {
+    final provider = FakeWalletProvider()
+      ..fakeLoading = false
+      ..wallet = _wallet()
+      ..fakeLedgerLoading = true
+      ..ledger = [];
+    await tester.pumpWidget(_wrap(provider));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SkeletonList), findsOneWidget);
+  });
+
   // ── 2. Glass hero card shows the formatted balance once loaded ──────────
   testWidgets('walletScreen_showsGlassHeroCard_withBalance', (tester) async {
     final provider = FakeWalletProvider()
