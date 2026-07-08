@@ -46,21 +46,37 @@ class _InboxScreenState extends State<InboxScreen> {
     try {
       final data = await _api.get('/conversations/');
       final list = data is List ? data : (data['results'] ?? []) as List;
-      setState(() {
-        _conversations = list
-            .map((j) => Conversation.fromJson(j as Map<String, dynamic>))
-            .toList();
-      });
+      if (mounted) {
+        setState(() {
+          _conversations = list
+              .map((j) => Conversation.fromJson(j as Map<String, dynamic>))
+              .toList();
+        });
+      }
     } on ApiException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      // A malformed payload (e.g. a Conversation.fromJson cast failure)
+      // isn't an ApiException — without this, it escapes _load entirely and
+      // the screen is stuck showing a misleading empty state forever.
+      if (mounted) setState(() => _error = e.toString());
     } finally {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
   void _openConversation(BuildContext context, Conversation conv) {
+    final me = context.read<AuthProvider>().user!.id;
+    final counterpart = conv.participants.firstWhere(
+      (id) => id != me,
+      orElse: () => me,
+    );
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ChatScreen(jobId: conv.jobId),
+      builder: (_) => ChatScreen(
+        jobId: conv.jobId,
+        conversationId: conv.id,
+        withUserId: counterpart,
+      ),
     ));
   }
 
@@ -119,18 +135,20 @@ class _ConversationTile extends StatelessWidget {
   final VoidCallback onTap;
   final String jobPrefix;
 
-  /// Format an ISO-8601 timestamp to a short relative display string.
-  /// Falls back to empty string on parse error.
-  String _relativeTime(String? iso) {
+  /// Format an ISO-8601 timestamp to a relative display string, reusing the
+  /// same localized keys as NotificationsScreen._relativeTime for
+  /// consistency. Falls back to empty string on parse error.
+  String _relativeTime(String? iso, AppLocalizations loc) {
     if (iso == null || iso.isEmpty) return '';
     try {
       final dt = DateTime.parse(iso).toLocal();
       final now = DateTime.now();
       final diff = now.difference(dt);
-      if (diff.inMinutes < 1) return '<1m';
-      if (diff.inMinutes < 60) return '${diff.inMinutes}m';
-      if (diff.inHours < 24) return '${diff.inHours}h';
-      return '${diff.inDays}d';
+      if (diff.inMinutes < 1) return loc.notificationsTimeNow;
+      if (diff.inHours < 1) return loc.notificationsTimeMinutes(diff.inMinutes);
+      if (diff.inDays < 1) return loc.notificationsTimeHours(diff.inHours);
+      if (diff.inDays < 7) return loc.notificationsTimeDays(diff.inDays);
+      return '${dt.day}/${dt.month}';
     } catch (_) {
       return '';
     }
@@ -139,11 +157,12 @@ class _ConversationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppTokens.of(context);
+    final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final conv = conversation;
     final title = conv.jobTitle ?? '$jobPrefix #${conv.jobId}';
     final preview = conv.lastMessage?.text ?? '';
-    final time = _relativeTime(conv.lastMessageAt);
+    final time = _relativeTime(conv.lastMessageAt, loc);
 
     return ListTile(
       leading: CircleAvatar(

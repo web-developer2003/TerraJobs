@@ -39,11 +39,22 @@ List<Object> buildChatItems(List<Message> messages) {
 }
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key, required this.jobId, this.withUserId});
+  const ChatScreen({
+    super.key,
+    required this.jobId,
+    this.withUserId,
+    this.conversationId,
+  });
   final int jobId;
   /// For hirers: the worker user-id they want to talk to. Required when there
   /// are multiple applicants. Workers don't need to set this.
   final int? withUserId;
+  /// When the caller already knows the conversation (e.g. the inbox, which
+  /// lists `Conversation.id` directly), pass it here to skip the
+  /// `/jobs/{id}/conversation/` resolve step entirely and load messages for
+  /// this conversation right away. `jobId` is still required (used for the
+  /// app bar / other affordances) but is not sent to the server in this path.
+  final int? conversationId;
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
@@ -69,12 +80,19 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _init() async {
     try {
-      // 1. Open / fetch the conversation for this job (optionally with a specific user).
-      final convo = await _api.get(
-        '/jobs/${widget.jobId}/conversation/',
-        query: widget.withUserId != null ? {'with': widget.withUserId} : null,
-      );
-      _conversationId = convo['id'] as int?;
+      if (widget.conversationId != null) {
+        // Caller already resolved the conversation (e.g. the inbox) — skip
+        // the resolve round-trip entirely.
+        _conversationId = widget.conversationId;
+      } else {
+        // 1. Open / fetch the conversation for this job (optionally with a specific user).
+        final convo = await _api.get(
+          '/jobs/${widget.jobId}/conversation/',
+          query:
+              widget.withUserId != null ? {'with': widget.withUserId} : null,
+        );
+        _conversationId = convo['id'] as int?;
+      }
       // 2. Load history.
       final data = await _api.get('/conversations/$_conversationId/messages/');
       final results = data is Map ? (data['results'] ?? []) : data;
@@ -148,7 +166,7 @@ class _ChatScreenState extends State<ChatScreen> {
       body: Column(
         children: [
           Expanded(
-            child: _error != null && _conversationId == null
+            child: _error != null
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -165,7 +183,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             setState(() => _error = null);
                             _init();
                           },
-                          child: const Text('Retry'),
+                          child: Text(t.commonRetry),
                         ),
                       ],
                     ),

@@ -9,6 +9,7 @@ import 'package:handsman/core/token_store.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/models/user.dart';
 import 'package:handsman/providers/auth_provider.dart';
+import 'package:handsman/screens/chat_screen.dart';
 import 'package:handsman/screens/inbox_screen.dart';
 import 'package:handsman/ui/app_theme.dart';
 import 'package:http/http.dart' as http;
@@ -161,5 +162,69 @@ void main() {
     // Navigation initiated — ChatScreen will start loading
     // (it will fail to init since api has no real server, but the push happened)
     expect(tester.takeException(), isNull);
+  });
+
+  // Issue 1 (CRITICAL): a hirer with 2+ conversations on the same job must
+  // navigate to the SPECIFIC conversation the tile represents — not a bare
+  // jobId push that lets ChatScreen re-resolve (and 403 when there's more
+  // than one conversation for that job). The inbox already has both
+  // Conversation.id and .participants; verify they're forwarded.
+  testWidgets(
+      'tapping a tile pushes ChatScreen with conversationId and the '
+      'counterparty as withUserId', (tester) async {
+    const json = '''
+    [
+      {
+        "id": 7,
+        "job": 42,
+        "participants": [1, 2],
+        "created_at": "2026-07-01T10:00:00Z",
+        "last_message_at": "2026-07-01T10:05:00Z",
+        "last_message": {
+          "id": 3,
+          "conversation": 7,
+          "sender": 2,
+          "text": "Salom!",
+          "created_at": "2026-07-01T10:05:00Z",
+          "read_at": null
+        }
+      }
+    ]
+    ''';
+    await tester.pumpWidget(_pump(json));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('42'));
+    await tester.pump();
+    await tester.pump();
+
+    final chat = tester.widget<ChatScreen>(find.byType(ChatScreen));
+    expect(chat.jobId, 42);
+    expect(chat.conversationId, 7);
+    // _FakeAuth's user id is 1; participants are [1, 2] -> counterparty is 2.
+    expect(chat.withUserId, 2);
+  });
+
+  // Issue 6: a Conversation.fromJson cast failure (malformed payload) is not
+  // an ApiException — before the fix it escaped _load entirely and the
+  // screen was stuck on the misleading "no conversations" empty state.
+  testWidgets(
+      'a malformed conversation payload (cast failure) shows the error '
+      'view, not the empty state', (tester) async {
+    const json = '''
+    [
+      {
+        "id": 7,
+        "job": "not-an-int",
+        "participants": [1, 2],
+        "created_at": "2026-07-01T10:00:00Z"
+      }
+    ]
+    ''';
+    await tester.pumpWidget(_pump(json));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Suhbatlar yo'q"), findsNothing);
+    expect(find.text('Xatolik yuz berdi'), findsOneWidget);
+    expect(find.text('Qayta urinish'), findsOneWidget);
   });
 }

@@ -1,4 +1,6 @@
 // mobile/test/screens/chat_screen_test.dart
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,54 @@ class _ThrowingHttpClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     throw Exception('Network error: Connection refused');
+  }
+}
+
+// ── Stub for Issue 1: conversationId skips the resolve round-trip ─────────
+
+/// Fails the `/jobs/.../conversation/` resolve endpoint if it's ever hit
+/// (proving the conversationId-provided path skips it), and fails the
+/// messages fetch too — this keeps the test from ever reaching the real
+/// WebSocketChannel.connect() in _connectSocket(), matching how every other
+/// test in this file avoids exercising that path.
+class _ConversationIdStubClient extends http.BaseClient {
+  bool jobsEndpointHit = false;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.contains('/jobs/')) {
+      jobsEndpointHit = true;
+      return http.StreamedResponse(
+          Stream.value(utf8.encode('{"detail":"should not be called"}')),
+          403);
+    }
+    return http.StreamedResponse(Stream.value(utf8.encode('{}')), 500);
+  }
+}
+
+// ── Stub for Issue 1 + 7b: withUserId forwarded as ?with= ─────────────────
+
+/// The resolve endpoint 403s unless `?with=` is present (mirrors
+/// chat/services.py's "Hirer must specify which worker" PermissionError),
+/// then 200s with a conversation id. The messages fetch for that
+/// conversation deliberately fails (500) so the test asserts the error view
+/// without ever reaching the real socket connect.
+class _ResolveWithStubClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.contains('/conversation/')) {
+      final withParam = request.url.queryParameters['with'];
+      if (withParam == null) {
+        return http.StreamedResponse(
+          Stream.value(utf8.encode(
+              '{"detail":"Hirer must specify which worker to chat with (?with=<user_id>)."}')),
+          403,
+        );
+      }
+      return http.StreamedResponse(
+          Stream.value(utf8.encode('{"id": 77}')), 200);
+    }
+    return http.StreamedResponse(Stream.value(utf8.encode('{}')), 500);
   }
 }
 
@@ -80,6 +130,25 @@ Widget _pumpChatScreen(ApiClient api) {
   );
 }
 
+Widget _pumpChat(ApiClient api, Widget chat) {
+  mockSecureStorage();
+  return ChangeNotifierProvider<AuthProvider>(
+    create: (_) => _FakeAuth(api),
+    child: MaterialApp(
+      theme: AppTheme.light(),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('uz'),
+      home: chat,
+    ),
+  );
+}
+
 void main() {
   Future<void> pump(WidgetTester tester, Widget child,
       {ThemeData? theme}) async {
@@ -101,8 +170,44 @@ void main() {
     expect(find.textContaining('Connection refused'), findsOneWidget);
     // Expect NO spinner (if there's no error, spinner shows)
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    // Expect retry button
-    expect(find.text('Retry'), findsOneWidget);
+    // Expect retry button — localized (Issue 7a); locale is uz.
+    expect(find.text('Qayta urinish'), findsOneWidget);
+  });
+
+  // Issue 1: conversationId (already known by the caller, e.g. the inbox)
+  // skips the `/jobs/.../conversation/` resolve entirely.
+  testWidgets(
+      'conversationId provided skips the /jobs/.../conversation/ resolve',
+      (tester) async {
+    final stub = _ConversationIdStubClient();
+    final api = ApiClient(FakeTokenStore(), client: stub);
+    await tester.pumpWidget(
+        _pumpChat(api, const ChatScreen(jobId: 42, conversationId: 99)));
+    await tester.pumpAndSettle();
+
+    expect(stub.jobsEndpointHit, isFalse);
+    // Messages fetch (for conversation 99, no resolve involved) failed —
+    // the error view must be visible (see the next test for Issue 7b).
+    expect(find.textContaining('Server error'), findsOneWidget);
+  });
+
+  // Issue 1 + Issue 7b: withUserId is forwarded to the resolve call as
+  // `?with=`, avoiding the hirer-must-specify 403. The error view must show
+  // for a failure that happens AFTER the conversation resolves (previously
+  // gated on `_conversationId == null`, which hid this exact failure).
+  testWidgets(
+      'withUserId avoids the 403; error view shows even though the '
+      'conversation already resolved', (tester) async {
+    final api = ApiClient(FakeTokenStore(), client: _ResolveWithStubClient());
+    await tester.pumpWidget(
+        _pumpChat(api, const ChatScreen(jobId: 42, withUserId: 5)));
+    await tester.pumpAndSettle();
+
+    // Resolve succeeded (with `with=5`) — its 403 detail must be absent.
+    expect(find.textContaining('Hirer must specify'), findsNothing);
+    // The subsequent messages fetch failed — error view shows regardless.
+    expect(find.textContaining('Server error'), findsOneWidget);
+    expect(find.text('Qayta urinish'), findsOneWidget);
   });
 
   group('BubbleRow', () {
