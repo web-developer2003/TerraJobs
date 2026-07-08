@@ -29,9 +29,9 @@ Widget _wrap(Widget child) => MaterialApp(
       home: Scaffold(body: SingleChildScrollView(child: child)),
     );
 
-// offer_section.dart widgets use L10n.t(context, ...), which reads
-// LocaleProvider from the tree — wrap with that provider too, and stub
-// secure storage since LocaleProvider's constructor reads from it.
+// offer_section.dart widgets use AppLocalizations, but other providers
+// in the wider app tree still read LocaleProvider — wrap with it too,
+// and stub secure storage since LocaleProvider's constructor reads from it.
 Widget _wrapWithLocale(Widget child) {
   mockSecureStorage();
   return ChangeNotifierProvider<LocaleProvider>(
@@ -278,9 +278,8 @@ void main() {
         onChat: () {},
       )));
       await tester.pump();
-      // Task 13: offer_section.dart migrated off L10n.t (en-only lookup,
-      // regardless of MaterialApp.locale) onto AppLocalizations (which DOES
-      // honor MaterialApp.locale = uz in this harness) — copy is now uz.
+      // offer_section.dart uses AppLocalizations, which honors
+      // MaterialApp.locale = uz in this harness — copy is uz.
       expect(find.text('Sizga ish taklif qilindi!'), findsOneWidget);
       expect(
           find.text(
@@ -353,8 +352,8 @@ void main() {
       )));
       await tester.pump();
       expect(find.text('Ali Valiyev'), findsOneWidget);
-      // Task 13: raw OutlinedButton replaced by AppButton; copy now uz
-      // (see note above on AppLocalizations vs L10n.t locale handling).
+      // Task 13: raw OutlinedButton replaced by AppButton; copy is uz
+      // (see note above on AppLocalizations locale handling).
       expect(find.widgetWithText(AppButton, 'Taklifni bekor qilish'),
           findsOneWidget);
     });
