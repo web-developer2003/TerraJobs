@@ -9,7 +9,7 @@ import 'package:handsman/models/chat.dart';
 import 'package:handsman/models/user.dart';
 import 'package:handsman/providers/auth_provider.dart';
 import 'package:handsman/screens/chat_screen.dart'
-    show ChatScreen, BubbleRowForTest, DaySeparatorForTest;
+    show ChatScreen, BubbleRowForTest, DaySeparatorForTest, buildChatItems;
 import 'package:handsman/ui/app_theme.dart';
 import 'package:handsman/ui/tokens.dart';
 import 'package:http/http.dart' as http;
@@ -192,31 +192,78 @@ void main() {
         findsWidgets,
       );
     });
+  });
 
-    testWidgets('separator between different-day messages',
-        (tester) async {
+  group('buildChatItems grouping algorithm', () {
+    test('calendar boundary: messages on different days get separator between them', () {
+      // Two messages clearly on different calendar days (48 hours apart in UTC).
+      // This tests that the algorithm correctly identifies different-day boundaries.
+      // After .toLocal() conversion, these will still be on different calendar days.
       final m1 = Message(
         id: 1,
         senderId: 1,
-        text: 'Day 1',
-        createdAt: '2026-07-01T10:00:00Z',
+        text: 'First day',
+        createdAt: '2026-07-01T12:00:00Z',
       );
       final m2 = Message(
         id: 2,
         senderId: 2,
-        text: 'Day 2',
-        createdAt: '2026-07-02T10:00:00Z',
+        text: 'Third day',
+        createdAt: '2026-07-03T12:00:00Z',
       );
-      // Build a mini-list with two messages on different days.
-      await pump(
-        tester,
-        Column(children: [
-          BubbleRowForTest(message: m1, meId: 1),
-          DaySeparatorForTest(date: DateTime(2026, 7, 2)),
-          BubbleRowForTest(message: m2, meId: 1),
-        ]),
+      final items = buildChatItems([m1, m2]);
+
+      // The algorithm adds a marker at the start of each unique calendar day.
+      // Since m1 and m2 are on different days, we expect:
+      // DateTime(day1), m1, DateTime(day2), m2
+      expect(items.length, 4, reason: 'Should have 2 markers + 2 messages');
+
+      expect(items[0], isA<DateTime>());
+      final day1Marker = items[0] as DateTime;
+      expect(day1Marker.year, 2026);
+      expect(day1Marker.month, 7);
+
+      expect(items[1], equals(m1));
+
+      expect(items[2], isA<DateTime>());
+      final day2Marker = items[2] as DateTime;
+      expect(day2Marker.year, 2026);
+      expect(day2Marker.month, 7);
+      // Verify they are different days
+      expect(day1Marker.day, isNot(day2Marker.day));
+
+      expect(items[3], equals(m2));
+    });
+
+    test('same calendar day: messages hours apart have no separator between them', () {
+      // Two messages on the same calendar day, hours apart.
+      // Using times that stay on the same calendar day in any timezone offset.
+      // This is a negative test to ensure messages on the same day are not separated.
+      final m1 = Message(
+        id: 1,
+        senderId: 1,
+        text: 'Morning',
+        createdAt: '2026-07-01T12:00:00Z',
       );
-      expect(find.byType(DaySeparatorForTest), findsOneWidget);
+      final m2 = Message(
+        id: 2,
+        senderId: 2,
+        text: 'Afternoon',
+        createdAt: '2026-07-01T14:00:00Z',
+      );
+      final items = buildChatItems([m1, m2]);
+
+      // Expected: DateTime(day), m1, m2 (only 1 marker, not 2)
+      // Both messages parse to the same calendar day after .toLocal(), so no separator between them
+      expect(items.length, 3, reason: 'Should have 1 marker + 2 messages');
+
+      expect(items[0], isA<DateTime>());
+      final marker = items[0] as DateTime;
+      expect(marker.year, 2026);
+      expect(marker.month, 7);
+
+      expect(items[1], equals(m1));
+      expect(items[2], equals(m2));
     });
   });
 }

@@ -12,6 +12,32 @@ import '../providers/auth_provider.dart';
 import '../ui/components/branded_loader.dart';
 import '../ui/tokens.dart';
 
+// ── Exported grouping algorithm for tests ─────────────────────────────────
+
+/// Groups messages by calendar day, inserting DateTime markers between
+/// messages on different days. Returns a flattened list of DateTime markers
+/// and Message objects in order.
+@visibleForTesting
+List<Object> buildChatItems(List<Message> messages) {
+  final items = <Object>[];
+  DateTime? lastDay;
+  for (final m in messages) {
+    DateTime? ts;
+    try {
+      ts = DateTime.parse(m.createdAt).toLocal();
+    } catch (_) {}
+    if (ts != null) {
+      final day = DateTime(ts.year, ts.month, ts.day);
+      if (lastDay == null || day != lastDay) {
+        items.add(day);
+        lastDay = day;
+      }
+    }
+    items.add(m);
+  }
+  return items;
+}
+
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.jobId, this.withUserId});
   final int jobId;
@@ -111,23 +137,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   List<dynamic> _buildItems(List<Message> messages) {
-    final items = <dynamic>[];
-    DateTime? lastDay;
-    for (final m in messages) {
-      DateTime? ts;
-      try {
-        ts = DateTime.parse(m.createdAt).toLocal();
-      } catch (_) {}
-      if (ts != null) {
-        final day = DateTime(ts.year, ts.month, ts.day);
-        if (lastDay == null || day != lastDay) {
-          items.add(day);
-          lastDay = day;
-        }
-      }
-      items.add(m);
-    }
-    return items;
+    return buildChatItems(messages);
   }
 
   @override
