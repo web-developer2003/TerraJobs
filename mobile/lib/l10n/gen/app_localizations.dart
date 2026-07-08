@@ -1156,6 +1156,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your transaction history will appear here.'**
   String get walletEmptyBody;
+
+  /// No description provided for @profileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get profileTitle;
+
+  /// No description provided for @profileSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get profileSettings;
+
+  /// No description provided for @profileWorker.
+  ///
+  /// In en, this message translates to:
+  /// **'Worker'**
+  String get profileWorker;
+
+  /// No description provided for @profileHirer.
+  ///
+  /// In en, this message translates to:
+  /// **'Hirer'**
+  String get profileHirer;
+
+  /// No description provided for @profileIdentityVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity verified'**
+  String get profileIdentityVerified;
+
+  /// No description provided for @profileRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get profileRating;
+
+  /// No description provided for @profileJobsCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'jobs completed'**
+  String get profileJobsCompleted;
+
+  /// No description provided for @profileDailyRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily rate'**
+  String get profileDailyRate;
+
+  /// No description provided for @profileEditRateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set daily rate'**
+  String get profileEditRateTitle;
+
+  /// No description provided for @profileEditRateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate per day'**
+  String get profileEditRateLabel;
+
+  /// No description provided for @profileEditRateCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get profileEditRateCancel;
+
+  /// No description provided for @profileEditRateSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get profileEditRateSave;
+
+  /// No description provided for @profileEditRatePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview: {amount}'**
+  String profileEditRatePreview(String amount);
+
+  /// No description provided for @profileLogOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Log out'**
+  String get profileLogOut;
+
+  /// No description provided for @profileLogOutConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Log out?'**
+  String get profileLogOutConfirmTitle;
+
+  /// No description provided for @profileLogOutConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You will need to log in again to use the app.'**
+  String get profileLogOutConfirmBody;
+
+  /// No description provided for @profileLogOutConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Log out'**
+  String get profileLogOutConfirmAction;
+
+  /// No description provided for @profileLogOutConfirmCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get profileLogOutConfirmCancel;
+
+  /// No description provided for @profileSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Language · Appearance'**
+  String get profileSettingsSubtitle;
+
+  /// No description provided for @profileVerifiedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'MyID verified'**
+  String get profileVerifiedBadge;
 }
 
 class _AppLocalizationsDelegate

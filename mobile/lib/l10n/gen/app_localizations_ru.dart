@@ -597,4 +597,67 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get walletEmptyBody => 'История транзакций появится здесь.';
+
+  @override
+  String get profileTitle => 'Профиль';
+
+  @override
+  String get profileSettings => 'Настройки';
+
+  @override
+  String get profileWorker => 'Работник';
+
+  @override
+  String get profileHirer => 'Заказчик';
+
+  @override
+  String get profileIdentityVerified => 'Личность подтверждена';
+
+  @override
+  String get profileRating => 'Рейтинг';
+
+  @override
+  String get profileJobsCompleted => 'выполнено работ';
+
+  @override
+  String get profileDailyRate => 'Цена за день';
+
+  @override
+  String get profileEditRateTitle => 'Установить цену за день';
+
+  @override
+  String get profileEditRateLabel => 'Цена за день';
+
+  @override
+  String get profileEditRateCancel => 'Отмена';
+
+  @override
+  String get profileEditRateSave => 'Сохранить';
+
+  @override
+  String profileEditRatePreview(String amount) {
+    return 'Предпросмотр: $amount';
+  }
+
+  @override
+  String get profileLogOut => 'Выйти';
+
+  @override
+  String get profileLogOutConfirmTitle => 'Выйти из аккаунта?';
+
+  @override
+  String get profileLogOutConfirmBody =>
+      'Для работы с приложением потребуется войти снова.';
+
+  @override
+  String get profileLogOutConfirmAction => 'Выйти';
+
+  @override
+  String get profileLogOutConfirmCancel => 'Отмена';
+
+  @override
+  String get profileSettingsSubtitle => 'Язык · Оформление';
+
+  @override
+  String get profileVerifiedBadge => 'MyID подтверждён';
 }

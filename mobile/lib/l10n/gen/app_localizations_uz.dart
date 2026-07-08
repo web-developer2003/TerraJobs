@@ -589,4 +589,67 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get walletEmptyBody => 'Tranzaksiyalar tarixi bu yerda ko\'rinadi.';
+
+  @override
+  String get profileTitle => 'Profil';
+
+  @override
+  String get profileSettings => 'Sozlamalar';
+
+  @override
+  String get profileWorker => 'Ishchi';
+
+  @override
+  String get profileHirer => 'Buyurtmachi';
+
+  @override
+  String get profileIdentityVerified => 'Shaxs tasdiqlangan';
+
+  @override
+  String get profileRating => 'Reyting';
+
+  @override
+  String get profileJobsCompleted => 'ish bajarilgan';
+
+  @override
+  String get profileDailyRate => 'Kunlik narx';
+
+  @override
+  String get profileEditRateTitle => 'Kunlik narxni belgilash';
+
+  @override
+  String get profileEditRateLabel => 'Kunlik narx';
+
+  @override
+  String get profileEditRateCancel => 'Bekor qilish';
+
+  @override
+  String get profileEditRateSave => 'Saqlash';
+
+  @override
+  String profileEditRatePreview(String amount) {
+    return 'Ko\'rinish: $amount';
+  }
+
+  @override
+  String get profileLogOut => 'Chiqish';
+
+  @override
+  String get profileLogOutConfirmTitle => 'Chiqilsinmi?';
+
+  @override
+  String get profileLogOutConfirmBody =>
+      'Ilovadan foydalanish uchun qayta kirishingiz kerak bo\'ladi.';
+
+  @override
+  String get profileLogOutConfirmAction => 'Chiqish';
+
+  @override
+  String get profileLogOutConfirmCancel => 'Bekor qilish';
+
+  @override
+  String get profileSettingsSubtitle => 'Til · Ko\'rinish';
+
+  @override
+  String get profileVerifiedBadge => 'MyID tasdiqlangan';
 }

@@ -253,5 +253,27 @@
   "walletTypeRelease": "Комиссия возвращена",
   "walletTypeRefund": "Возврат",
   "walletEmpty": "Транзакций нет",
-  "walletEmptyBody": "История транзакций появится здесь."
+  "walletEmptyBody": "История транзакций появится здесь.",
+
+  "profileTitle": "Профиль",
+  "profileSettings": "Настройки",
+  "profileWorker": "Работник",
+  "profileHirer": "Заказчик",
+  "profileIdentityVerified": "Личность подтверждена",
+  "profileRating": "Рейтинг",
+  "profileJobsCompleted": "выполнено работ",
+  "profileDailyRate": "Цена за день",
+  "profileEditRateTitle": "Установить цену за день",
+  "profileEditRateLabel": "Цена за день",
+  "profileEditRateCancel": "Отмена",
+  "profileEditRateSave": "Сохранить",
+  "profileEditRatePreview": "Предпросмотр: {amount}",
+  "@profileEditRatePreview": { "placeholders": { "amount": { "type": "String" } } },
+  "profileLogOut": "Выйти",
+  "profileLogOutConfirmTitle": "Выйти из аккаунта?",
+  "profileLogOutConfirmBody": "Для работы с приложением потребуется войти снова.",
+  "profileLogOutConfirmAction": "Выйти",
+  "profileLogOutConfirmCancel": "Отмена",
+  "profileSettingsSubtitle": "Язык · Оформление",
+  "profileVerifiedBadge": "MyID подтверждён"
 }

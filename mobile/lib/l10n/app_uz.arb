@@ -253,5 +253,27 @@
   "walletTypeRelease": "Komissiya qaytarildi",
   "walletTypeRefund": "Qaytarish",
   "walletEmpty": "Tranzaksiyalar yo'q",
-  "walletEmptyBody": "Tranzaksiyalar tarixi bu yerda ko'rinadi."
+  "walletEmptyBody": "Tranzaksiyalar tarixi bu yerda ko'rinadi.",
+
+  "profileTitle": "Profil",
+  "profileSettings": "Sozlamalar",
+  "profileWorker": "Ishchi",
+  "profileHirer": "Buyurtmachi",
+  "profileIdentityVerified": "Shaxs tasdiqlangan",
+  "profileRating": "Reyting",
+  "profileJobsCompleted": "ish bajarilgan",
+  "profileDailyRate": "Kunlik narx",
+  "profileEditRateTitle": "Kunlik narxni belgilash",
+  "profileEditRateLabel": "Kunlik narx",
+  "profileEditRateCancel": "Bekor qilish",
+  "profileEditRateSave": "Saqlash",
+  "profileEditRatePreview": "Ko'rinish: {amount}",
+  "@profileEditRatePreview": { "placeholders": { "amount": { "type": "String" } } },
+  "profileLogOut": "Chiqish",
+  "profileLogOutConfirmTitle": "Chiqilsinmi?",
+  "profileLogOutConfirmBody": "Ilovadan foydalanish uchun qayta kirishingiz kerak bo'ladi.",
+  "profileLogOutConfirmAction": "Chiqish",
+  "profileLogOutConfirmCancel": "Bekor qilish",
+  "profileSettingsSubtitle": "Til · Ko'rinish",
+  "profileVerifiedBadge": "MyID tasdiqlangan"
 }

@@ -586,4 +586,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get walletEmptyBody => 'Your transaction history will appear here.';
+
+  @override
+  String get profileTitle => 'Profile';
+
+  @override
+  String get profileSettings => 'Settings';
+
+  @override
+  String get profileWorker => 'Worker';
+
+  @override
+  String get profileHirer => 'Hirer';
+
+  @override
+  String get profileIdentityVerified => 'Identity verified';
+
+  @override
+  String get profileRating => 'Rating';
+
+  @override
+  String get profileJobsCompleted => 'jobs completed';
+
+  @override
+  String get profileDailyRate => 'Daily rate';
+
+  @override
+  String get profileEditRateTitle => 'Set daily rate';
+
+  @override
+  String get profileEditRateLabel => 'Rate per day';
+
+  @override
+  String get profileEditRateCancel => 'Cancel';
+
+  @override
+  String get profileEditRateSave => 'Save';
+
+  @override
+  String profileEditRatePreview(String amount) {
+    return 'Preview: $amount';
+  }
+
+  @override
+  String get profileLogOut => 'Log out';
+
+  @override
+  String get profileLogOutConfirmTitle => 'Log out?';
+
+  @override
+  String get profileLogOutConfirmBody =>
+      'You will need to log in again to use the app.';
+
+  @override
+  String get profileLogOutConfirmAction => 'Log out';
+
+  @override
+  String get profileLogOutConfirmCancel => 'Cancel';
+
+  @override
+  String get profileSettingsSubtitle => 'Language · Appearance';
+
+  @override
+  String get profileVerifiedBadge => 'MyID verified';
 }
