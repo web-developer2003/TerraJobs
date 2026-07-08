@@ -540,4 +540,61 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get workerProfileChatTooltip => 'Чат с этим работником';
+
+  @override
+  String get walletTitle => 'Кошелёк';
+
+  @override
+  String get walletAvailableBalance => 'Доступный баланс';
+
+  @override
+  String get walletReserved => 'Зарезервировано';
+
+  @override
+  String get walletTopUp => 'Пополнить';
+
+  @override
+  String get walletHistory => 'История транзакций';
+
+  @override
+  String get walletTopUpTitle => 'Пополнение кошелька';
+
+  @override
+  String get walletTopUpAmountLabel => 'Сумма';
+
+  @override
+  String get walletTopUpAmountHint => 'напр. 50 000';
+
+  @override
+  String get walletTopUpCancel => 'Отмена';
+
+  @override
+  String get walletTopUpContinue => 'Продолжить';
+
+  @override
+  String get walletTopUpOpeningPayment => 'Открываю страницу оплаты…';
+
+  @override
+  String get walletTopUpError => 'Не удалось начать пополнение';
+
+  @override
+  String get walletTypeTopup => 'Пополнение';
+
+  @override
+  String get walletTypeReserve => 'Комиссия зарезервирована';
+
+  @override
+  String get walletTypeCapture => 'Комиссия списана';
+
+  @override
+  String get walletTypeRelease => 'Комиссия возвращена';
+
+  @override
+  String get walletTypeRefund => 'Возврат';
+
+  @override
+  String get walletEmpty => 'Транзакций нет';
+
+  @override
+  String get walletEmptyBody => 'История транзакций появится здесь.';
 }

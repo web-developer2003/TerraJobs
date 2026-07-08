@@ -532,4 +532,61 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get workerProfileChatTooltip => 'Ushbu ishchi bilan suhbat';
+
+  @override
+  String get walletTitle => 'Hamyon';
+
+  @override
+  String get walletAvailableBalance => 'Mavjud balans';
+
+  @override
+  String get walletReserved => 'Band qilingan';
+
+  @override
+  String get walletTopUp => 'To\'ldirish';
+
+  @override
+  String get walletHistory => 'Tranzaksiyalar tarixi';
+
+  @override
+  String get walletTopUpTitle => 'Hamyonni to\'ldirish';
+
+  @override
+  String get walletTopUpAmountLabel => 'Miqdor';
+
+  @override
+  String get walletTopUpAmountHint => 'masalan, 50 000';
+
+  @override
+  String get walletTopUpCancel => 'Bekor qilish';
+
+  @override
+  String get walletTopUpContinue => 'Davom etish';
+
+  @override
+  String get walletTopUpOpeningPayment => 'To\'lov sahifasi ochilmoqda…';
+
+  @override
+  String get walletTopUpError => 'To\'ldirishni boshlash imkonsiz';
+
+  @override
+  String get walletTypeTopup => 'To\'ldirish';
+
+  @override
+  String get walletTypeReserve => 'Komissiya band qilindi';
+
+  @override
+  String get walletTypeCapture => 'Komissiya yechib olindi';
+
+  @override
+  String get walletTypeRelease => 'Komissiya qaytarildi';
+
+  @override
+  String get walletTypeRefund => 'Qaytarish';
+
+  @override
+  String get walletEmpty => 'Tranzaksiyalar yo\'q';
+
+  @override
+  String get walletEmptyBody => 'Tranzaksiyalar tarixi bu yerda ko\'rinadi.';
 }

@@ -529,4 +529,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workerProfileChatTooltip => 'Chat with this worker';
+
+  @override
+  String get walletTitle => 'Wallet';
+
+  @override
+  String get walletAvailableBalance => 'Available balance';
+
+  @override
+  String get walletReserved => 'Reserved';
+
+  @override
+  String get walletTopUp => 'Top up';
+
+  @override
+  String get walletHistory => 'Transaction history';
+
+  @override
+  String get walletTopUpTitle => 'Top up wallet';
+
+  @override
+  String get walletTopUpAmountLabel => 'Amount';
+
+  @override
+  String get walletTopUpAmountHint => 'e.g. 50 000';
+
+  @override
+  String get walletTopUpCancel => 'Cancel';
+
+  @override
+  String get walletTopUpContinue => 'Continue';
+
+  @override
+  String get walletTopUpOpeningPayment => 'Opening payment page…';
+
+  @override
+  String get walletTopUpError => 'Could not start top-up';
+
+  @override
+  String get walletTypeTopup => 'Top-up';
+
+  @override
+  String get walletTypeReserve => 'Commission held';
+
+  @override
+  String get walletTypeCapture => 'Commission charged';
+
+  @override
+  String get walletTypeRelease => 'Commission released';
+
+  @override
+  String get walletTypeRefund => 'Refund';
+
+  @override
+  String get walletEmpty => 'No transactions yet';
+
+  @override
+  String get walletEmptyBody => 'Your transaction history will appear here.';
 }

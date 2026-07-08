@@ -1042,6 +1042,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chat with this worker'**
   String get workerProfileChatTooltip;
+
+  /// No description provided for @walletTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get walletTitle;
+
+  /// No description provided for @walletAvailableBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Available balance'**
+  String get walletAvailableBalance;
+
+  /// No description provided for @walletReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved'**
+  String get walletReserved;
+
+  /// No description provided for @walletTopUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Top up'**
+  String get walletTopUp;
+
+  /// No description provided for @walletHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction history'**
+  String get walletHistory;
+
+  /// No description provided for @walletTopUpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Top up wallet'**
+  String get walletTopUpTitle;
+
+  /// No description provided for @walletTopUpAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get walletTopUpAmountLabel;
+
+  /// No description provided for @walletTopUpAmountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 50 000'**
+  String get walletTopUpAmountHint;
+
+  /// No description provided for @walletTopUpCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get walletTopUpCancel;
+
+  /// No description provided for @walletTopUpContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get walletTopUpContinue;
+
+  /// No description provided for @walletTopUpOpeningPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening payment page…'**
+  String get walletTopUpOpeningPayment;
+
+  /// No description provided for @walletTopUpError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start top-up'**
+  String get walletTopUpError;
+
+  /// No description provided for @walletTypeTopup.
+  ///
+  /// In en, this message translates to:
+  /// **'Top-up'**
+  String get walletTypeTopup;
+
+  /// No description provided for @walletTypeReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'Commission held'**
+  String get walletTypeReserve;
+
+  /// No description provided for @walletTypeCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Commission charged'**
+  String get walletTypeCapture;
+
+  /// No description provided for @walletTypeRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Commission released'**
+  String get walletTypeRelease;
+
+  /// No description provided for @walletTypeRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund'**
+  String get walletTypeRefund;
+
+  /// No description provided for @walletEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No transactions yet'**
+  String get walletEmpty;
+
+  /// No description provided for @walletEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your transaction history will appear here.'**
+  String get walletEmptyBody;
 }
 
 class _AppLocalizationsDelegate
