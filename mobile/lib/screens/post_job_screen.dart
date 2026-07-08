@@ -126,7 +126,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
-    final cats = context.watch<JobsProvider>().categories;
+    final tokens = AppTokens.of(context);
+    final jobsProvider = context.watch<JobsProvider>();
+    final cats = jobsProvider.categories;
+    final catsLoading = jobsProvider.categoriesLoading;
+    final catsError = jobsProvider.categoriesError;
 
     return PopScope(
       canPop: false,
@@ -159,27 +163,60 @@ class _PostJobScreenState extends State<PostJobScreen> {
               const SizedBox(height: 14),
 
               // ── Category picker (chips from live provider categories) ──
-              FormField<Category>(
-                validator: (_) {
-                  if (_categoryServerError != null) return _categoryServerError;
-                  if (_category == null) return t.postJobCategoryValidatorEmpty;
-                  return null;
-                },
-                builder: (state) => _CategoryPicker(
-                  categories: cats,
-                  selected: _category,
-                  label: t.postJobCategoryLabel,
-                  errorText: state.errorText,
-                  onSelected: (c) {
-                    setState(() {
-                      _category = c;
-                      _categoryServerError = null;
-                    });
-                    // Repaint the field so a visible error clears at once.
-                    state.validate();
-                  },
+              // Issue 2: category is REQUIRED to submit, so a failed fetch
+              // must offer a retry instead of leaving the picker permanently
+              // empty (categories used to be treated as decorative).
+              if (cats.isEmpty && catsLoading) ...[
+                Text(t.postJobCategoryLabel,
+                    style: AppTheme.text(
+                        size: 13, weight: 600, color: tokens.textSecondary)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(t.commonLoading,
+                      style: AppTheme.text(
+                          size: 13, weight: 500, color: tokens.textSecondary)),
+                ]),
+              ] else if (cats.isEmpty && catsError != null) ...[
+                Text(t.postJobCategoryLabel,
+                    style: AppTheme.text(
+                        size: 13, weight: 600, color: tokens.textSecondary)),
+                const SizedBox(height: 8),
+                Text(catsError,
+                    style: AppTheme.text(
+                        size: 13, weight: 500, color: tokens.danger)),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: () => context.read<JobsProvider>().loadCategories(),
+                  child: Text(t.commonRetry),
                 ),
-              ),
+              ] else
+                FormField<Category>(
+                  validator: (_) {
+                    if (_categoryServerError != null) return _categoryServerError;
+                    if (_category == null) return t.postJobCategoryValidatorEmpty;
+                    return null;
+                  },
+                  builder: (state) => _CategoryPicker(
+                    categories: cats,
+                    selected: _category,
+                    label: t.postJobCategoryLabel,
+                    errorText: state.errorText,
+                    onSelected: (c) {
+                      setState(() {
+                        _category = c;
+                        _categoryServerError = null;
+                      });
+                      // Repaint the field so a visible error clears at once.
+                      state.validate();
+                    },
+                  ),
+                ),
               const SizedBox(height: 14),
 
               // ── Description ────────────────────────────────────────────

@@ -306,6 +306,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusExpired => 'Expired';
 
   @override
+  String get dayStatusPending => 'Pending';
+
+  @override
+  String get dayStatusProofUploaded => 'Proof uploaded';
+
+  @override
+  String get dayStatusConfirmed => 'Confirmed';
+
+  @override
+  String get dayStatusReleased => 'Released';
+
+  @override
   String get feedEmptyTitle => 'No open jobs right now';
 
   @override

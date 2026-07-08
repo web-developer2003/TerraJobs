@@ -303,6 +303,18 @@ class AppLocalizationsUz extends AppLocalizations {
   String get statusExpired => 'Muddati o\'tgan';
 
   @override
+  String get dayStatusPending => 'Kutilmoqda';
+
+  @override
+  String get dayStatusProofUploaded => 'Dalil yuklangan';
+
+  @override
+  String get dayStatusConfirmed => 'Tasdiqlangan';
+
+  @override
+  String get dayStatusReleased => 'Bo\'shatilgan';
+
+  @override
   String get feedEmptyTitle => 'Hozircha ochiq ishlar yo\'q';
 
   @override

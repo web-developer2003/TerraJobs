@@ -145,8 +145,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
             IconButton(
               tooltip: loc.jobDetailChatTooltip,
               icon: const Icon(Icons.chat_bubble_outline),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => ChatScreen(jobId: job.id))),
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => ChatScreen(jobId: job.id))),
             ),
         ],
       ),
@@ -187,173 +187,184 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       }
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    // Issue 3: the header's GlassCard(blur: true) is a static hero surface
+    // (spec §2.5) — it must never repaint on scroll. Pinned above the
+    // ListView exactly like WalletScreen's _HeroBalanceCard and
+    // ProfileScreen's glass header (Column[fixed header, Expanded(ListView)]).
+    return Column(
       children: [
-        JobHeaderSection(job: job),
-        const SizedBox(height: 16),
-
-        // --- worker: apply -------------------------------------
-        if (isWorker && job.isPosted) ...[
-          AppButton.primary(
-            label: loc.jobDetailApply,
-            icon: Icons.send,
-            loading: _busyAction == 'apply',
-            onPressed: _busy
-                ? null
-                : () => _runAction('apply', () async {
-                      await jobs.apply(job.id);
-                      if (mounted) {
-                        AppBanners.show(title: loc.jobDetailApplied);
-                      }
-                    }),
-          ),
-          const SizedBox(height: 12),
-        ],
-
-        // --- hirer: open offer banner -------------------------
-        if (isHirer && job.offeredApplication != null) ...[
-          HirerOfferAwaitingCard(
-            workerName: job.offeredApplication!['worker_name'].toString(),
-            busy: _busyAction == 'rescind',
-            onRescind: () => _runAction(
-                'rescind',
-                () async => jobs.rescindOffer(
-                    job.id, job.offeredApplication!['worker_id'])),
-            onChat: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ChatScreen(
-                  jobId: job.id,
-                  withUserId: job.offeredApplication!['worker_user_id'],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: JobHeaderSection(job: job),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            children: [
+              // --- worker: apply -------------------------------------
+              if (isWorker && job.isPosted) ...[
+                AppButton.primary(
+                  label: loc.jobDetailApply,
+                  icon: Icons.send,
+                  loading: _busyAction == 'apply',
+                  onPressed: _busy
+                      ? null
+                      : () => _runAction('apply', () async {
+                            await jobs.apply(job.id);
+                            if (mounted) {
+                              AppBanners.show(title: loc.jobDetailApplied);
+                            }
+                          }),
                 ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
+                const SizedBox(height: 12),
+              ],
 
-        // --- hirer: applicants ---------------------------------
-        if (isHirer && job.isPosted) ...[
-          ApplicantsSection(
-            apps: _apps,
-            busy: _busy,
-            isOfferBusy: (a) =>
-                _busyAction == 'offer-${a.worker?.id}',
-            offeredApplication: job.offeredApplication,
-            onTap: (a) => _openWorkerHistory(a, job.id),
-            onOffer: (a) => _runAction('offer-${a.worker!.id}',
-                () async => jobs.offer(job.id, a.worker!.id)),
-            onChat: (a) => a.worker?.userId == null
-                ? null
-                : Navigator.of(context).push(
+              // --- hirer: open offer banner -------------------------
+              if (isHirer && job.offeredApplication != null) ...[
+                HirerOfferAwaitingCard(
+                  workerName: job.offeredApplication!['worker_name'].toString(),
+                  busy: _busyAction == 'rescind',
+                  onRescind: () => _runAction(
+                      'rescind',
+                      () async => jobs.rescindOffer(
+                          job.id, job.offeredApplication!['worker_id'])),
+                  onChat: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => ChatScreen(
                         jobId: job.id,
-                        withUserId: a.worker!.userId,
+                        withUserId: job.offeredApplication!['worker_user_id'],
                       ),
                     ),
                   ),
-          ),
-          const SizedBox(height: 12),
-        ],
-
-        // --- worker: accept / decline an open offer -----------
-        if (isWorker && job.myApplicationStatus == 'offered') ...[
-          WorkerOfferCard(
-            busy: _busyAction == 'accept' || _busyAction == 'decline',
-            onAccept: () =>
-                _runAction('accept', () async => jobs.acceptOffer(job.id)),
-            onDecline: () =>
-                _runAction('decline', () async => jobs.declineOffer(job.id)),
-            onChat: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => ChatScreen(jobId: job.id),
-            )),
-          ),
-          const SizedBox(height: 12),
-        ],
-
-        // --- worker: chat with hirer for an active application -
-        if (isWorker &&
-            job.myApplicationStatus == 'applied' &&
-            job.isPosted) ...[
-          GlassCard(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => ChatScreen(jobId: job.id),
-            )),
-            child: Row(children: [
-              Icon(Icons.chat_bubble_outline, color: t.primary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(loc.jobDetailChatWithHirerCard,
-                        style: TextStyle(
-                            fontFamily: 'Manrope',
-                            fontWeight: FontWeight.w700,
-                            color: t.textPrimary)),
-                    Text(loc.jobDetailChatWithHirerCardBody,
-                        style: TextStyle(
-                            fontFamily: 'Manrope',
-                            fontSize: 12,
-                            color: t.textSecondary)),
-                  ],
                 ),
-              ),
-            ]),
-          ),
-          const SizedBox(height: 12),
-        ],
+                const SizedBox(height: 12),
+              ],
 
-        // --- hirer: attached worker info -----------------------
-        if (isHirer && job.worker != null) ...[
-          HiredWorkerSection(worker: job.worker!),
-          const SizedBox(height: 12),
-        ],
+              // --- hirer: applicants ---------------------------------
+              if (isHirer && job.isPosted) ...[
+                ApplicantsSection(
+                  apps: _apps,
+                  busy: _busy,
+                  isOfferBusy: (a) => _busyAction == 'offer-${a.worker?.id}',
+                  offeredApplication: job.offeredApplication,
+                  onTap: (a) => _openWorkerHistory(a, job.id),
+                  onOffer: (a) => _runAction('offer-${a.worker!.id}',
+                      () async => jobs.offer(job.id, a.worker!.id)),
+                  onChat: (a) => a.worker?.userId == null
+                      ? null
+                      : Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ChatScreen(
+                              jobId: job.id,
+                              withUserId: a.worker!.userId,
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 12),
+              ],
 
-        // --- hirer: start button when attached ----------------
-        if (isHirer && job.status == 'attached') ...[
-          AppButton.primary(
-            label: loc.jobDetailStart,
-            icon: Icons.play_arrow,
-            loading: _busyAction == 'start',
-            onPressed: _busy
-                ? null
-                : () => _runAction('start', () async => jobs.start(job.id)),
-          ),
-          const SizedBox(height: 12),
-        ],
+              // --- worker: accept / decline an open offer -----------
+              if (isWorker && job.myApplicationStatus == 'offered') ...[
+                WorkerOfferCard(
+                  busy: _busyAction == 'accept' || _busyAction == 'decline',
+                  onAccept: () => _runAction(
+                      'accept', () async => jobs.acceptOffer(job.id)),
+                  onDecline: () => _runAction(
+                      'decline', () async => jobs.declineOffer(job.id)),
+                  onChat: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ChatScreen(jobId: job.id),
+                  )),
+                ),
+                const SizedBox(height: 12),
+              ],
 
-        // --- the work days -------------------------------------
-        if (job.workDays.isNotEmpty) ...[
-          DaysSection(
-            days: job.workDays,
-            isWorker: isWorker,
-            isHirer: isHirer,
-            busy: _busy,
-            isDayBusy: (d) =>
-                _busyAction == 'day-confirm-${d.id}' ||
-                _busyAction == 'day-upload-${d.id}' ||
-                _busyAction == 'day-done-${d.id}',
-            onUpload: (d) => _uploadProof(d),
-            onMarkDone: (d) => _runAction(
-                'day-done-${d.id}', () async => jobs.markDayDone(d.id)),
-            onConfirm: (d) => _runAction(
-                'day-confirm-${d.id}', () async => jobs.confirmDay(d.id)),
-          ),
-          const SizedBox(height: 12),
-        ],
+              // --- worker: chat with hirer for an active application -
+              if (isWorker &&
+                  job.myApplicationStatus == 'applied' &&
+                  job.isPosted) ...[
+                GlassCard(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ChatScreen(jobId: job.id),
+                  )),
+                  child: Row(children: [
+                    Icon(Icons.chat_bubble_outline, color: t.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(loc.jobDetailChatWithHirerCard,
+                              style: TextStyle(
+                                  fontFamily: 'Manrope',
+                                  fontWeight: FontWeight.w700,
+                                  color: t.textPrimary)),
+                          Text(loc.jobDetailChatWithHirerCardBody,
+                              style: TextStyle(
+                                  fontFamily: 'Manrope',
+                                  fontSize: 12,
+                                  color: t.textSecondary)),
+                        ],
+                      ),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+              ],
 
-        // --- cancel --------------------------------------------
-        if (['posted', 'attached', 'in_progress', 'proof_uploaded']
-            .contains(job.status)) ...[
-          const SizedBox(height: 12),
-          AppButton.secondary(
-            label: loc.jobDetailCancel,
-            icon: Icons.close,
-            onPressed: _busy ? null : confirmAndCancel,
+              // --- hirer: attached worker info -----------------------
+              if (isHirer && job.worker != null) ...[
+                HiredWorkerSection(worker: job.worker!),
+                const SizedBox(height: 12),
+              ],
+
+              // --- hirer: start button when attached ----------------
+              if (isHirer && job.status == 'attached') ...[
+                AppButton.primary(
+                  label: loc.jobDetailStart,
+                  icon: Icons.play_arrow,
+                  loading: _busyAction == 'start',
+                  onPressed: _busy
+                      ? null
+                      : () =>
+                          _runAction('start', () async => jobs.start(job.id)),
+                ),
+                const SizedBox(height: 12),
+              ],
+
+              // --- the work days -------------------------------------
+              if (job.workDays.isNotEmpty) ...[
+                DaysSection(
+                  days: job.workDays,
+                  isWorker: isWorker,
+                  isHirer: isHirer,
+                  busy: _busy,
+                  isDayBusy: (d) =>
+                      _busyAction == 'day-confirm-${d.id}' ||
+                      _busyAction == 'day-upload-${d.id}' ||
+                      _busyAction == 'day-done-${d.id}',
+                  onUpload: (d) => _uploadProof(d),
+                  onMarkDone: (d) => _runAction(
+                      'day-done-${d.id}', () async => jobs.markDayDone(d.id)),
+                  onConfirm: (d) => _runAction(
+                      'day-confirm-${d.id}', () async => jobs.confirmDay(d.id)),
+                ),
+                const SizedBox(height: 12),
+              ],
+
+              // --- cancel --------------------------------------------
+              if (['posted', 'attached', 'in_progress', 'proof_uploaded']
+                  .contains(job.status)) ...[
+                const SizedBox(height: 12),
+                AppButton.secondary(
+                  label: loc.jobDetailCancel,
+                  icon: Icons.close,
+                  onPressed: _busy ? null : confirmAndCancel,
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
       ],
     );
   }

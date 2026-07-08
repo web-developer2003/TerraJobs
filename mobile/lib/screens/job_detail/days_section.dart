@@ -175,7 +175,7 @@ class _DayTile extends StatelessWidget {
                 AnimatedSwitcher(
                   duration: AppMotion.base,
                   child: Text(
-                    day.status.replaceAll('_', ' '),
+                    _dayStatusLabel(loc, day.status),
                     key: ValueKey(day.status),
                     style: TextStyle(
                       fontFamily: 'Manrope',
@@ -192,5 +192,22 @@ class _DayTile extends StatelessWidget {
         ]),
       ),
     );
+  }
+
+  /// Localizes JobDay.status (see jobs/models.py JobDay.Status). Mirrors
+  /// JobHeaderSection._statusLabel's pattern for the job-level status set.
+  String _dayStatusLabel(AppLocalizations loc, String status) {
+    switch (status) {
+      case 'pending':
+        return loc.dayStatusPending;
+      case 'proof_uploaded':
+        return loc.dayStatusProofUploaded;
+      case 'confirmed':
+        return loc.dayStatusConfirmed;
+      case 'released':
+        return loc.dayStatusReleased;
+      default:
+        return status.replaceAll('_', ' ');
+    }
   }
 }

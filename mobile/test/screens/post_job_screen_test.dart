@@ -1,10 +1,13 @@
 // mobile/test/screens/post_job_screen_test.dart
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
-import 'package:handsman/core/api_exception.dart';
+import 'package:handsman/core/api_client.dart';
 import 'package:handsman/core/app_keys.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/models/job.dart';
@@ -105,6 +108,45 @@ Widget _app(FakeJobsProvider jobs, {required Widget home}) => MultiProvider(
 
 Widget _wrap(FakeJobsProvider jobs) =>
     _app(jobs, home: const PostJobScreen());
+
+/// Same MaterialApp shell as [_app], but for a plain (non-Fake) JobsProvider
+/// — used by the Issue 2 categories-retry tests, which need loadCategories'
+/// REAL implementation (FakeJobsProvider overrides it away entirely).
+Widget _appReal(JobsProvider jobs) => MultiProvider(
+      providers: [ChangeNotifierProvider<JobsProvider>.value(value: jobs)],
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('en'), Locale('uz'), Locale('ru')],
+        home: const PostJobScreen(),
+      ),
+    );
+
+/// GET /categories/ fails once (500), then succeeds — for the Issue 2
+/// retry test. Every other endpoint returns an empty list.
+class _CategoriesRetryStubClient extends http.BaseClient {
+  int calls = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.endsWith('/categories/')) {
+      calls += 1;
+      if (calls == 1) {
+        return http.StreamedResponse(
+            Stream.value(utf8.encode('{"detail":"boom"}')), 500);
+      }
+      return http.StreamedResponse(
+          Stream.value(utf8.encode('[{"id":1,"name":"Plumbing"}]')), 200);
+    }
+    return http.StreamedResponse(Stream.value(utf8.encode('[]')), 200);
+  }
+}
 
 /// Pumps the app with a placeholder home, then pushes PostJobScreen so the
 /// AppBar shows a real BackButton (needed for the leave-guard tests).
@@ -350,5 +392,29 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300)); // banner slide-in
 
     expect(find.textContaining('No internet connection'), findsOneWidget);
+  });
+
+  // ── 10. Issue 2: categories fetch failure shows retry, not a dead end ──
+  group('Issue 2: categories fetch error + retry', () {
+    testWidgets(
+        'throwing categories stub shows error + retry; retrying with a '
+        'working stub renders the chips', (tester) async {
+      _tallViewport(tester);
+      final stub = _CategoriesRetryStubClient();
+      final realJobs = JobsProvider(ApiClient(FakeTokenStore(), client: stub));
+      await tester.pumpWidget(_appReal(realJobs));
+      await tester.pumpAndSettle();
+
+      // First load failed — error + retry visible, no category chips yet.
+      expect(find.byType(FilterChip), findsNothing);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.textContaining('Server error'), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(FilterChip, 'Plumbing'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+    });
   });
 }

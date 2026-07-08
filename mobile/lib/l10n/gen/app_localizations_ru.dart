@@ -312,6 +312,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get statusExpired => 'Просрочен';
 
   @override
+  String get dayStatusPending => 'Ожидание';
+
+  @override
+  String get dayStatusProofUploaded => 'Результат загружен';
+
+  @override
+  String get dayStatusConfirmed => 'Подтверждено';
+
+  @override
+  String get dayStatusReleased => 'Освобождено';
+
+  @override
   String get feedEmptyTitle => 'Открытых вакансий пока нет';
 
   @override

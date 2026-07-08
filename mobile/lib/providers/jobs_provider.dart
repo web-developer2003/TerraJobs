@@ -17,27 +17,39 @@ class JobsProvider extends ChangeNotifier {
   bool _feedLoading = false;
   bool _myJobsLoading = false;
   bool _myActiveJobsLoading = false;
+  bool _categoriesLoading = false;
   String? _feedError;
   String? _myJobsError;
   String? _myActiveJobsError;
+  String? _categoriesError;
 
   bool get feedLoading => _feedLoading;
   bool get myJobsLoading => _myJobsLoading;
   bool get myActiveJobsLoading => _myActiveJobsLoading;
+  bool get categoriesLoading => _categoriesLoading;
   String? get feedError => _feedError;
   String? get myJobsError => _myJobsError;
   String? get myActiveJobsError => _myActiveJobsError;
+  String? get categoriesError => _categoriesError;
 
   /// Legacy alias for the feed spinner (kept until screens migrate).
   bool get loading => _feedLoading;
 
+  /// PostJob (Task 8) made category REQUIRED, so a swallowed fetch failure
+  /// used to leave the picker empty and submission permanently blocked.
+  /// Mirrors the feed/myJobs loading+error pattern so callers (PostJobScreen)
+  /// can show a retry affordance instead of a silent dead end.
   Future<void> loadCategories() async {
+    _categoriesLoading = true;
+    _categoriesError = null;
+    notifyListeners();
     try {
       final data = await api.get('/categories/');
       categories = (data as List).map((c) => Category.fromJson(c)).toList();
-    } on ApiException {
-      // Categories are decorative — keep whatever we already have.
+    } on ApiException catch (e) {
+      _categoriesError = e.message;
     } finally {
+      _categoriesLoading = false;
       notifyListeners();
     }
   }

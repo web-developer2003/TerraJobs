@@ -131,6 +131,36 @@ void main() {
     });
   });
 
+  group('Orchestrator — header pinned outside scroll (Issue 3)', () {
+    // JobHeaderSection's GlassCard(blur: true) is a static hero surface
+    // (spec §2.5) — repainting it on scroll violates the perf budget. It
+    // must sit outside the scrollable ListView, matching WalletScreen and
+    // ProfileScreen's Column[fixed header, Expanded(ListView)] pattern.
+    testWidgets('JobHeaderSection is not a descendant of the ListView',
+        (tester) async {
+      await tester.pumpWidget(_pumpScreen(
+        appUser: _hirerUser(),
+        jobJson: '{"id":1,"title":"Test job","status":"posted"}',
+      ));
+      await tester.pumpAndSettle();
+
+      final headerFinder = find.byType(JobHeaderSection);
+      final listViewFinder = find.byType(ListView);
+      expect(headerFinder, findsOneWidget);
+      expect(listViewFinder, findsOneWidget);
+      expect(
+        find.descendant(of: listViewFinder, matching: headerFinder),
+        findsNothing,
+      );
+      // The ListView (the rest of the sections) must be wrapped in an
+      // Expanded so the pinned header above it gets its intrinsic height.
+      expect(
+        find.ancestor(of: listViewFinder, matching: find.byType(Expanded)),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('Orchestrator — cancel requires confirm dialog', () {
     // actions_section.dart no longer exists (deleted pre-Task-13); cancel
     // lives inline in job_detail_screen.dart, so this pin drives the real

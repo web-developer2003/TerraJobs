@@ -628,6 +628,30 @@ abstract class AppLocalizations {
   /// **'Expired'**
   String get statusExpired;
 
+  /// JobDay.status=pending — the worker hasn't submitted this day yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get dayStatusPending;
+
+  /// JobDay.status=proof_uploaded — awaiting hirer confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Proof uploaded'**
+  String get dayStatusProofUploaded;
+
+  /// JobDay.status=confirmed — the hirer confirmed this day's work.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get dayStatusConfirmed;
+
+  /// JobDay.status=released — day not worked, commission freed.
+  ///
+  /// In en, this message translates to:
+  /// **'Released'**
+  String get dayStatusReleased;
+
   /// Feed tab empty state title.
   ///
   /// In en, this message translates to:

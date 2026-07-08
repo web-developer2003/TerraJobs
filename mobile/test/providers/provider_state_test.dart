@@ -52,10 +52,15 @@ void main() {
       expect(jobs.myJobs, isEmpty);
     });
 
-    test('loadCategories failure is swallowed (categories are cosmetic)',
+    // Issue 2: category is REQUIRED on PostJob, so a swallowed fetch failure
+    // used to leave the picker empty with no way to recover. loadCategories
+    // now mirrors loadFeed/loadMyJobs: spinner off, error recorded, no throw.
+    test('loadCategories failure: spinner off, error recorded, no throw',
         () async {
       final jobs = JobsProvider(_ThrowingApi());
       await jobs.loadCategories();
+      expect(jobs.categoriesLoading, isFalse);
+      expect(jobs.categoriesError, 'boom');
       expect(jobs.categories, isEmpty);
     });
 
