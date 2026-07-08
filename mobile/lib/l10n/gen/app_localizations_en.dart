@@ -649,4 +649,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileVerifiedBadge => 'MyID verified';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsAppearanceSection => 'Appearance';
+
+  @override
+  String get settingsLanguageSection => 'Language';
+
+  @override
+  String get settingsThemeSystem => 'Match system';
+
+  @override
+  String get settingsThemeLight => 'Light';
+
+  @override
+  String get settingsThemeDark => 'Dark';
+
+  @override
+  String get settingsLangEn => 'English';
+
+  @override
+  String get settingsLangUz => 'O‘zbekcha';
+
+  @override
+  String get settingsLangRu => 'Русский';
+
+  @override
+  String get settingsFooter => 'Preferences are saved on this device.';
 }

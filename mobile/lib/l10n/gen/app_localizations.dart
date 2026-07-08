@@ -1276,6 +1276,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'MyID verified'**
   String get profileVerifiedBadge;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsAppearanceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsAppearanceSection;
+
+  /// No description provided for @settingsLanguageSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguageSection;
+
+  /// No description provided for @settingsThemeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Match system'**
+  String get settingsThemeSystem;
+
+  /// No description provided for @settingsThemeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsThemeLight;
+
+  /// No description provided for @settingsThemeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsThemeDark;
+
+  /// No description provided for @settingsLangEn.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get settingsLangEn;
+
+  /// No description provided for @settingsLangUz.
+  ///
+  /// In en, this message translates to:
+  /// **'O‘zbekcha'**
+  String get settingsLangUz;
+
+  /// No description provided for @settingsLangRu.
+  ///
+  /// In en, this message translates to:
+  /// **'Русский'**
+  String get settingsLangRu;
+
+  /// No description provided for @settingsFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences are saved on this device.'**
+  String get settingsFooter;
 }
 
 class _AppLocalizationsDelegate

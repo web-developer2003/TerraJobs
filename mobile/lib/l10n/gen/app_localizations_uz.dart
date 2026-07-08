@@ -652,4 +652,34 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get profileVerifiedBadge => 'MyID tasdiqlangan';
+
+  @override
+  String get settingsTitle => 'Sozlamalar';
+
+  @override
+  String get settingsAppearanceSection => 'Ko‘rinish';
+
+  @override
+  String get settingsLanguageSection => 'Til';
+
+  @override
+  String get settingsThemeSystem => 'Tizim bo‘yicha';
+
+  @override
+  String get settingsThemeLight => 'Yorug’';
+
+  @override
+  String get settingsThemeDark => 'Qorong’i';
+
+  @override
+  String get settingsLangEn => 'English';
+
+  @override
+  String get settingsLangUz => 'O‘zbekcha';
+
+  @override
+  String get settingsLangRu => 'Русский';
+
+  @override
+  String get settingsFooter => 'Sozlamalar qurilmada saqlanadi.';
 }

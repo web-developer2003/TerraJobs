@@ -660,4 +660,34 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get profileVerifiedBadge => 'MyID подтверждён';
+
+  @override
+  String get settingsTitle => 'Настройки';
+
+  @override
+  String get settingsAppearanceSection => 'Оформление';
+
+  @override
+  String get settingsLanguageSection => 'Язык';
+
+  @override
+  String get settingsThemeSystem => 'Как в системе';
+
+  @override
+  String get settingsThemeLight => 'Светлая';
+
+  @override
+  String get settingsThemeDark => 'Тёмная';
+
+  @override
+  String get settingsLangEn => 'English';
+
+  @override
+  String get settingsLangUz => 'O‘zbekcha';
+
+  @override
+  String get settingsLangRu => 'Русский';
+
+  @override
+  String get settingsFooter => 'Настройки сохраняются на этом устройстве.';
 }

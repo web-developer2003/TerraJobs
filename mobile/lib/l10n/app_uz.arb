@@ -275,5 +275,15 @@
   "profileLogOutConfirmAction": "Chiqish",
   "profileLogOutConfirmCancel": "Bekor qilish",
   "profileSettingsSubtitle": "Til · Ko'rinish",
-  "profileVerifiedBadge": "MyID tasdiqlangan"
+  "profileVerifiedBadge": "MyID tasdiqlangan",
+  "settingsTitle": "Sozlamalar",
+  "settingsAppearanceSection": "Ko‘rinish",
+  "settingsLanguageSection": "Til",
+  "settingsThemeSystem": "Tizim bo‘yicha",
+  "settingsThemeLight": "Yorug’",
+  "settingsThemeDark": "Qorong’i",
+  "settingsLangEn": "English",
+  "settingsLangUz": "O‘zbekcha",
+  "settingsLangRu": "Русский",
+  "settingsFooter": "Sozlamalar qurilmada saqlanadi."
 }

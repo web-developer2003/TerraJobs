@@ -275,5 +275,15 @@
   "profileLogOutConfirmAction": "Выйти",
   "profileLogOutConfirmCancel": "Отмена",
   "profileSettingsSubtitle": "Язык · Оформление",
-  "profileVerifiedBadge": "MyID подтверждён"
+  "profileVerifiedBadge": "MyID подтверждён",
+  "settingsTitle": "Настройки",
+  "settingsAppearanceSection": "Оформление",
+  "settingsLanguageSection": "Язык",
+  "settingsThemeSystem": "Как в системе",
+  "settingsThemeLight": "Светлая",
+  "settingsThemeDark": "Тёмная",
+  "settingsLangEn": "English",
+  "settingsLangUz": "O‘zbekcha",
+  "settingsLangRu": "Русский",
+  "settingsFooter": "Настройки сохраняются на этом устройстве."
 }
