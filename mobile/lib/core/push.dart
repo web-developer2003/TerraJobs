@@ -119,9 +119,30 @@ class PushService {
         sound: true,
       );
 
-      final token = await messaging.getToken();
-      if (token != null) await _register(token);
-      messaging.onTokenRefresh.listen(_register);
+      // iOS needs a real APNs token before FCM will hand out a device
+      // token — that requires the Push Notifications entitlement from a
+      // PAID Apple Developer account (spec §12/§15). On today's
+      // free-signed build (or the simulator) this stays null forever:
+      // skip the token round-trip instead of letting getToken() hang or
+      // throw, but keep every other listener wired so this starts
+      // working the day the entitlement exists — no code change needed
+      // then, only the paid-account signing step (see
+      // mobile/ios/Runner/Info.plist's PUSH READINESS note).
+      var apnsReady = true;
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        final apnsToken = await messaging.getAPNSToken();
+        apnsReady = apnsToken != null;
+        if (!apnsReady && kDebugMode) {
+          debugPrint('[Push] no APNs token yet (free-signed build or '
+              'simulator) — skipping FCM token registration on iOS.');
+        }
+      }
+
+      if (apnsReady) {
+        final token = await messaging.getToken();
+        if (token != null) await _register(token);
+        messaging.onTokenRefresh.listen(_register);
+      }
 
       await _local.init(onTap: _onLocalNotificationTap);
 

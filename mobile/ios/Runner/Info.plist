@@ -41,6 +41,29 @@
 			<key>NSAllowsArbitraryLoads</key>
 			<true/>
 		</dict>
+		<!-- ============================================================== -->
+		<!-- PUSH READINESS (Task C5, Phase C).                             -->
+		<!-- UIBackgroundModes/remote-notification is safe to declare now — -->
+		<!-- it needs no code-signing entitlement and has no effect until   -->
+		<!-- APNs is actually configured. It lets a backgrounded app wake   -->
+		<!-- briefly to handle a silent push once push goes live.           -->
+		<!--                                                                -->
+		<!-- aps-environment (Runner.entitlements) is NOT added yet: a free -->
+		<!-- personal-team signing profile (spec §12 — how this app is      -->
+		<!-- installed on the owner's iPhone today) cannot carry the Push   -->
+		<!-- Notifications capability, and hand-editing                     -->
+		<!-- Runner.xcodeproj/project.pbxproj's CODE_SIGN_ENTITLEMENTS       -->
+		<!-- outside Xcode risks corrupting the project file. When the      -->
+		<!-- paid Apple Developer account exists: open Xcode -> Runner      -->
+		<!-- target -> Signing & Capabilities -> "+ Capability" -> Push     -->
+		<!-- Notifications. Xcode generates Runner.entitlements with        -->
+		<!-- aps-environment=development itself and wires the build         -->
+		<!-- setting — no manual entitlements file needed.                  -->
+		<!-- ============================================================== -->
+		<key>UIBackgroundModes</key>
+		<array>
+			<string>remote-notification</string>
+		</array>
 		<key>NSCameraUsageDescription</key>
 		<string>Ish natijasini tasdiqlash uchun rasm olishga ruxsat kerak</string>
 		<key>NSLocalNetworkUsageDescription</key>
