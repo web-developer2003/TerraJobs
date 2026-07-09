@@ -12,6 +12,8 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, TransactionTestCase
+from django.urls import reverse
+from rest_framework.test import APITestCase
 
 from accounts.models import Category, HirerProfile, Role, WorkerProfile
 from chat.models import Conversation, Message
@@ -439,3 +441,67 @@ class DeadTokenPruningTests(TransactionTestCase):
         self.assertFalse(self.token.is_active)
         self.assertTrue(other_token.is_active)
         self.assertTrue(mismatch_token.is_active)
+
+
+class DeviceUnregisterTests(APITestCase):
+    """POST /api/devices/unregister/ — logout-flow token teardown (C10).
+
+    Locked contract (plan header #1): auth required, idempotent (unknown or
+    already-inactive token -> 204), scoped to
+    ``filter(token=token, user=request.user)`` so a token string belonging to
+    another user is a silent no-op rather than touching their device.
+    """
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="unreguser", phone="+998900000091", role=Role.WORKER,
+            password="x",
+        )
+        self.other = User.objects.create_user(
+            username="otheruser", phone="+998900000092", role=Role.WORKER,
+            password="x",
+        )
+        self.token = DeviceToken.objects.create(
+            user=self.user, token="tok-unreg", platform=DeviceToken.Platform.ANDROID,
+        )
+        self.url = reverse("device-unregister")
+
+    def test_unregister_deactivates_own_token(self):
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(self.url, {"token": "tok-unreg"}, format="json")
+        self.assertEqual(resp.status_code, 204)
+        self.token.refresh_from_db()
+        self.assertFalse(self.token.is_active)
+
+    def test_unregister_unknown_token_is_idempotent(self):
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(self.url, {"token": "no-such-token"}, format="json")
+        self.assertEqual(resp.status_code, 204)
+
+    def test_unregister_already_inactive_token_is_idempotent(self):
+        self.token.is_active = False
+        self.token.save(update_fields=["is_active"])
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(self.url, {"token": "tok-unreg"}, format="json")
+        self.assertEqual(resp.status_code, 204)
+
+    def test_unregister_missing_token_is_bad_request(self):
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(self.url, {}, format="json")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_unregister_blank_token_is_bad_request(self):
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(self.url, {"token": ""}, format="json")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_unregister_requires_auth(self):
+        resp = self.client.post(self.url, {"token": "tok-unreg"}, format="json")
+        self.assertIn(resp.status_code, (401, 403))
+
+    def test_unregister_does_not_affect_other_users_token(self):
+        self.client.force_authenticate(self.other)
+        resp = self.client.post(self.url, {"token": "tok-unreg"}, format="json")
+        self.assertEqual(resp.status_code, 204)  # still idempotent-looking
+        self.token.refresh_from_db()
+        self.assertTrue(self.token.is_active)  # but NOT actually deactivated

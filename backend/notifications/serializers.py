@@ -10,6 +10,10 @@ class DeviceTokenSerializer(serializers.ModelSerializer):
         read_only_fields = ("created_at",)
 
 
+class DeviceUnregisterSerializer(serializers.Serializer):
+    token = serializers.CharField()
+
+
 class NotificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Notification

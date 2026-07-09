@@ -6,10 +6,12 @@ from .views import (
     NotificationListView,
     NotificationUnreadCountView,
     RegisterDeviceView,
+    UnregisterDeviceView,
 )
 
 urlpatterns = [
     path("devices/register/", RegisterDeviceView.as_view(), name="device-register"),
+    path("devices/unregister/", UnregisterDeviceView.as_view(), name="device-unregister"),
     path("notifications/", NotificationListView.as_view(), name="notifications"),
     path("notifications/unread-count/", NotificationUnreadCountView.as_view(),
          name="notifications-unread-count"),
