@@ -168,13 +168,22 @@ class _GlassPillNav extends StatelessWidget {
   Widget build(BuildContext context) {
     // NavigationBar background is already driven by tokens via navigationBarTheme
     // in AppTheme (surfaceStrong). The BackdropFilter adds the blur on top.
+    //
+    // Clamp text scaling for the nav only: labels are short by design (see
+    // ARB nav* values), but OS-level "larger text" accessibility settings
+    // can still push them past one line and wrap the pill. Capping at 1.1x
+    // keeps the row legible without letting it reflow. This does NOT affect
+    // text scaling anywhere else in the app.
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onDestinationSelected,
-          destinations: destinations,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.1,
+          child: NavigationBar(
+            selectedIndex: selectedIndex,
+            onDestinationSelected: onDestinationSelected,
+            destinations: destinations,
+          ),
         ),
       ),
     );

@@ -47,7 +47,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get navWorkerFeed => 'Найти работу';
+  String get navWorkerFeed => 'Поиск';
 
   @override
   String get navWorkerActive => 'Активные';
@@ -62,7 +62,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get navProfile => 'Профиль';
 
   @override
-  String get navHirerPostings => 'Мои объявления';
+  String get navHirerPostings => 'Объявления';
 
   @override
   String get navHirerActive => 'Активные';
