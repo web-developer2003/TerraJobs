@@ -3,20 +3,41 @@
 Three delivery channels (see ``push``):
   1. Persisted in-app ``Notification`` row — the source of truth.
   2. Live websocket broadcast — instant in-app updates while the app is open.
-  3. FCM push — OS-level notifications when the app is backgrounded/closed.
+  3. FCM push — OS-level notifications when the app is backgrounded/closed,
+     dispatched off the request path (see "FCM dispatch" below).
 
 FCM is sent via the ``firebase-admin`` SDK and only activates when service-
 account credentials are configured (``settings.FIREBASE_CREDENTIALS`` or the
 ``GOOGLE_APPLICATION_CREDENTIALS`` env var). Until then it safely no-ops with a
 log line, so every other channel keeps working in development.
+
+FCM dispatch: ``push()`` never blocks on the network. The actual send is
+deferred until the surrounding DB transaction commits (``transaction.
+on_commit``, matching the websocket broadcast) and then handed to a small
+module-level ``ThreadPoolExecutor`` so the HTTP request / chat consumer
+returns immediately. Each chunk of up to 500 tokens (FCM's per-multicast
+limit) is retried a few times with exponential backoff before being given up
+on. Tests never hit Google: they monkeypatch the module-level ``_fcm_sendable``
+seam instead of stubbing the network.
 """
 import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
+from django.db import transaction
 
 from .models import DeviceToken, Notification
 
 logger = logging.getLogger(__name__)
+
+# Bounded pool for off-request FCM sends. Small on purpose: this is I/O-bound
+# fan-out to Google's servers, not CPU work, and we never want push traffic to
+# be able to exhaust process resources.
+_FCM_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="fcm-send")
+_FCM_CHUNK_SIZE = 500          # FCM MulticastMessage hard limit
+_FCM_MAX_ATTEMPTS = 3          # 1 initial + 2 retries
+_FCM_BACKOFF_BASE = 0.5        # seconds; exponential: 0.5, 1.0
 
 # Lazily-initialised firebase_admin app; None until first use / if unavailable.
 _firebase_app = None
@@ -67,42 +88,23 @@ def _get_firebase_app():
         return None
 
 
-def _send_fcm(tokens, title, body, data):
-    """Send a push to a list of device tokens via FCM.
+def _default_fcm_sendable(message, app):
+    """Real send: calls the firebase-admin SDK.
 
-    No-ops (with a log line) when there are no tokens or Firebase isn't
-    configured. Dead/invalid tokens returned by FCM are deactivated so we stop
-    pushing to them.
+    Tests monkeypatch the module-level ``_fcm_sendable`` name (not this
+    function directly) so the real network call is never exercised.
     """
-    if not tokens:
-        return
-
-    app = _get_firebase_app()
-    if app is None:
-        logger.info(
-            "FCM push (disabled) -> %s devices: %s / %s",
-            len(tokens), title, body,
-        )
-        return
-
     from firebase_admin import messaging
 
-    # FCM data payload values must all be strings.
-    str_data = {k: str(v) for k, v in (data or {}).items() if v is not None}
+    return messaging.send_each_for_multicast(message, app=app)
 
-    message = messaging.MulticastMessage(
-        tokens=tokens,
-        notification=messaging.Notification(title=title, body=body),
-        data=str_data,
-        android=messaging.AndroidConfig(priority="high"),
-    )
-    try:
-        response = messaging.send_each_for_multicast(message, app=app)
-    except Exception:
-        logger.exception("FCM multicast send failed")
-        return
 
-    # Prune tokens FCM reports as unregistered/invalid.
+# Indirection seam for tests: ``services._fcm_sendable = fake_fn``.
+_fcm_sendable = _default_fcm_sendable
+
+
+def _prune_dead_tokens(tokens, response):
+    """Deactivate tokens FCM reports as unregistered/invalid."""
     dead = []
     for token, resp in zip(tokens, response.responses):
         if resp.success:
@@ -115,6 +117,75 @@ def _send_fcm(tokens, title, body, data):
     if dead:
         DeviceToken.objects.filter(token__in=dead).update(is_active=False)
         logger.info("Deactivated %s stale FCM tokens", len(dead))
+
+
+def _send_fcm_chunk(tokens, title, body, data):
+    """Send one chunk (<=500 tokens) of an FCM multicast.
+
+    Runs on an executor thread — never on the request path. No-ops (with a
+    log line) if Firebase isn't configured, matching the previous dev-mode
+    fallback. Retries transient send failures with exponential backoff; on
+    final failure it logs and gives up silently since nothing downstream is
+    waiting to catch an exception from a background thread.
+    """
+    app = _get_firebase_app()
+    if app is None:
+        logger.info(
+            "FCM push (disabled) -> %s devices: %s / %s",
+            len(tokens), title, body,
+        )
+        return
+
+    # FCM data payload values must all be strings.
+    str_data = {k: str(v) for k, v in (data or {}).items() if v is not None}
+
+    from firebase_admin import messaging
+
+    message = messaging.MulticastMessage(
+        tokens=tokens,
+        notification=messaging.Notification(title=title, body=body),
+        data=str_data,
+        android=messaging.AndroidConfig(priority="high"),
+    )
+
+    response = None
+    for attempt in range(_FCM_MAX_ATTEMPTS):
+        try:
+            response = _fcm_sendable(message, app)
+            break
+        except Exception:
+            if attempt == _FCM_MAX_ATTEMPTS - 1:
+                logger.exception(
+                    "FCM multicast send failed after %s attempts",
+                    _FCM_MAX_ATTEMPTS,
+                )
+                return
+            logger.warning(
+                "FCM multicast send failed (attempt %s/%s); retrying",
+                attempt + 1, _FCM_MAX_ATTEMPTS,
+            )
+            time.sleep(_FCM_BACKOFF_BASE * 2 ** attempt)
+
+    _prune_dead_tokens(tokens, response)
+
+
+def _dispatch_fcm(tokens, title, body, data):
+    """Chunk tokens into <=500-token groups and submit each chunk to the
+    module-level executor. Returns immediately — never blocks the caller.
+
+    No-ops synchronously (no executor submission at all) when ``tokens`` is
+    empty, so tests asserting "no push for a user with zero devices" need no
+    executor/on_commit machinery.
+    """
+    if not tokens:
+        return
+
+    chunks = [
+        tokens[i:i + _FCM_CHUNK_SIZE]
+        for i in range(0, len(tokens), _FCM_CHUNK_SIZE)
+    ]
+    for chunk in chunks:
+        _FCM_EXECUTOR.submit(_send_fcm_chunk, chunk, title, body, data)
 
 
 def _broadcast_ws(notification):
@@ -166,22 +237,25 @@ def push(user, title, body, data=None):
       1. Persist an in-app Notification row (source of truth).
       2. Broadcast it live over the user's websocket (instant in-app update).
       3. Send an FCM push to the user's registered devices (background push).
+
+    Returns the persisted ``Notification``. Both the websocket broadcast and
+    the FCM send are deferred until the surrounding DB transaction commits
+    (``transaction.on_commit``), so the client's auto-refresh never races
+    ahead of the data it's fetching, and run immediately when there's no open
+    transaction (e.g. chat messages). The FCM send additionally never blocks
+    this call: it's handed to a bounded background executor at commit time.
     """
     data = data or {}
     notification = Notification.objects.create(
         user=user, title=title, body=body, data=data
     )
-    # Defer the live broadcast until the surrounding DB transaction commits, so
-    # the client's auto-refresh never races ahead of the data it's fetching.
-    # Runs immediately when there's no open transaction (e.g. chat messages).
-    from django.db import transaction
-
-    transaction.on_commit(lambda: _broadcast_ws(notification))
     tokens = list(
         DeviceToken.objects.filter(user=user, is_active=True)
         .values_list("token", flat=True)
     )
-    _send_fcm(tokens, title, body, data)
+    transaction.on_commit(lambda: _broadcast_ws(notification))
+    transaction.on_commit(lambda: _dispatch_fcm(tokens, title, body, data))
+    return notification
 
 
 # --- event helpers ------------------------------------------------------
