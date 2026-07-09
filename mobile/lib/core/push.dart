@@ -2,9 +2,38 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
+import '../firebase_options.dart';
 import '../ui/components/app_banner.dart';
 import 'api_client.dart';
 import 'app_keys.dart';
+
+/// Handles FCM messages that arrive while the app is backgrounded or fully
+/// killed. Runs in its own background isolate — no widget tree, no
+/// Provider context, no [navigatorKey] — so only isolate-safe work belongs
+/// here. Messages that carry a `notification` block are already
+/// auto-displayed by the OS; this only needs to act on pure data messages.
+///
+/// MUST stay a top-level (or static) function annotated
+/// `@pragma('vm:entry-point')` — otherwise Flutter's release-build
+/// tree-shaker can strip it and the native side silently fails to find it
+/// by name (a classic, hard-to-diagnose "background push just doesn't
+/// work in release" bug).
+///
+/// Local-notification display for kind-routed data-only messages is added
+/// in Task C2 (needs `PushChannels` + `LocalNotifications`, introduced
+/// there); this stub only proves the registration wires up correctly.
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform);
+  }
+  if (kDebugMode) {
+    debugPrint(
+      '[Push] background message ${message.messageId}: data=${message.data}',
+    );
+  }
+}
 
 /// Firebase Cloud Messaging integration: registers this device with the backend
 /// and routes incoming pushes.
@@ -25,7 +54,16 @@ class PushService {
   Future<void> start() async {
     if (_started || kIsWeb) return;
     try {
-      await Firebase.initializeApp();
+      // main.dart already initializes the default app before runApp (needed so
+      // the background handler can register early) — guard against
+      // re-initializing it here, which firebase_core throws on
+      // ([core/duplicate-app]). Keeping this call also means PushService still
+      // self-initializes correctly if ever used from an entry point that
+      // skipped main.dart's early init (e.g. a future test harness).
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(
+            options: DefaultFirebaseOptions.currentPlatform);
+      }
       final messaging = FirebaseMessaging.instance;
 
       await messaging.requestPermission(alert: true, badge: true, sound: true);

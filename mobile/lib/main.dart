@@ -1,10 +1,15 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api_client.dart';
 import 'core/app_keys.dart';
 import 'core/lifecycle.dart';
+import 'core/push.dart';
 import 'core/token_store.dart';
+import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/jobs_provider.dart';
 import 'providers/locale_provider.dart';
@@ -19,10 +24,23 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'l10n/gen/app_localizations.dart';
 
-void main() {
+Future<void> main() async {
   // Platform channels (secure storage in AuthProvider.bootstrap) are used
   // before runApp, so the binding must exist first.
   WidgetsFlutterBinding.ensureInitialized();
+  // Must run before runApp so a killed-app FCM data message can still be
+  // caught by the background isolate. Wrapped in try/catch so a device
+  // without Play Services (or a misconfigured Firebase project) never
+  // blocks app boot — PushService.start() degrades the same way.
+  if (!kIsWeb) {
+    try {
+      await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform);
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] Firebase bootstrap failed: $e');
+    }
+  }
   final tokens = TokenStore();
   final api = ApiClient(tokens);
   // App-lifetime singletons created eagerly so they can be cross-wired.
