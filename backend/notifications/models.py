@@ -38,6 +38,9 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "read_at"], name="notif_user_readat_idx"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.title} -> {self.user.phone}"

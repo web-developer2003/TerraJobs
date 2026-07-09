@@ -62,41 +62,61 @@ class UnregisterDeviceView(APIView):
 
 
 MAX_SINCE_RESULTS = 200
+PAGE_SIZE = 20
 
 
 class NotificationListView(generics.ListAPIView):
-    """Notification list, plus a missed-event delta branch (Task C14).
+    """Notification list with server-driven cursor pagination (Task C15),
+    plus the missed-event delta branch (Task C14).
 
-    ``?since_id=<id>`` (valid positive int) returns
-    ``{"results": [...], "has_more": <bool>}`` — rows with ``id > since_id``,
-    newest first, capped at ``MAX_SINCE_RESULTS``. Any other value (missing,
-    non-integer, non-positive) is treated as absent and falls through to the
-    unchanged DRF-paginated response — offline clients on an older app build
-    must never see a 400 here. Task C15 replaces that fallback path with real
-    cursor pagination; this branch is untouched by that later change.
+    Every branch returns the SAME envelope, ordered ``-id``:
+    ``{"results": [...], "has_more": <bool>}``. ``pagination_class = None``
+    disables DRF's global ``PageNumberPagination`` for this view only —
+    every other endpoint keeps the default.
+
+    ``?since_id=<id>`` (valid positive int) wins if present: rows with
+    ``id > since_id``, newest first, capped at ``MAX_SINCE_RESULTS``. Any
+    other value (missing, non-integer, non-positive) is treated as absent.
+
+    Otherwise ``?before_id=<id>`` (valid positive int) returns rows with
+    ``id < before_id``, newest first, ``PAGE_SIZE`` rows — the infinite-scroll
+    cursor. With neither param, returns the newest ``PAGE_SIZE`` rows.
+    ``has_more`` is computed by over-fetching one extra row.
     """
 
     serializer_class = NotificationSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = None
 
     def get_queryset(self):
         return Notification.objects.filter(user=self.request.user)
 
     def get(self, request, *args, **kwargs):
-        since_id = self._parse_since_id(request.query_params.get("since_id"))
+        since_id = self._parse_int(request.query_params.get("since_id"))
         if since_id is not None:
-            qs = self.get_queryset().filter(id__gt=since_id).order_by("-id")
-            rows = list(qs[: MAX_SINCE_RESULTS + 1])
-            has_more = len(rows) > MAX_SINCE_RESULTS
-            rows = rows[:MAX_SINCE_RESULTS]
-            serializer = self.get_serializer(rows, many=True)
-            return Response({"results": serializer.data, "has_more": has_more})
-        return super().get(request, *args, **kwargs)
+            return self._since_response(since_id)
+        before_id = self._parse_int(request.query_params.get("before_id"))
+        qs = self.get_queryset().order_by("-id")
+        if before_id is not None:
+            qs = qs.filter(id__lt=before_id)
+        rows = list(qs[: PAGE_SIZE + 1])
+        has_more = len(rows) > PAGE_SIZE
+        rows = rows[:PAGE_SIZE]
+        serializer = self.get_serializer(rows, many=True)
+        return Response({"results": serializer.data, "has_more": has_more})
+
+    def _since_response(self, since_id):
+        qs = self.get_queryset().filter(id__gt=since_id).order_by("-id")
+        rows = list(qs[: MAX_SINCE_RESULTS + 1])
+        has_more = len(rows) > MAX_SINCE_RESULTS
+        rows = rows[:MAX_SINCE_RESULTS]
+        serializer = self.get_serializer(rows, many=True)
+        return Response({"results": serializer.data, "has_more": has_more})
 
     @staticmethod
-    def _parse_since_id(raw):
+    def _parse_int(raw):
         """A parseable positive int, or None for anything else (including
-        <= 0) — a non-positive since_id is treated as absent, not an error.
+        <= 0) — a non-positive value is treated as absent, not an error.
         """
         try:
             if raw is None:
@@ -115,7 +135,7 @@ class MarkNotificationsReadView(APIView):
         Notification.objects.filter(
             user=request.user, read_at__isnull=True
         ).update(read_at=timezone.now())
-        return Response({"status": "ok"})
+        return Response({"status": "ok", "unread": 0})
 
 
 class MarkOneNotificationReadView(APIView):
@@ -130,7 +150,10 @@ class MarkOneNotificationReadView(APIView):
         if n.read_at is None:
             n.read_at = timezone.now()
             n.save(update_fields=["read_at"])
-        return Response(NotificationSerializer(n).data)
+        unread = Notification.objects.filter(
+            user=request.user, read_at__isnull=True
+        ).count()
+        return Response({**NotificationSerializer(n).data, "unread": unread})
 
 
 class NotificationUnreadCountView(APIView):
