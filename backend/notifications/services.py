@@ -25,7 +25,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
-from django.db import transaction
+from django.db import close_old_connections, transaction
 
 from .models import DeviceToken, Notification
 
@@ -132,63 +132,87 @@ def _send_fcm_chunk(tokens, title, body, data, *, collapse_key, channel_id, badg
     channel + tray-collapsing); ``apns`` is built unconditionally (inert
     without a paid Apple developer account, but structurally correct and
     unit-testable via the fake sendable).
+
+    Runs on a ``fcm-send`` executor thread, so Django's ``request_finished``
+    signal (which normally calls ``close_old_connections()`` at the end of a
+    request) never fires here. Any ORM call made on this thread (e.g. inside
+    ``_prune_dead_tokens``) lazily opens its own DB connection that nothing
+    else would ever close — the whole body therefore runs inside a
+    try/finally that force-closes it, so a worker thread never accumulates a
+    connection across tasks.
     """
-    app = _get_firebase_app()
-    if app is None:
-        logger.info(
-            "FCM push (disabled) -> %s devices: %s / %s",
-            len(tokens), title, body,
-        )
-        return
-
-    # FCM data payload values must all be strings.
-    str_data = {k: str(v) for k, v in (data or {}).items() if v is not None}
-
-    from firebase_admin import messaging
-
-    android_notification = messaging.AndroidNotification(
-        channel_id=channel_id, tag=collapse_key,
-    )
-    android = messaging.AndroidConfig(
-        priority="high", collapse_key=collapse_key, notification=android_notification,
-    )
-    apns = messaging.APNSConfig(
-        headers={"apns-collapse-id": collapse_key} if collapse_key else None,
-        payload=messaging.APNSPayload(
-            aps=messaging.Aps(
-                alert=messaging.ApsAlert(title=title, body=body),
-                badge=badge, sound="default", content_available=True,
-            ),
-        ),
-    )
-
-    message = messaging.MulticastMessage(
-        tokens=tokens,
-        notification=messaging.Notification(title=title, body=body),
-        data=str_data,
-        android=android,
-        apns=apns,
-    )
-
-    response = None
-    for attempt in range(_FCM_MAX_ATTEMPTS):
-        try:
-            response = _fcm_sendable(message, app)
-            break
-        except Exception:
-            if attempt == _FCM_MAX_ATTEMPTS - 1:
-                logger.exception(
-                    "FCM multicast send failed after %s attempts",
-                    _FCM_MAX_ATTEMPTS,
-                )
-                return
-            logger.warning(
-                "FCM multicast send failed (attempt %s/%s); retrying",
-                attempt + 1, _FCM_MAX_ATTEMPTS,
+    try:
+        app = _get_firebase_app()
+        if app is None:
+            logger.info(
+                "FCM push (disabled) -> %s devices: %s / %s",
+                len(tokens), title, body,
             )
-            time.sleep(_FCM_BACKOFF_BASE * 2 ** attempt)
+            return
 
-    _prune_dead_tokens(tokens, response)
+        # FCM data payload values must all be strings.
+        str_data = {k: str(v) for k, v in (data or {}).items() if v is not None}
+
+        from firebase_admin import messaging
+
+        android_notification = messaging.AndroidNotification(
+            channel_id=channel_id, tag=collapse_key,
+        )
+        android = messaging.AndroidConfig(
+            priority="high", collapse_key=collapse_key, notification=android_notification,
+        )
+        apns = messaging.APNSConfig(
+            headers={"apns-collapse-id": collapse_key} if collapse_key else None,
+            payload=messaging.APNSPayload(
+                aps=messaging.Aps(
+                    alert=messaging.ApsAlert(title=title, body=body),
+                    badge=badge, sound="default", content_available=True,
+                ),
+            ),
+        )
+
+        message = messaging.MulticastMessage(
+            tokens=tokens,
+            notification=messaging.Notification(title=title, body=body),
+            data=str_data,
+            android=android,
+            apns=apns,
+        )
+
+        response = None
+        for attempt in range(_FCM_MAX_ATTEMPTS):
+            try:
+                response = _fcm_sendable(message, app)
+                break
+            except Exception:
+                if attempt == _FCM_MAX_ATTEMPTS - 1:
+                    logger.exception(
+                        "FCM multicast send failed after %s attempts",
+                        _FCM_MAX_ATTEMPTS,
+                    )
+                    return
+                logger.warning(
+                    "FCM multicast send failed (attempt %s/%s); retrying",
+                    attempt + 1, _FCM_MAX_ATTEMPTS,
+                )
+                time.sleep(_FCM_BACKOFF_BASE * 2 ** attempt)
+
+        # Pruning is best-effort housekeeping, not part of the send itself:
+        # a failure here (e.g. a dropped DB connection) must be logged, never
+        # silently lost. ``_dispatch_fcm`` discards the Future from
+        # ``.submit()``, so an uncaught exception here would otherwise vanish
+        # with zero observability and could look like pruning "just stopped"
+        # on that worker.
+        try:
+            _prune_dead_tokens(tokens, response)
+        except Exception:
+            logger.exception("Failed to prune dead FCM tokens")
+    finally:
+        # Release this thread's lazily-opened DB connection. Executor threads
+        # never see Django's request_finished signal, so without this a
+        # connection leaks per worker and later fails after a server-side
+        # idle timeout drops it out from under us.
+        close_old_connections()
 
 
 def _dispatch_fcm(tokens, title, body, data, *, collapse_key=None, channel_id=None, badge=None):

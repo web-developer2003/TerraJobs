@@ -223,6 +223,44 @@ class PushDispatchTests(TestCase):
         self.assertTrue(msg.apns.payload.aps.content_available)
         self.assertEqual(msg.apns.payload.aps.badge, 1)
 
+    # --- worker-thread DB safety (C7) ------------------------------------
+
+    def test_prune_failure_is_logged_and_does_not_escape_worker(self):
+        """A ``_prune_dead_tokens`` failure must be logged, not silently lost.
+
+        ``_dispatch_fcm`` discards the Future from ``.submit()``, so if the
+        exception weren't caught inside ``_send_fcm_chunk`` it would vanish
+        into the executor with zero observability. Draining the executor
+        (``ThreadPoolExecutor.shutdown(wait=True)``) must not raise even
+        though the fake sendable succeeds and pruning always blows up.
+        """
+        def exploding_prune(tokens, response):
+            raise RuntimeError("boom: prune blew up")
+
+        with patch.object(services, "_prune_dead_tokens", exploding_prune):
+            with self.assertLogs("notifications.services", level="ERROR") as log_ctx:
+                with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                    services.push(self.user, "Title", "Body", {"type": "test"})
+                # Must not raise: the prune failure is swallowed (after being
+                # logged) inside the worker task, not propagated back here.
+                self._drain(callbacks)
+
+        self.assertEqual(len(self.calls), 1)  # the send itself still happened
+        self.assertTrue(
+            any("prune" in message.lower() for message in log_ctx.output),
+        )
+
+    def test_close_old_connections_called_after_send(self):
+        """Every worker task must release its DB connection when it's done,
+        since executor threads never see Django's ``request_finished`` signal
+        (the normal trigger for ``close_old_connections()``)."""
+        with patch.object(services, "close_old_connections") as mock_close:
+            with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                services.push(self.user, "Title", "Body", {"type": "test"})
+            self._drain(callbacks)
+
+        mock_close.assert_called()
+
     def test_route_and_channel_per_kind(self):
         job, hirer, worker = self._make_job_fixtures()
         job.worker = worker
