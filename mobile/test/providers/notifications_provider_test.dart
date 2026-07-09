@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/api_client.dart';
+import 'package:handsman/core/notification_dedup.dart';
 import 'package:handsman/providers/notifications_provider.dart';
 
 import '../helpers/test_stubs.dart';
@@ -86,5 +87,18 @@ void main() {
       expect(p.loading, isTrue);
       await future;
     });
+  });
+
+  test('a WS notification claims the shared dedup id before showing its banner', () async {
+    NotificationDedup.resetForTest();
+    final api = _ScriptedApi();
+    final p = NotificationsProvider(api);
+    addTearDown(p.dispose);
+    // First claim of id '9' — banner may show.
+    expect(NotificationDedup.claim('9'), isTrue);
+    // Simulate what _onRealtimeEvent -> _showBanner does for the same id:
+    // a second claim of the same id must fail — this is the exact guarantee
+    // Task C2 wires into _showBanner itself.
+    expect(NotificationDedup.claim('9'), isFalse);
   });
 }

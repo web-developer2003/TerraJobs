@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/app_keys.dart';
+import '../core/notification_dedup.dart';
 import '../core/push.dart';
 import '../core/realtime.dart';
 import '../models/notification.dart';
@@ -86,15 +87,20 @@ class NotificationsProvider extends ChangeNotifier {
   }
 
   /// Show a tappable in-app banner for a live event. Dedup key is the
-  /// notification id, so a WS frame and a future FCM foreground message for
-  /// the same notification produce ONE banner. The "View" action keeps the
-  /// existing /job deep-link. (Strings here move to l10n in Phase B.)
+  /// notification id, claimed through the shared [NotificationDedup]
+  /// registry — the single point both this WS path and the FCM foreground
+  /// path (`PushService._onForeground`) consult before displaying anything,
+  /// so a WS frame and a slightly-delayed FCM message for the same
+  /// notification never both surface (spec §6.1). The "View" action keeps
+  /// the existing /job deep-link. (Strings here move to l10n in Phase B.)
   void _showBanner(RealtimeEvent e) {
     final note = e.raw['notification'];
+    final id = note is Map ? note['id']?.toString() : null;
+    if (!NotificationDedup.claim(id)) return;
     final body = e.body;
     final jobId = e.jobId;
     AppBanners.show(
-      id: note is Map ? note['id']?.toString() : null,
+      id: id,
       title: e.title ?? 'Notification',
       body: (body == null || body.isEmpty) ? null : body,
       actionLabel: jobId != null ? 'View' : null,

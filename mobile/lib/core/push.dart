@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -6,6 +8,9 @@ import '../firebase_options.dart';
 import '../ui/components/app_banner.dart';
 import 'api_client.dart';
 import 'app_keys.dart';
+import 'local_notifications.dart';
+import 'notification_dedup.dart';
+import 'push_channels.dart';
 
 /// Handles FCM messages that arrive while the app is backgrounded or fully
 /// killed. Runs in its own background isolate — no widget tree, no
@@ -19,9 +24,9 @@ import 'app_keys.dart';
 /// by name (a classic, hard-to-diagnose "background push just doesn't
 /// work in release" bug).
 ///
-/// Local-notification display for kind-routed data-only messages is added
-/// in Task C2 (needs `PushChannels` + `LocalNotifications`, introduced
-/// there); this stub only proves the registration wires up correctly.
+/// Kind-routed data-only messages are shown as a local system notification
+/// on the mapped channel (Task C2); messages that already carry a
+/// `notification` block are left alone — the OS auto-displays those.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (Firebase.apps.isEmpty) {
@@ -33,6 +38,17 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       '[Push] background message ${message.messageId}: data=${message.data}',
     );
   }
+  if (message.notification != null) return; // OS already displays these.
+  final channel = PushChannels.forKind(message.data['type']?.toString());
+  if (channel == null) return;
+  final local = LocalNotifications();
+  await local.init();
+  await local.show(
+    channelId: channel,
+    title: message.data['title']?.toString() ?? 'Handsman',
+    body: message.data['body']?.toString(),
+    payload: jsonEncode(message.data),
+  );
 }
 
 /// Firebase Cloud Messaging integration: registers this device with the backend
@@ -44,8 +60,10 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 /// only. System push lights up automatically once the Firebase project files
 /// are added; no code change needed.
 class PushService {
-  PushService(this.api);
+  PushService(this.api, {LocalNotifications? local})
+      : _local = local ?? LocalNotifications();
   final ApiClient api;
+  final LocalNotifications _local;
 
   bool _started = false;
 
@@ -77,6 +95,8 @@ class PushService {
       final token = await messaging.getToken();
       if (token != null) await _register(token);
       messaging.onTokenRefresh.listen(_register);
+
+      await _local.init(onTap: _onLocalNotificationTap);
 
       FirebaseMessaging.onMessage.listen(_onForeground);
       FirebaseMessaging.onMessageOpenedApp.listen(_onOpened);
@@ -117,18 +137,71 @@ class PushService {
     return raw is int ? raw : int.tryParse('${raw ?? ''}');
   }
 
-  /// App in foreground: OS won't auto-display, so show our own banner.
-  /// Routed through [AppBanners] so a WS frame and an FCM foreground message
-  /// for the same notification collapse into ONE banner (dedup by id).
+  /// App in foreground: OS won't auto-display, so show our own surface.
+  /// Kind-mapped messages (the normal case — every current backend event
+  /// carries `type`) render as a local system notification on the mapped
+  /// channel; kind-less messages fall back to the pre-existing [AppBanners]
+  /// banner. Either way, [NotificationDedup] is the single point both this
+  /// path and the WS path (`NotificationsProvider._showBanner`) consult
+  /// before displaying anything, so a WS frame and an FCM foreground
+  /// message for the same notification never both surface (spec §6.1).
   void _onForeground(RemoteMessage m) {
     final n = m.notification;
     if (n == null) return;
-    showForegroundBanner(
-      title: n.title,
-      body: n.body,
-      id: (m.data['notification_id'] ?? m.data['id'])?.toString() ?? n.title,
-      jobId: _jobIdFrom(m),
+    final routed = routeForeground(
+      notificationTitle: n.title,
+      notificationBody: n.body,
+      data: m.data,
+      showLocal: (channelId, title, body, payload) => _local.show(
+          channelId: channelId, title: title, body: body, payload: payload),
     );
+    if (!routed) return;
+    final channel = PushChannels.forKind(m.data['type']?.toString());
+    if (channel == null) {
+      // Unmapped kind — fall back to the pre-existing in-app banner.
+      showForegroundBanner(
+        title: n.title,
+        body: n.body,
+        id: (m.data['notification_id'] ?? m.data['id'])?.toString() ??
+            n.title,
+        jobId: _jobIdFrom(m),
+      );
+    }
+  }
+
+  /// Pure routing decision for a foreground FCM message: true if this
+  /// notification id has not been surfaced yet this session (and the
+  /// caller should now display it, via [showLocal] when the kind maps to a
+  /// channel, or the AppBanners banner otherwise); false if another surface
+  /// already claimed this id (spec §6.1 single dedup point).
+  @visibleForTesting
+  static bool routeForeground({
+    required String? notificationTitle,
+    String? notificationBody,
+    required Map<String, dynamic> data,
+    required void Function(
+            String channelId, String title, String? body, String? payload)
+        showLocal,
+  }) {
+    final id = (data['notification_id'] ?? data['id'])?.toString();
+    if (!NotificationDedup.claim(id)) return false;
+    final channel = PushChannels.forKind(data['type']?.toString());
+    if (channel != null) {
+      showLocal(channel, notificationTitle ?? 'Handsman', notificationBody,
+          jsonEncode(data));
+    }
+    return true;
+  }
+
+  /// User tapped a local system notification shown by [_local]: decode the
+  /// original FCM data payload (round-tripped as JSON in [show]'s
+  /// `payload`) and deep-link the same way a tapped OS-displayed push does.
+  void _onLocalNotificationTap(String? payload) {
+    if (payload == null) return;
+    try {
+      final data = Map<String, dynamic>.from(jsonDecode(payload) as Map);
+      _onOpened(RemoteMessage(data: data.map((k, v) => MapEntry(k, '$v'))));
+    } catch (_) {}
   }
 
   /// Display half of the foreground handler, extracted so widget tests can

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/app_keys.dart';
+import 'package:handsman/core/notification_dedup.dart';
 import 'package:handsman/core/push.dart';
 import 'package:handsman/ui/app_theme.dart';
 import 'package:handsman/ui/components/app_banner.dart';
@@ -80,5 +81,45 @@ void main() {
     expect(find.text('View'), findsNothing);
     expect(find.byType(TextButton), findsNothing);
     await drainBanner(tester);
+  });
+
+  group('foreground routing (Task C2)', () {
+    setUp(NotificationDedup.resetForTest);
+
+    test('kind-mapped data → local notification on the mapped channel, not a banner', () {
+      String? shownChannel;
+      final routed = PushService.routeForeground(
+        notificationTitle: 'New offer',
+        notificationBody: 'You got an offer',
+        data: {'type': 'offer', 'job_id': '5', 'notification_id': '9'},
+        showLocal: (channelId, title, body, payload) => shownChannel = channelId,
+      );
+      expect(routed, isTrue);
+      expect(shownChannel, 'offers');
+    });
+
+    test('kind-less data falls back to the AppBanners banner', () {
+      var localCalled = false;
+      final routed = PushService.routeForeground(
+        notificationTitle: 'Plain',
+        notificationBody: null,
+        data: <String, dynamic>{},
+        showLocal: (_, __, ___, ____) => localCalled = true,
+      );
+      expect(routed, isTrue);
+      expect(localCalled, isFalse); // caller falls back to showForegroundBanner
+    });
+
+    test('a second delivery of the same notification id is dropped entirely', () {
+      final data = {'type': 'offer', 'job_id': '5', 'notification_id': '9'};
+      var localCallCount = 0;
+      void local(String c, String t, String? b, String? p) => localCallCount++;
+      PushService.routeForeground(
+          notificationTitle: 'New offer', data: data, showLocal: local);
+      final routedAgain = PushService.routeForeground(
+          notificationTitle: 'New offer', data: data, showLocal: local);
+      expect(routedAgain, isFalse);
+      expect(localCallCount, 1);
+    });
   });
 }
