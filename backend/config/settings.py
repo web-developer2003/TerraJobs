@@ -187,13 +187,24 @@ SIMPLE_JWT = {
 CORS_ALLOW_ALL_ORIGINS = DEBUG  # tighten in production
 
 # --- Channels (websockets / real-time chat) ----------------------------
-# In-memory layer for local dev. Use Redis in production:
-#   CHANNEL_LAYERS = {"default": {
-#       "BACKEND": "channels_redis.core.RedisChannelLayer",
-#       "CONFIG": {"hosts": [("127.0.0.1", 6379)]}}}
-CHANNEL_LAYERS = {
-    "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
-}
+# Env-driven: "memory" (default) is fine for a single dev process; a
+# multi-worker deployment MUST set CHANNEL_BACKEND=redis with all workers
+# pointed at the same REDIS_URL, or group_send from one worker never reaches
+# a socket held open by another (silently dropped notifications).
+CHANNEL_BACKEND = env("CHANNEL_BACKEND", "memory")
+REDIS_URL = env("REDIS_URL", "redis://localhost:6379/0")
+
+if CHANNEL_BACKEND == "redis":
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [REDIS_URL]},
+        },
+    }
+else:
+    CHANNEL_LAYERS = {
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
+    }
 
 # --- Push notifications (FCM) ------------------------------------------
 # Absolute path to a Firebase service-account JSON key. When empty, FCM push
