@@ -16,6 +16,7 @@ from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from accounts.models import Category, HirerProfile, Role, WorkerProfile
+from chat import services as chat_services
 from chat.models import Conversation, Message
 from jobs import services as job_services
 from jobs.models import JobDay
@@ -208,6 +209,10 @@ class PushDispatchTests(TestCase):
         self.assertEqual(msg.data["type"], "chat")
         self.assertEqual(msg.data["route"], f"/chat/{convo.id}")
         self.assertEqual(msg.data["conversation_id"], str(convo.id))
+        # C11: no Notification row backs a chat push, so there is no id to
+        # send — the key must be entirely absent (client already tolerates
+        # its absence per C4).
+        self.assertNotIn("notification_id", msg.data)
         self.assertEqual(msg.android.notification.channel_id, "chat")
         self.assertEqual(msg.android.collapse_key, f"chat_{convo.id}")
         self.assertEqual(msg.android.notification.tag, f"chat_{convo.id}")
@@ -505,3 +510,120 @@ class DeviceUnregisterTests(APITestCase):
         self.assertEqual(resp.status_code, 204)  # still idempotent-looking
         self.token.refresh_from_db()
         self.assertTrue(self.token.is_active)  # but NOT actually deactivated
+
+
+class ChatPushVolumeTests(TestCase):
+    """C11: a chat message dispatches a collapsing FCM push but writes NO
+    ``Notification`` row and triggers NO ``ws/user/`` broadcast — chat's
+    unread signal for a backgrounded conversation is (until the C16
+    read-model workstream lands) the OS push alone. Non-chat kinds are
+    untouched, guarded here by ``test_offer_notification_unchanged_row_
+    broadcast_and_push``.
+    """
+
+    def setUp(self):
+        category = Category.objects.create(name="Cleaning")
+        hirer_user = User.objects.create_user(
+            username="hirer-chatpush", phone="+998900000096", role=Role.HIRER,
+            password="x",
+        )
+        self.hirer = HirerProfile.objects.get(user=hirer_user)
+        worker_user = User.objects.create_user(
+            username="worker-chatpush", phone="+998900000097", role=Role.WORKER,
+            password="x",
+        )
+        self.worker = WorkerProfile.objects.get(user=worker_user)
+        DeviceToken.objects.create(
+            user=worker_user, token="chatpush-tok", platform=DeviceToken.Platform.ANDROID,
+        )
+        self.job = job_services.post_job(
+            hirer=self.hirer, category=category, title="Clean flat",
+            city="Tashkent", days=2,
+        )
+        self.convo = Conversation.objects.create(job=self.job)
+        self.convo.participants.add(hirer_user, worker_user)
+        self.sender = hirer_user
+
+        self.calls = []
+        self._orig_sendable = services._fcm_sendable
+        services._fcm_sendable = self._fake_sendable
+        self._orig_app = services._get_firebase_app
+        services._get_firebase_app = lambda: object()  # truthy "configured" app
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        services._fcm_sendable = self._orig_sendable
+        services._get_firebase_app = self._orig_app
+
+    def _fake_sendable(self, message, app):
+        self.calls.append(message)
+        return _FakeBatchResponse([_FakeSendResponse(success=True)] * len(message.tokens))
+
+    def _drain(self, callbacks):
+        for cb in callbacks:
+            cb()
+        # Wait for all submitted executor work to finish before asserting
+        # (mirrors PushDispatchTests._drain — .submit() doesn't block).
+        services._FCM_EXECUTOR.shutdown(wait=True, cancel_futures=False)
+        services._FCM_EXECUTOR = ThreadPoolExecutor(max_workers=4)
+
+    def test_chat_messages_do_not_create_notification_rows(self):
+        before = Notification.objects.count()
+        for i in range(5):
+            msg = chat_services.post_message(
+                conversation=self.convo, sender=self.sender, text=f"msg {i}",
+            )
+            services.notify_new_message(msg)
+        self.assertEqual(Notification.objects.count(), before)
+
+    def test_chat_messages_do_not_broadcast_ws_user(self):
+        with patch.object(services, "_broadcast_ws") as mock_broadcast:
+            with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                msg = chat_services.post_message(
+                    conversation=self.convo, sender=self.sender, text="hi",
+                )
+                services.notify_new_message(msg)
+            self._drain(callbacks)
+        mock_broadcast.assert_not_called()
+
+    def test_chat_messages_still_push_with_shared_collapse_key(self):
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            for i in range(3):
+                msg = chat_services.post_message(
+                    conversation=self.convo, sender=self.sender, text=f"msg {i}",
+                )
+                services.notify_new_message(msg)
+        self._drain(callbacks)
+        self.assertEqual(len(self.calls), 3)
+        collapse_keys = {m.android.collapse_key for m in self.calls}
+        self.assertEqual(collapse_keys, {f"chat_{self.convo.id}"})
+
+    def test_chat_push_payload_shape_has_no_notification_id(self):
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            msg = chat_services.post_message(
+                conversation=self.convo, sender=self.sender, text="hello",
+            )
+            services.notify_new_message(msg)
+        self._drain(callbacks)
+        self.assertEqual(len(self.calls), 1)
+        sent = self.calls[0]
+        self.assertNotIn("notification_id", sent.data)
+        self.assertEqual(sent.data["type"], "chat")
+        self.assertEqual(sent.data["route"], f"/chat/{self.convo.id}")
+        self.assertEqual(sent.data["conversation_id"], str(self.convo.id))
+        self.assertEqual(sent.android.notification.channel_id, "chat")
+        self.assertEqual(sent.android.collapse_key, f"chat_{self.convo.id}")
+
+    def test_offer_notification_unchanged_row_broadcast_and_push(self):
+        """Regression guard: a non-chat kind must still create a Notification
+        row, still broadcast on ws/user/, and still push — completely
+        unaffected by C11's chat-only change."""
+        before = Notification.objects.count()
+        with patch.object(services, "_broadcast_ws") as mock_broadcast:
+            with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                services.notify_offer_received(self.job, self.worker)
+            self._drain(callbacks)
+        self.assertEqual(Notification.objects.count(), before + 1)
+        mock_broadcast.assert_called_once()
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.calls[0].data["type"], "offer")

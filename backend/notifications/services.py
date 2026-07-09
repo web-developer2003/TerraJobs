@@ -371,16 +371,59 @@ def push(user, title, body, data=None):
 
 
 # --- event helpers ------------------------------------------------------
+def _push_chat_message(participant, conversation, text):
+    """One participant's push for one chat message.
+
+    Chat is push-only (see ``notify_new_message``): no ``Notification`` row,
+    no ``ws/user/`` broadcast — just a collapsing FCM push. Split out from
+    ``notify_new_message``'s loop so ``tokens``/``fcm_data`` are fresh
+    locals per call, avoiding the classic late-binding closure-over-loop-
+    variable bug that would arise from building the ``on_commit`` lambda
+    directly inside a ``for participant in ...`` loop.
+    """
+    tokens = list(
+        DeviceToken.objects.filter(user=participant, is_active=True)
+        .values_list("token", flat=True)
+    )
+    kind = "chat"
+    fcm_data = {
+        "type": kind,
+        "route": _route_for(kind, conversation_id=conversation.id),
+        "conversation_id": conversation.id,
+        "job_id": conversation.job_id,
+        # Deliberately no "notification_id" — no Notification row backs a
+        # chat push (see notify_new_message docstring); the client's chat
+        # read state reconciles via the conversation's own message
+        # read-receipts (chat-v2 / C16 read-model workstream), not via
+        # Notification.id.
+    }
+    transaction.on_commit(lambda: _dispatch_fcm(
+        tokens, "New message", text, fcm_data,
+        collapse_key=_collapse_key_for(kind, conversation.id),
+        channel_id=_channel_for_kind(kind),
+        badge=None,  # No accurate cross-conversation unread count is
+                     # available from this workstream post-row-removal;
+                     # left unset rather than wrong. The C16 read-model
+                     # workstream's per-conversation unread counts are the
+                     # intended badge source (spec §6.2) and should feed
+                     # this parameter in a later change, not invented here.
+    ))
+
+
 def notify_new_message(message):
+    """Push-only for chat: no ``Notification`` row, no ``ws/user/``
+    broadcast (locked contract #5 — see plan header). Every other event
+    kind still goes through ``push()`` and keeps all three delivery
+    channels; this function is the one deliberate divergence.
+
+    The chat message itself is still delivered live to an open chat screen
+    by ``ChatConsumer``'s per-conversation group (``chat_<conversation_id>``,
+    ``chat/consumers.py``) — that path is untouched and unaffected by this
+    function; it does not call into ``notifications`` at all.
+    """
     convo = message.conversation
     for participant in convo.participants.exclude(id=message.sender_id):
-        push(
-            participant,
-            title="New message",
-            body=message.text[:120],
-            data={"type": "chat", "conversation_id": convo.id,
-                  "job_id": convo.job_id},
-        )
+        _push_chat_message(participant, convo, message.text[:120])
 
 
 def notify_application_received(job, worker):
