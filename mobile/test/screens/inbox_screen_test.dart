@@ -9,6 +9,7 @@ import 'package:handsman/core/token_store.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/models/user.dart';
 import 'package:handsman/providers/auth_provider.dart';
+import 'package:handsman/providers/chat_unread_provider.dart';
 import 'package:handsman/screens/chat_screen.dart';
 import 'package:handsman/screens/inbox_screen.dart';
 import 'package:handsman/ui/app_theme.dart';
@@ -63,35 +64,12 @@ class _FakeAuth extends ChangeNotifier implements AuthProvider {
   @override Future<void> logout() async {}
 }
 
-Widget _pump(String responseBody) {
-  mockSecureStorage();
-  final api = _apiWith(responseBody);
-  return ChangeNotifierProvider<AuthProvider>(
-    create: (_) => _FakeAuth(api),
-    child: MaterialApp(
-      theme: AppTheme.light(),
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+Widget _wrap(ApiClient api) => MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>(create: (_) => _FakeAuth(api)),
+        ChangeNotifierProvider<ChatUnreadProvider>(
+            create: (_) => ChatUnreadProvider(api)),
       ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      locale: const Locale('uz'),
-      home: const InboxScreen(),
-    ),
-  );
-}
-
-void main() {
-  testWidgets('shows SkeletonList while loading', (tester) async {
-    // Slow response: never completes during this pump
-    mockSecureStorage();
-    final api = ApiClient(FakeTokenStore(),
-        client: _FixedHttpClient('[]'),
-        timeout: const Duration(seconds: 30));
-    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>(
-      create: (_) => _FakeAuth(api),
       child: MaterialApp(
         theme: AppTheme.light(),
         localizationsDelegates: const [
@@ -104,7 +82,21 @@ void main() {
         locale: const Locale('uz'),
         home: const InboxScreen(),
       ),
-    ));
+    );
+
+Widget _pump(String responseBody) {
+  mockSecureStorage();
+  return _wrap(_apiWith(responseBody));
+}
+
+void main() {
+  testWidgets('shows SkeletonList while loading', (tester) async {
+    // Slow response: never completes during this pump
+    mockSecureStorage();
+    final api = ApiClient(FakeTokenStore(),
+        client: _FixedHttpClient('[]'),
+        timeout: const Duration(seconds: 30));
+    await tester.pumpWidget(_wrap(api));
     // Do NOT await — we want to see the skeleton before the future resolves
     await tester.pump();
     expect(find.byType(InboxScreen), findsOneWidget);
@@ -171,6 +163,40 @@ void main() {
     // Navigation initiated — ChatScreen will start loading
     // (it will fail to init since api has no real server, but the push happened)
     expect(tester.takeException(), isNull);
+  });
+
+  // Task C16 / #4: a conversation with an unread count shows a numeric badge,
+  // and the tile title is the JOB NAME (job_title), not "Ish #<id>".
+  testWidgets('tile shows the unread badge and the job-title name',
+      (tester) async {
+    const json = '''
+    [
+      {
+        "id": 7,
+        "job": 42,
+        "job_title": "Fix the sink",
+        "participants": [1, 2],
+        "created_at": "2026-07-01T10:00:00Z",
+        "last_message_at": "2026-07-01T10:05:00Z",
+        "unread_count": 3,
+        "last_message": {
+          "id": 3,
+          "conversation": 7,
+          "sender": 2,
+          "text": "Salom!",
+          "created_at": "2026-07-01T10:05:00Z",
+          "read_at": null
+        }
+      }
+    ]
+    ''';
+    await tester.pumpWidget(_pump(json));
+    await tester.pumpAndSettle();
+    // #4: title is the job name, not a "#42" fallback.
+    expect(find.text('Fix the sink'), findsOneWidget);
+    expect(find.textContaining('#42'), findsNothing);
+    // Unread badge shows the count.
+    expect(find.text('3'), findsOneWidget);
   });
 
   // Issue 1 (CRITICAL): a hirer with 2+ conversations on the same job must
@@ -244,21 +270,7 @@ void main() {
       'raw exception type', (tester) async {
     mockSecureStorage();
     final api = ApiClient(FakeTokenStore(), client: _ThrowingHttpClient());
-    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>(
-      create: (_) => _FakeAuth(api),
-      child: MaterialApp(
-        theme: AppTheme.light(),
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('uz'),
-        home: const InboxScreen(),
-      ),
-    ));
+    await tester.pumpWidget(_wrap(api));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('NetworkException'), findsNothing);

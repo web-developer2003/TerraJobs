@@ -7,6 +7,7 @@ import 'package:handsman/core/lifecycle.dart';
 import 'package:handsman/core/realtime.dart';
 import 'package:handsman/main.dart';
 import 'package:handsman/providers/auth_provider.dart';
+import 'package:handsman/providers/chat_unread_provider.dart';
 import 'package:handsman/providers/jobs_provider.dart';
 import 'package:handsman/providers/locale_provider.dart';
 import 'package:handsman/providers/notifications_provider.dart';
@@ -93,6 +94,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => WalletProvider(api)),
         ChangeNotifierProvider<NotificationsProvider>.value(
             value: notifications),
+        ChangeNotifierProvider(create: (_) => ChatUnreadProvider(api)),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],
@@ -143,6 +145,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => WalletProvider(api)),
         ChangeNotifierProvider<NotificationsProvider>.value(
             value: notifications),
+        ChangeNotifierProvider(create: (_) => ChatUnreadProvider(api)),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],

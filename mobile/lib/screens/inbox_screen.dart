@@ -7,6 +7,7 @@ import '../core/error_text.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../models/chat.dart';
 import '../providers/auth_provider.dart';
+import '../providers/chat_unread_provider.dart';
 import '../ui/components/empty_state.dart';
 import '../ui/components/skeleton.dart';
 import '../ui/tokens.dart';
@@ -53,6 +54,8 @@ class _InboxScreenState extends State<InboxScreen> {
               .map((j) => Conversation.fromJson(j as Map<String, dynamic>))
               .toList();
         });
+        // Keep the nav-level chat badge in sync with what we just loaded.
+        context.read<ChatUnreadProvider>().refresh();
       }
     } catch (e) {
       // describeApiError covers both typed ApiException failures (Network/
@@ -70,19 +73,25 @@ class _InboxScreenState extends State<InboxScreen> {
     }
   }
 
-  void _openConversation(BuildContext context, Conversation conv) {
+  Future<void> _openConversation(BuildContext context, Conversation conv) async {
     final me = context.read<AuthProvider>().user!.id;
     final counterpart = conv.participants.firstWhere(
       (id) => id != me,
       orElse: () => me,
     );
-    Navigator.of(context).push(MaterialPageRoute(
+    await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => ChatScreen(
         jobId: conv.jobId,
         conversationId: conv.id,
         withUserId: counterpart,
       ),
     ));
+    // Opening the conversation zeroed its unread server-side (GET-marks-read);
+    // reload so both the per-tile count and the nav badge reflect that.
+    if (context.mounted) {
+      context.read<ChatUnreadProvider>().refresh();
+      _load();
+    }
   }
 
   @override
@@ -168,6 +177,7 @@ class _ConversationTile extends StatelessWidget {
     final title = conv.jobTitle ?? '$jobPrefix #${conv.jobId}';
     final preview = conv.lastMessage?.text ?? '';
     final time = _relativeTime(conv.lastMessageAt, loc);
+    final unread = conv.unreadCount;
 
     return ListTile(
       leading: CircleAvatar(
@@ -175,21 +185,53 @@ class _ConversationTile extends StatelessWidget {
         child: Icon(Icons.chat_bubble_outline, color: t.primary, size: 20),
       ),
       title: Text(title,
-          style: theme.textTheme.titleSmall,
+          style: theme.textTheme.titleSmall
+              ?.copyWith(fontWeight: unread > 0 ? FontWeight.w700 : null),
           maxLines: 1,
           overflow: TextOverflow.ellipsis),
       subtitle: preview.isEmpty
           ? null
           : Text(preview,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: t.textSecondary),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: unread > 0 ? t.textPrimary : t.textSecondary,
+                fontWeight: unread > 0 ? FontWeight.w600 : null,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis),
-      trailing: time.isEmpty
+      trailing: (time.isEmpty && unread == 0)
           ? null
-          : Text(time,
-              style: theme.textTheme.labelSmall
-                  ?.copyWith(color: t.textMuted)),
+          : Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (time.isNotEmpty)
+                  Text(time,
+                      style: theme.textTheme.labelSmall
+                          ?.copyWith(color: t.textMuted)),
+                if (unread > 0) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                    constraints: const BoxConstraints(minWidth: 20),
+                    decoration: BoxDecoration(
+                      color: t.primary,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Text(
+                      unread > 99 ? '99+' : '$unread',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
       onTap: onTap,
     );
   }

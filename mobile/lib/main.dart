@@ -11,6 +11,7 @@ import 'core/push.dart';
 import 'core/token_store.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/chat_unread_provider.dart';
 import 'providers/jobs_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/notifications_provider.dart';
@@ -46,11 +47,13 @@ Future<void> main() async {
   final api = ApiClient(tokens);
   // App-lifetime singletons created eagerly so they can be cross-wired.
   final notifications = NotificationsProvider(api);
+  final chatUnread = ChatUnreadProvider(api);
   final auth = AuthProvider(api, tokens)
     ..beforeLogout = () async {
       // Push unregister + realtime disconnect must run BEFORE the tokens
       // are cleared, while the API calls can still authenticate.
       notifications.stopPolling();
+      chatUnread.stopPolling();
       notifications.disconnectRealtime();
     }
     ..bootstrap();
@@ -63,6 +66,7 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => WalletProvider(api)),
         ChangeNotifierProvider<NotificationsProvider>.value(
             value: notifications),
+        ChangeNotifierProvider<ChatUnreadProvider>.value(value: chatUnread),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],
@@ -82,6 +86,7 @@ class _HandsmanAppState extends State<HandsmanApp> {
   late final AppLifecycleManager _lifecycle;
   late final AuthProvider _auth;
   late final NotificationsProvider _notifications;
+  late final ChatUnreadProvider _chatUnread;
   bool _realtimeStarted = false;
 
   @override
@@ -89,6 +94,7 @@ class _HandsmanAppState extends State<HandsmanApp> {
     super.initState();
     _auth = context.read<AuthProvider>();
     _notifications = context.read<NotificationsProvider>();
+    _chatUnread = context.read<ChatUnreadProvider>();
     _lifecycle = AppLifecycleManager(onPause: _onPause, onResume: _onResume)
       ..start();
     _auth.addListener(_syncRealtimeToAuth);
@@ -103,9 +109,11 @@ class _HandsmanAppState extends State<HandsmanApp> {
       _realtimeStarted = true;
       _notifications.connectRealtime();
       _notifications.startPolling();
+      _chatUnread.startPolling();
     } else if (!authed && _realtimeStarted) {
       _realtimeStarted = false;
       _notifications.stopPolling();
+      _chatUnread.stopPolling();
       _notifications.pauseRealtime(); // full teardown ran in beforeLogout
     }
   }
@@ -113,6 +121,7 @@ class _HandsmanAppState extends State<HandsmanApp> {
   void _onPause() {
     if (!_realtimeStarted) return;
     _notifications.stopPolling();
+    _chatUnread.stopPolling();
     _notifications.pauseRealtime();
   }
 
@@ -120,6 +129,7 @@ class _HandsmanAppState extends State<HandsmanApp> {
     if (!_realtimeStarted) return;
     _notifications.connectRealtime();
     _notifications.startPolling(); // startPolling() refreshes unread now
+    _chatUnread.startPolling();
   }
 
   @override

@@ -7,6 +7,7 @@ import 'package:handsman/core/push.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/models/user.dart';
 import 'package:handsman/providers/auth_provider.dart';
+import 'package:handsman/providers/chat_unread_provider.dart';
 import 'package:handsman/providers/jobs_provider.dart';
 import 'package:handsman/providers/locale_provider.dart';
 import 'package:handsman/providers/notifications_provider.dart';
@@ -34,6 +35,7 @@ Widget _pumpHirerWithJobs({
       ),
       ChangeNotifierProvider(create: (_) => WalletProvider(fakeApiClient())),
       ChangeNotifierProvider(create: (_) => NotificationsProvider(fakeApiClient())),
+      ChangeNotifierProvider(create: (_) => ChatUnreadProvider(fakeApiClient())),
       ChangeNotifierProvider(create: (_) => LocaleProvider()),
       Provider<AppLifecycleManager>(
         create: (_) => AppLifecycleManager(onPause: () {}, onResume: () {}),
@@ -76,6 +78,7 @@ Widget _pump(AppUser appUser) {
       ChangeNotifierProvider(create: (_) => JobsProvider(fakeApiClient())),
       ChangeNotifierProvider(create: (_) => WalletProvider(fakeApiClient())),
       ChangeNotifierProvider(create: (_) => NotificationsProvider(fakeApiClient())),
+      ChangeNotifierProvider(create: (_) => ChatUnreadProvider(fakeApiClient())),
       ChangeNotifierProvider(create: (_) => LocaleProvider()),
       Provider<AppLifecycleManager>(
         create: (_) => AppLifecycleManager(onPause: () {}, onResume: () {}),
@@ -180,6 +183,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => JobsProvider(fakeApiClient())),
         ChangeNotifierProvider(create: (_) => WalletProvider(fakeApiClient())),
         ChangeNotifierProvider<NotificationsProvider>.value(value: notifications),
+        ChangeNotifierProvider(create: (_) => ChatUnreadProvider(fakeApiClient())),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
         Provider<AppLifecycleManager>(
           create: (_) => AppLifecycleManager(onPause: () {}, onResume: () {}),

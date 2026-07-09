@@ -10,6 +10,7 @@ import '../core/realtime.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../models/job.dart';
 import '../providers/auth_provider.dart';
+import '../providers/chat_unread_provider.dart';
 import '../providers/jobs_provider.dart';
 import '../providers/notifications_provider.dart';
 import '../ui/components/empty_state.dart';
@@ -40,6 +41,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = context.watch<AuthProvider>().user!;
     final isWorker = user.isWorker;
     final notifications = context.watch<NotificationsProvider>();
+    final chatUnread = context.watch<ChatUnreadProvider>().unread;
+
+    // Chat-tab icon with an unread count badge (Task C16).
+    Widget chatIcon(IconData icon) => Badge.count(
+          count: chatUnread,
+          isLabelVisible: chatUnread > 0,
+          child: Icon(icon),
+        );
 
     // ── Tab pages ────────────────────────────────────────────────────────
     final pages = <Widget>[
@@ -71,8 +80,8 @@ class _HomeScreenState extends State<HomeScreen> {
           label: t.navWorkerActive,
         ),
         NavigationDestination(
-          icon: const Icon(Icons.chat_bubble_outline),
-          selectedIcon: const Icon(Icons.chat_bubble),
+          icon: chatIcon(Icons.chat_bubble_outline),
+          selectedIcon: chatIcon(Icons.chat_bubble),
           label: t.navChat,
         ),
         NavigationDestination(
@@ -97,8 +106,8 @@ class _HomeScreenState extends State<HomeScreen> {
           label: t.navHirerActive,
         ),
         NavigationDestination(
-          icon: const Icon(Icons.chat_bubble_outline),
-          selectedIcon: const Icon(Icons.chat_bubble),
+          icon: chatIcon(Icons.chat_bubble_outline),
+          selectedIcon: chatIcon(Icons.chat_bubble),
           label: t.navChat,
         ),
         NavigationDestination(

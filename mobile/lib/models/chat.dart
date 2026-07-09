@@ -28,15 +28,19 @@ class Conversation {
     this.lastMessage,
     this.lastMessageAt,
     this.jobTitle,
+    this.unreadCount = 0,
     this.participants = const [],
   });
   final int id;
   final int jobId;
   final Message? lastMessage;
   final String? lastMessageAt;
-  /// Nullable: populated when the backend adds job_title to the serializer
-  /// (Phase B separate workstream). Currently always null.
+  /// The conversation's job title (Task C16). Null for older payloads that
+  /// predate the `job_title` serializer field; the inbox then shows "#<id>".
   final String? jobTitle;
+  /// The current user's unread message count for this conversation (Task C16).
+  /// Defaults to 0 for any payload predating the field.
+  final int unreadCount;
   final List<int> participants;
 
   factory Conversation.fromJson(Map<String, dynamic> j) => Conversation(
@@ -47,6 +51,7 @@ class Conversation {
             : null,
         lastMessageAt: j['last_message_at'] as String?,
         jobTitle: j['job_title'] as String?,
+        unreadCount: j['unread_count'] as int? ?? 0,
         participants: (j['participants'] as List?)
                 ?.map((p) => (p as int))
                 .toList() ??

@@ -39,6 +39,11 @@ class ConversationUnreadTests(APITestCase):
         resp = self.client.get(reverse("conversations"))
         self.assertEqual(resp.data["results"][0]["unread_count"], 2)
 
+    def test_conversation_serializes_job_title(self):
+        # #4: chat titles show the job name, not a number.
+        resp = self.client.get(reverse("conversations"))
+        self.assertEqual(resp.data["results"][0]["job_title"], "Clean flat")
+
     def test_sender_sees_zero_unread_for_their_own_conversation(self):
         self.client.force_authenticate(self.worker_user)
         resp = self.client.get(reverse("conversations"))
