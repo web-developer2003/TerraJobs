@@ -43,11 +43,18 @@ void main() {
       async.flushMicrotasks();
       expect(connector.channels, hasLength(2));
 
-      // ...and comes back: the provider resyncs missed state.
+      // ...and comes back: the server greets with a snapshot frame, which
+      // drives the resync (Task C14) — local `items` is still empty here
+      // (this provider never called loadList), so the snapshot's newer
+      // latest_id triggers a full reload, NOT a separate unread-count call
+      // (unread comes from the snapshot frame itself).
       connector.channels[1].readyCompleter.complete();
       async.flushMicrotasks();
-      expect(calls, contains('/api/notifications/unread-count/'));
+      connector.channels[1].serverSends(
+          {'type': 'snapshot', 'unread': 3, 'latest_id': 9});
+      async.flushMicrotasks();
       expect(calls, contains('/api/notifications/'));
+      expect(calls, isNot(contains('/api/notifications/unread-count/')));
       expect(provider.unread, 3);
 
       provider.dispose();
@@ -93,6 +100,45 @@ void main() {
       expect(tokens.refreshToken, 'r2'); // rotation persisted
 
       realtime.dispose();
+    });
+  });
+
+  group('RealtimeEvent.fromJson — snapshot frame (Task C14)', () {
+    test('isSnapshot is true only for a snapshot frame', () {
+      expect(
+        RealtimeEvent.fromJson(
+            {'type': 'snapshot', 'unread': 0, 'latest_id': null}).isSnapshot,
+        isTrue,
+      );
+      expect(
+        RealtimeEvent.fromJson({'type': 'notification'}).isSnapshot,
+        isFalse,
+      );
+    });
+
+    test('latestId parses an int latest_id', () {
+      final e = RealtimeEvent.fromJson(
+          {'type': 'snapshot', 'unread': 2, 'latest_id': 42});
+      expect(e.latestId, 42);
+      expect(e.unread, 2);
+    });
+
+    test('latestId is null when latest_id is absent or null', () {
+      expect(
+        RealtimeEvent.fromJson(
+            {'type': 'snapshot', 'unread': 0, 'latest_id': null}).latestId,
+        isNull,
+      );
+      expect(
+        RealtimeEvent.fromJson({'type': 'snapshot', 'unread': 0}).latestId,
+        isNull,
+      );
+    });
+
+    test('latestId parses a numeric string latest_id', () {
+      final e = RealtimeEvent.fromJson(
+          {'type': 'snapshot', 'unread': 1, 'latest_id': '17'});
+      expect(e.latestId, 17);
     });
   });
 }

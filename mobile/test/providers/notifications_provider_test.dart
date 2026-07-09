@@ -2,8 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/api_client.dart';
 import 'package:handsman/core/notification_dedup.dart';
 import 'package:handsman/core/push.dart';
+import 'package:handsman/core/realtime.dart';
+import 'package:handsman/models/notification.dart';
 import 'package:handsman/providers/notifications_provider.dart';
 
+import '../helpers/fake_socket.dart';
 import '../helpers/test_stubs.dart';
 
 class _RecordingPush extends PushService {
@@ -18,16 +21,34 @@ class _RecordingPush extends PushService {
 }
 
 /// Scripted ApiClient: `/notifications/` either throws or returns
-/// [listResponse]; everything else answers benignly.
+/// [listResponse]; `/notifications/?since_id=` (Task C14 delta fetch) either
+/// throws (per [failDelta]) or returns [deltaResponse]; everything else
+/// answers benignly. [calls] records every path requested and [lastSinceId]
+/// the most recent `since_id` sent, so tests can assert which endpoint (if
+/// any) a snapshot resync actually hit.
 class _ScriptedApi extends ApiClient {
-  _ScriptedApi() : super(FakeTokenStore());
+  _ScriptedApi()
+      : super(FakeTokenStore()
+          ..accessToken = 'tok'
+          ..refreshToken = 'r');
 
   bool failList = false;
+  bool failDelta = false;
   List<Map<String, dynamic>> listResponse = [];
+  List<Map<String, dynamic>> deltaResponse = [];
+  final List<String> calls = [];
+  int? lastSinceId;
 
   @override
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
+    calls.add(path);
     if (path == '/notifications/') {
+      final sinceId = query?['since_id'];
+      if (sinceId != null) {
+        lastSinceId = sinceId as int;
+        if (failDelta) throw const ServerException('boom', statusCode: 500);
+        return {'results': deltaResponse, 'has_more': false};
+      }
       if (failList) throw const ServerException('boom', statusCode: 500);
       return listResponse;
     }
@@ -149,6 +170,126 @@ void main() {
       p.disconnectRealtime();
 
       expect(order, ['push.stop']);
+    });
+  });
+
+  group('NotificationsProvider.loadDelta', () {
+    test('fetches since sinceId and prepends de-duplicated results',
+        () async {
+      final api = _ScriptedApi()
+        ..deltaResponse = [_note(11), _note(9), _note(10)];
+      final p = NotificationsProvider(api);
+      addTearDown(p.dispose);
+      p.items = [AppNotification.fromJson(_note(9))];
+
+      await p.loadDelta(sinceId: 9);
+
+      expect(api.lastSinceId, 9);
+      expect(p.items.map((n) => n.id).toList(), [11, 10, 9],
+          reason: 'the id-9 row already present locally must not duplicate');
+    });
+  });
+
+  group('snapshot-driven resync (Task C14)', () {
+    /// Wires a [NotificationsProvider] to a real [RealtimeService] over a
+    /// fake socket and waits for it to report connected, so the caller can
+    /// immediately push a synthetic server frame through the real
+    /// `_onRealtimeEvent` -> `_onSnapshot` path.
+    Future<(NotificationsProvider, FakeConnector)> connectedProvider(
+        _ScriptedApi api) async {
+      final connector = FakeConnector();
+      final realtime = RealtimeService(api, connector: connector.call);
+      final provider = NotificationsProvider(api, realtime: realtime);
+      realtime.connect();
+      await pumpEventQueue();
+      connector.channels[0].readyCompleter.complete();
+      await pumpEventQueue();
+      expect(realtime.isConnected, isTrue);
+      return (provider, connector);
+    }
+
+    test(
+        'snapshot with matching latest_id only updates unread, no network '
+        'call', () async {
+      final api = _ScriptedApi();
+      final (p, connector) = await connectedProvider(api);
+      addTearDown(p.dispose);
+      p.items = [AppNotification.fromJson(_note(9))];
+
+      connector.channels[0]
+          .serverSends({'type': 'snapshot', 'unread': 1, 'latest_id': 9});
+      await pumpEventQueue();
+
+      expect(p.unread, 1);
+      expect(api.calls, isNot(contains('/notifications/')));
+    });
+
+    test(
+        'snapshot with null latest_id (server has zero notifications) only '
+        'updates unread, no network call', () async {
+      final api = _ScriptedApi();
+      final (p, connector) = await connectedProvider(api);
+      addTearDown(p.dispose);
+      p.items = [AppNotification.fromJson(_note(9))];
+
+      connector.channels[0]
+          .serverSends({'type': 'snapshot', 'unread': 0, 'latest_id': null});
+      await pumpEventQueue();
+
+      expect(p.unread, 0);
+      expect(api.calls, isNot(contains('/notifications/')));
+    });
+
+    test('snapshot with empty local items triggers a full reload (cold '
+        'state)', () async {
+      final api = _ScriptedApi()..listResponse = [_note(5)];
+      final (p, connector) = await connectedProvider(api);
+      addTearDown(p.dispose);
+      expect(p.items, isEmpty);
+
+      connector.channels[0]
+          .serverSends({'type': 'snapshot', 'unread': 2, 'latest_id': 5});
+      await pumpEventQueue();
+
+      expect(p.unread, 2);
+      expect(p.items.map((n) => n.id).toList(), [5]);
+      expect(api.lastSinceId, isNull,
+          reason: 'cold state has nothing to diff against — full reload, '
+              'not a delta fetch');
+    });
+
+    test(
+        'snapshot with newer latest_id fetches delta and prepends '
+        'de-duplicated', () async {
+      final api = _ScriptedApi()..deltaResponse = [_note(11), _note(10)];
+      final (p, connector) = await connectedProvider(api);
+      addTearDown(p.dispose);
+      p.items = [AppNotification.fromJson(_note(9))];
+
+      connector.channels[0]
+          .serverSends({'type': 'snapshot', 'unread': 3, 'latest_id': 11});
+      await pumpEventQueue();
+
+      expect(p.unread, 3);
+      expect(api.lastSinceId, 9);
+      expect(p.items.map((n) => n.id).toList(), [11, 10, 9]);
+    });
+
+    test('delta fetch failure falls back to full reload', () async {
+      final api = _ScriptedApi()
+        ..failDelta = true
+        ..listResponse = [_note(20)];
+      final (p, connector) = await connectedProvider(api);
+      addTearDown(p.dispose);
+      p.items = [AppNotification.fromJson(_note(9))];
+
+      connector.channels[0]
+          .serverSends({'type': 'snapshot', 'unread': 1, 'latest_id': 20});
+      await pumpEventQueue();
+
+      expect(p.unread, 1);
+      expect(p.items, hasLength(1));
+      expect(p.items.single.id, 20);
     });
   });
 }

@@ -15,11 +15,8 @@ class NotificationsProvider extends ChangeNotifier {
       : _realtime = realtime ?? RealtimeService(api),
         _push = push ?? PushService(api) {
     _realtimeSub = _realtime.events.listen(_onRealtimeEvent);
-    // After any reconnect, pull whatever we missed while offline.
-    _realtime.onReconnected = () {
-      refreshUnread();
-      loadList(reset: true);
-    };
+    // Resync is entirely snapshot-driven now (see _onSnapshot) — no blind
+    // onReconnected reload.
     _push.permissionStatus.addListener(_onPermissionChanged);
   }
   final ApiClient api;
@@ -79,6 +76,10 @@ class NotificationsProvider extends ChangeNotifier {
   }
 
   void _onRealtimeEvent(RealtimeEvent e) {
+    if (e.isSnapshot) {
+      _onSnapshot(e);
+      return;
+    }
     if (!e.isNotification) return;
 
     // Keep the unread badge instantly in sync.
@@ -101,6 +102,30 @@ class NotificationsProvider extends ChangeNotifier {
     notifyListeners();
 
     _showBanner(e);
+  }
+
+  /// Resync driven by the connect-time `'snapshot'` frame (Task C13/C14) —
+  /// replaces a blind `onReconnected` reload with a targeted delta fetch
+  /// whenever possible:
+  ///  * server has zero notifications, or the local list is already caught
+  ///    up with the server's newest id → just adopt `unread`, no network call.
+  ///  * local list is empty (cold state) → nothing to diff against, full
+  ///    [loadList].
+  ///  * otherwise → [loadDelta] for exactly what was missed, prepended.
+  void _onSnapshot(RealtimeEvent e) {
+    if (e.unread != null) unread = e.unread!;
+    final serverLatest = e.latestId;
+    final localLatest = items.isNotEmpty ? items.first.id : null;
+    if (serverLatest == null || serverLatest == localLatest) {
+      notifyListeners();
+      return;
+    }
+    if (localLatest == null) {
+      loadList(reset: true);
+      return;
+    }
+    notifyListeners();
+    loadDelta(sinceId: localLatest);
   }
 
   /// Show a tappable in-app banner for a live event. Dedup key is the
@@ -184,6 +209,29 @@ class NotificationsProvider extends ChangeNotifier {
     } finally {
       loading = false;
       notifyListeners();
+    }
+  }
+
+  /// Fetch only what was missed since [sinceId] (`?since_id=`) and prepend
+  /// the de-duplicated results to [items] — the targeted counterpart to a
+  /// full [loadList], driven by [_onSnapshot] when the server's latest id is
+  /// ahead of what we already have locally. On network failure, falls back
+  /// to a full [loadList] reset per spec.
+  Future<void> loadDelta({required int sinceId}) async {
+    try {
+      final data = await api.get('/notifications/', query: {'since_id': sinceId});
+      final results = data is Map ? (data['results'] ?? data) : data;
+      final fresh = (results as List)
+          .map((j) => AppNotification.fromJson(j as Map<String, dynamic>))
+          .toList();
+      final existingIds = items.map((n) => n.id).toSet();
+      final deduped = fresh.where((n) => !existingIds.contains(n.id)).toList();
+      if (deduped.isNotEmpty) {
+        items = [...deduped, ...items];
+        notifyListeners();
+      }
+    } on ApiException catch (_) {
+      await loadList(reset: true); // fallback per spec
     }
   }
 

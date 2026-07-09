@@ -19,6 +19,7 @@ class RealtimeEvent {
     this.unread,
     this.title,
     this.body,
+    this.latestId,
     this.raw = const {},
   });
 
@@ -28,9 +29,15 @@ class RealtimeEvent {
   final int? unread;
   final String? title;
   final String? body;
+  final int? latestId;
   final Map<String, dynamic> raw;
 
   bool get isNotification => type == 'notification';
+
+  /// The connect-time resync frame (Task C13/C14): `{"type":"snapshot",
+  /// "unread":<int>,"latest_id":<int|null>}`. Drives client resync — see
+  /// `NotificationsProvider._onSnapshot`.
+  bool get isSnapshot => type == 'snapshot';
 
   factory RealtimeEvent.fromJson(Map<String, dynamic> j) {
     int? asInt(dynamic v) =>
@@ -43,6 +50,7 @@ class RealtimeEvent {
       unread: asInt(j['unread']),
       title: note is Map ? note['title']?.toString() : null,
       body: note is Map ? note['body']?.toString() : null,
+      latestId: asInt(j['latest_id']),
       raw: j,
     );
   }

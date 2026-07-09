@@ -61,12 +61,50 @@ class UnregisterDeviceView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+MAX_SINCE_RESULTS = 200
+
+
 class NotificationListView(generics.ListAPIView):
+    """Notification list, plus a missed-event delta branch (Task C14).
+
+    ``?since_id=<id>`` (valid positive int) returns
+    ``{"results": [...], "has_more": <bool>}`` — rows with ``id > since_id``,
+    newest first, capped at ``MAX_SINCE_RESULTS``. Any other value (missing,
+    non-integer, non-positive) is treated as absent and falls through to the
+    unchanged DRF-paginated response — offline clients on an older app build
+    must never see a 400 here. Task C15 replaces that fallback path with real
+    cursor pagination; this branch is untouched by that later change.
+    """
+
     serializer_class = NotificationSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         return Notification.objects.filter(user=self.request.user)
+
+    def get(self, request, *args, **kwargs):
+        since_id = self._parse_since_id(request.query_params.get("since_id"))
+        if since_id is not None:
+            qs = self.get_queryset().filter(id__gt=since_id).order_by("-id")
+            rows = list(qs[: MAX_SINCE_RESULTS + 1])
+            has_more = len(rows) > MAX_SINCE_RESULTS
+            rows = rows[:MAX_SINCE_RESULTS]
+            serializer = self.get_serializer(rows, many=True)
+            return Response({"results": serializer.data, "has_more": has_more})
+        return super().get(request, *args, **kwargs)
+
+    @staticmethod
+    def _parse_since_id(raw):
+        """A parseable positive int, or None for anything else (including
+        <= 0) — a non-positive since_id is treated as absent, not an error.
+        """
+        try:
+            if raw is None:
+                return None
+            value = int(raw)
+        except (TypeError, ValueError):
+            return None
+        return value if value > 0 else None
 
 
 class MarkNotificationsReadView(APIView):
