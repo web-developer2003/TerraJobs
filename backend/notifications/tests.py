@@ -7,16 +7,21 @@ is also monkeypatched to return a truthy "configured" sentinel so
 ``FIREBASE_CREDENTIALS`` gate.
 """
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from accounts.models import Role
+from accounts.models import Category, HirerProfile, Role, WorkerProfile
+from chat.models import Conversation, Message
+from jobs import services as job_services
+from jobs.models import JobDay
 from notifications import services
 from notifications.models import DeviceToken, Notification
 
 User = get_user_model()
+D = Decimal
 
 
 class _FakeSendResponse:
@@ -134,3 +139,116 @@ class PushDispatchTests(TestCase):
         self.assertEqual(len(self.calls), 2)
         chunk_lengths = sorted(len(message.tokens) for message in self.calls)
         self.assertEqual(chunk_lengths, [1, 500])
+
+    # --- FCM payload correctness (data/route/channel/collapse/APNS) -----
+
+    def _make_job_fixtures(self):
+        """Minimal Job/HirerProfile/WorkerProfile fixtures for the payload-
+        shape tests below — mirrors jobs.tests.JobFlowTests.setUp but skips
+        wallet funding (unneeded here: we call notify_* helpers directly
+        instead of driving the full job_services accept/attach flow). Both
+        users get a device token so every notify_* call under test actually
+        reaches ``_send_fcm_chunk``.
+        """
+        category = Category.objects.create(name="Cleaning")
+        hirer_user = User.objects.create_user(
+            username="hirer-push", phone="+998900000093", role=Role.HIRER,
+            password="x",
+        )
+        hirer = HirerProfile.objects.get(user=hirer_user)
+        worker_user = User.objects.create_user(
+            username="worker-push", phone="+998900000094", role=Role.WORKER,
+            password="x",
+        )
+        worker = WorkerProfile.objects.get(user=worker_user)
+        DeviceToken.objects.create(
+            user=hirer_user, token="hirer-tok", platform=DeviceToken.Platform.ANDROID,
+        )
+        DeviceToken.objects.create(
+            user=worker_user, token="worker-tok", platform=DeviceToken.Platform.ANDROID,
+        )
+        job = job_services.post_job(
+            hirer=hirer, category=category, title="Clean flat",
+            city="Tashkent", days=2,
+        )
+        return job, hirer, worker
+
+    def test_offer_payload_shape(self):
+        job, hirer, worker = self._make_job_fixtures()
+
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            services.notify_offer_received(job, worker)
+        self._drain(callbacks)
+
+        notification = Notification.objects.get(user=worker.user)
+        msg = self.calls[0]
+        self.assertEqual(msg.data["type"], "offer")
+        self.assertEqual(msg.data["route"], f"/job/{job.id}")
+        self.assertEqual(msg.data["job_id"], str(job.id))
+        self.assertEqual(msg.data["notification_id"], str(notification.id))
+        self.assertNotIn("conversation_id", msg.data)
+        self.assertEqual(msg.android.notification.channel_id, "offers")
+        self.assertIsNone(msg.android.collapse_key)
+
+    def test_chat_payload_shape_and_collapse_key(self):
+        job, hirer, worker = self._make_job_fixtures()
+        convo = Conversation.objects.create(job=job)
+        convo.participants.add(hirer.user, worker.user)
+        message = Message.objects.create(
+            conversation=convo, sender=hirer.user, text="hello",
+        )
+
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            services.notify_new_message(message)
+        self._drain(callbacks)
+
+        msg = self.calls[0]
+        self.assertEqual(msg.data["type"], "chat")
+        self.assertEqual(msg.data["route"], f"/chat/{convo.id}")
+        self.assertEqual(msg.data["conversation_id"], str(convo.id))
+        self.assertEqual(msg.android.notification.channel_id, "chat")
+        self.assertEqual(msg.android.collapse_key, f"chat_{convo.id}")
+        self.assertEqual(msg.android.notification.tag, f"chat_{convo.id}")
+
+    def test_apns_config_shape(self):
+        job, hirer, worker = self._make_job_fixtures()
+
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            services.notify_offer_received(job, worker)
+        self._drain(callbacks)
+
+        msg = self.calls[0]
+        self.assertEqual(msg.apns.payload.aps.alert.title, "Job offer")
+        self.assertEqual(msg.apns.payload.aps.sound, "default")
+        self.assertTrue(msg.apns.payload.aps.content_available)
+        self.assertEqual(msg.apns.payload.aps.badge, 1)
+
+    def test_route_and_channel_per_kind(self):
+        job, hirer, worker = self._make_job_fixtures()
+        job.worker = worker
+        job.save(update_fields=["worker"])
+        job_day = JobDay.objects.create(
+            job=job, day_index=1, commission_amount=D("1000"),
+        )
+
+        cases = [
+            ("application", lambda: services.notify_application_received(job, worker), "offers"),
+            ("attached", lambda: services.notify_worker_attached(job), "offers"),
+            ("offer", lambda: services.notify_offer_received(job, worker), "offers"),
+            ("offer_accepted", lambda: services.notify_offer_accepted(job, worker), "offers"),
+            ("offer_declined", lambda: services.notify_offer_declined(job, worker), "offers"),
+            ("offer_rescinded", lambda: services.notify_offer_rescinded(job, worker), "offers"),
+            ("day_submitted", lambda: services.notify_day_submitted(job_day), "job_status"),
+            ("day_confirmed", lambda: services.notify_day_confirmed(job_day), "job_status"),
+        ]
+
+        for kind, call, expected_channel in cases:
+            with self.subTest(kind=kind):
+                self.calls = []
+                with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                    call()
+                self._drain(callbacks)
+                self.assertEqual(len(self.calls), 1)
+                msg = self.calls[0]
+                self.assertEqual(msg.data["type"], kind)
+                self.assertEqual(msg.android.notification.channel_id, expected_channel)

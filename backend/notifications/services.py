@@ -119,7 +119,7 @@ def _prune_dead_tokens(tokens, response):
         logger.info("Deactivated %s stale FCM tokens", len(dead))
 
 
-def _send_fcm_chunk(tokens, title, body, data):
+def _send_fcm_chunk(tokens, title, body, data, *, collapse_key, channel_id, badge):
     """Send one chunk (<=500 tokens) of an FCM multicast.
 
     Runs on an executor thread — never on the request path. No-ops (with a
@@ -127,6 +127,11 @@ def _send_fcm_chunk(tokens, title, body, data):
     fallback. Retries transient send failures with exponential backoff; on
     final failure it logs and gives up silently since nothing downstream is
     waiting to catch an exception from a background thread.
+
+    ``channel_id``/``collapse_key`` drive Android delivery (notification
+    channel + tray-collapsing); ``apns`` is built unconditionally (inert
+    without a paid Apple developer account, but structurally correct and
+    unit-testable via the fake sendable).
     """
     app = _get_firebase_app()
     if app is None:
@@ -141,11 +146,28 @@ def _send_fcm_chunk(tokens, title, body, data):
 
     from firebase_admin import messaging
 
+    android_notification = messaging.AndroidNotification(
+        channel_id=channel_id, tag=collapse_key,
+    )
+    android = messaging.AndroidConfig(
+        priority="high", collapse_key=collapse_key, notification=android_notification,
+    )
+    apns = messaging.APNSConfig(
+        headers={"apns-collapse-id": collapse_key} if collapse_key else None,
+        payload=messaging.APNSPayload(
+            aps=messaging.Aps(
+                alert=messaging.ApsAlert(title=title, body=body),
+                badge=badge, sound="default", content_available=True,
+            ),
+        ),
+    )
+
     message = messaging.MulticastMessage(
         tokens=tokens,
         notification=messaging.Notification(title=title, body=body),
         data=str_data,
-        android=messaging.AndroidConfig(priority="high"),
+        android=android,
+        apns=apns,
     )
 
     response = None
@@ -169,7 +191,7 @@ def _send_fcm_chunk(tokens, title, body, data):
     _prune_dead_tokens(tokens, response)
 
 
-def _dispatch_fcm(tokens, title, body, data):
+def _dispatch_fcm(tokens, title, body, data, *, collapse_key=None, channel_id=None, badge=None):
     """Chunk tokens into <=500-token groups and submit each chunk to the
     module-level executor. Returns immediately — never blocks the caller.
 
@@ -185,7 +207,44 @@ def _dispatch_fcm(tokens, title, body, data):
         for i in range(0, len(tokens), _FCM_CHUNK_SIZE)
     ]
     for chunk in chunks:
-        _FCM_EXECUTOR.submit(_send_fcm_chunk, chunk, title, body, data)
+        _FCM_EXECUTOR.submit(
+            _send_fcm_chunk, chunk, title, body, data,
+            collapse_key=collapse_key, channel_id=channel_id, badge=badge,
+        )
+
+
+# Android notification channel per event kind (client defines exactly three
+# channels: "chat", "offers", "job_status" — see spec §6.1). Anything not
+# explicitly mapped here falls back to "job_status" rather than raising, so a
+# future kind added without updating this table still gets a sane channel.
+_CHANNEL_BY_KIND = {
+    "chat": "chat",
+    "application": "offers", "attached": "offers", "offer": "offers",
+    "offer_accepted": "offers", "offer_declined": "offers", "offer_rescinded": "offers",
+    "day_submitted": "job_status", "day_confirmed": "job_status",
+}
+
+
+def _channel_for_kind(kind):
+    return _CHANNEL_BY_KIND.get(kind, "job_status")
+
+
+def _route_for(kind, *, job_id=None, conversation_id=None):
+    """Deep-link route the client navigates to when the push is tapped."""
+    if kind == "chat" and conversation_id is not None:
+        return f"/chat/{conversation_id}"
+    if job_id is not None:
+        return f"/job/{job_id}"
+    return None
+
+
+def _collapse_key_for(kind, conversation_id):
+    """Only chat pushes collapse (one tray entry per conversation, not per
+    message). Offer/job-status pushes are each individually meaningful and
+    must never collapse into one another."""
+    if kind == "chat" and conversation_id is not None:
+        return f"chat_{conversation_id}"
+    return None
 
 
 def _broadcast_ws(notification):
@@ -244,6 +303,15 @@ def push(user, title, body, data=None):
     ahead of the data it's fetching, and run immediately when there's no open
     transaction (e.g. chat messages). The FCM send additionally never blocks
     this call: it's handed to a bounded background executor at commit time.
+
+    The FCM wire payload is built here from the internal ``data`` dict (whose
+    ``"type"`` key is also what the websocket frame and notifications API use
+    — kept as-is, NOT renamed): it adds ``route`` (deep link) and
+    ``notification_id`` (this row's id, so the client can reconcile
+    read-state) alongside the existing ``type``/``job_id``/``conversation_id``
+    passthrough. ``None``-valued keys (e.g. ``job_id`` on a chat push) are
+    dropped by ``_send_fcm_chunk``'s stringification filter, so they never
+    leak onto the wire as ``"None"``.
     """
     data = data or {}
     notification = Notification.objects.create(
@@ -253,8 +321,24 @@ def push(user, title, body, data=None):
         DeviceToken.objects.filter(user=user, is_active=True)
         .values_list("token", flat=True)
     )
+    kind = data.get("type")
+    job_id = data.get("job_id")
+    conversation_id = data.get("conversation_id")
+    fcm_data = {
+        "type": kind,
+        "route": _route_for(kind, job_id=job_id, conversation_id=conversation_id),
+        "notification_id": notification.id,
+        "job_id": job_id,
+        "conversation_id": conversation_id,
+    }
+    badge = Notification.objects.filter(user=user, read_at__isnull=True).count()
     transaction.on_commit(lambda: _broadcast_ws(notification))
-    transaction.on_commit(lambda: _dispatch_fcm(tokens, title, body, data))
+    transaction.on_commit(lambda: _dispatch_fcm(
+        tokens, title, body, fcm_data,
+        collapse_key=_collapse_key_for(kind, conversation_id),
+        channel_id=_channel_for_kind(kind),
+        badge=badge,
+    ))
     return notification
 
 
