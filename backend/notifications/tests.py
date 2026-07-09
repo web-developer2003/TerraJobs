@@ -11,14 +11,18 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from unittest.mock import patch
 
+from channels.db import database_sync_to_async
+from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
 
 from accounts.models import Category, HirerProfile, Role, WorkerProfile
 from chat import services as chat_services
 from chat.models import Conversation, Message
+from config.asgi import application
 from jobs import services as job_services
 from jobs.models import JobDay
 from notifications import services
@@ -725,3 +729,65 @@ class ChatPushVolumeTests(TestCase):
         mock_broadcast.assert_called_once()
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(self.calls[0].data["type"], "offer")
+
+
+class UserConsumerSnapshotTests(TestCase):
+    """Task C13: the connect-time greeting on ws/user/ is a snapshot frame
+    (unread count + latest notification id), replacing the old bare
+    {"type": "connected"} greeting. Exactly one frame is sent on connect."""
+
+    async def _connect(self, user):
+        token = await database_sync_to_async(
+            lambda: str(AccessToken.for_user(user)))()
+        comm = WebsocketCommunicator(application, f"/ws/user/?token={token}")
+        connected, _ = await comm.connect()
+        self.assertTrue(connected)
+        return comm
+
+    async def test_snapshot_null_latest_id_when_no_notifications(self):
+        user = await database_sync_to_async(User.objects.create_user)(
+            username="snaptest-none", phone="+998900000099",
+            role=Role.WORKER, password="x")
+
+        comm = await self._connect(user)
+        frame = await comm.receive_json_from()
+        self.assertEqual(
+            frame, {"type": "snapshot", "unread": 0, "latest_id": None})
+        await comm.disconnect()
+
+    async def test_snapshot_reports_unread_count_and_newest_id(self):
+        from django.utils import timezone
+
+        user = await database_sync_to_async(User.objects.create_user)(
+            username="snaptest-mixed", phone="+998900000100",
+            role=Role.WORKER, password="x")
+        oldest = await database_sync_to_async(Notification.objects.create)(
+            user=user, title="A", body="a")
+        await database_sync_to_async(Notification.objects.create)(
+            user=user, title="B", body="b")
+        newest = await database_sync_to_async(Notification.objects.create)(
+            user=user, title="C", body="c")
+        # Mark the oldest read so unread (2) diverges from the total (3).
+        oldest.read_at = timezone.now()
+        await database_sync_to_async(oldest.save)(update_fields=["read_at"])
+
+        comm = await self._connect(user)
+        frame = await comm.receive_json_from()
+        self.assertEqual(
+            frame, {"type": "snapshot", "unread": 2, "latest_id": newest.id})
+        await comm.disconnect()
+
+    async def test_snapshot_is_the_only_frame_sent_on_connect(self):
+        user = await database_sync_to_async(User.objects.create_user)(
+            username="snaptest-only", phone="+998900000101",
+            role=Role.WORKER, password="x")
+        await database_sync_to_async(Notification.objects.create)(
+            user=user, title="A", body="a")
+
+        comm = await self._connect(user)
+        frame = await comm.receive_json_from()
+        self.assertEqual(frame["type"], "snapshot")
+        self.assertNotEqual(frame["type"], "connected")
+        # Nothing else queued on connect.
+        self.assertTrue(await comm.receive_nothing(timeout=0.2))
+        await comm.disconnect()
