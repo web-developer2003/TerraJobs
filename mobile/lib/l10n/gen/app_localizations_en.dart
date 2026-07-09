@@ -749,7 +749,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsPermissionDeniedBody =>
-      'You won\'t get alerts for offers, messages, or job updates until notifications are allowed.';
+      'You won\'t get alerts for offers, messages, or job updates until notifications are allowed. You can turn them on in your device Settings.';
 
   @override
   String get notificationsPermissionDeniedDismiss => 'Dismiss';

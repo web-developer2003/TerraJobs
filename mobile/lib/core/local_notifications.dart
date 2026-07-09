@@ -24,13 +24,15 @@ class LocalNotifications {
     AndroidNotificationChannel(
       PushChannels.offers,
       'Offers',
-      description: 'New and updated job offers',
+      // Offer-family per the LOCKED cross-workstream contract: offer/
+      // offer_accepted/offer_declined/offer_rescinded/application/attached.
+      description: 'New and updated job offers, applications, and attachments',
       importance: Importance.high,
     ),
     AndroidNotificationChannel(
       PushChannels.jobStatus,
       'Job status',
-      description: 'Applications, attachments, and day confirmations',
+      description: 'Work day submissions and confirmations',
       importance: Importance.defaultImportance,
     ),
   ];
@@ -60,6 +62,13 @@ class LocalNotifications {
       // Mark initialized as soon as the plugin itself is up — channel
       // creation below is best-effort (e.g. no-op on iOS/web platform
       // implementations) and must not make init() re-run on the next call.
+      // Tradeoff (deliberate): if channel creation throws below, this flag
+      // is already true, so a later call to init() won't retry it — the
+      // gate is "did plugin.initialize() succeed", not "did every channel
+      // get created". Acceptable because createNotificationChannel is
+      // idempotent and near-infallible on a device where initialize() just
+      // succeeded; a genuinely broken channel would keep failing on retry
+      // anyway.
       _initialized = true;
       try {
         final androidPlugin = _plugin.resolvePlatformSpecificImplementation<

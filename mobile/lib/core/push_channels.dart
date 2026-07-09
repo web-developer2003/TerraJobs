@@ -13,12 +13,16 @@ class PushChannels {
 
   static const Map<String, String> _byKind = {
     'chat': chat,
+    // Offer-family per the LOCKED cross-workstream contract (Phase C plan
+    // header + C8 backend section): offer/offer_accepted/offer_declined/
+    // offer_rescinded/application/attached all post to `offers` —
+    // `application`/`attached` are NOT job_status despite the name.
     'offer': offers,
     'offer_accepted': offers,
     'offer_declined': offers,
     'offer_rescinded': offers,
-    'application': jobStatus,
-    'attached': jobStatus,
+    'application': offers,
+    'attached': offers,
     'day_submitted': jobStatus,
     'day_confirmed': jobStatus,
   };

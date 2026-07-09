@@ -753,7 +753,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get notificationsPermissionDeniedBody =>
-      'Ruxsat berilmaguncha takliflar, xabarlar va ish yangilanishlari haqida ogohlantirilmaysiz.';
+      'Ruxsat berilmaguncha takliflar, xabarlar va ish yangilanishlari haqida ogohlantirilmaysiz. Buni qurilma Sozlamalaridan yoqishingiz mumkin.';
 
   @override
   String get notificationsPermissionDeniedDismiss => 'Yopish';

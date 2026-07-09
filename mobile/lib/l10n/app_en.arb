@@ -470,7 +470,7 @@
   "@notificationsError": {},
   "notificationsPermissionDeniedTitle": "Turn on notifications",
   "@notificationsPermissionDeniedTitle": { "description": "Denied-permission hint title (Task C3)." },
-  "notificationsPermissionDeniedBody": "You won't get alerts for offers, messages, or job updates until notifications are allowed.",
+  "notificationsPermissionDeniedBody": "You won't get alerts for offers, messages, or job updates until notifications are allowed. You can turn them on in your device Settings.",
   "@notificationsPermissionDeniedBody": { "description": "Denied-permission hint body." },
   "notificationsPermissionDeniedDismiss": "Dismiss",
   "@notificationsPermissionDeniedDismiss": { "description": "Denied-permission hint close button." }

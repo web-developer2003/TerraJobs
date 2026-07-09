@@ -314,6 +314,6 @@
   "@notificationsTimeDays": { "placeholders": { "n": { "type": "int" } } },
   "notificationsError": "Bildirishnomani yangilashda xato",
   "notificationsPermissionDeniedTitle": "Bildirishnomalarni yoqing",
-  "notificationsPermissionDeniedBody": "Ruxsat berilmaguncha takliflar, xabarlar va ish yangilanishlari haqida ogohlantirilmaysiz.",
+  "notificationsPermissionDeniedBody": "Ruxsat berilmaguncha takliflar, xabarlar va ish yangilanishlari haqida ogohlantirilmaysiz. Buni qurilma Sozlamalaridan yoqishingiz mumkin.",
   "notificationsPermissionDeniedDismiss": "Yopish"
 }

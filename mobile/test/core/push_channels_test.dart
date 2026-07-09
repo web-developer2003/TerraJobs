@@ -6,16 +6,18 @@ void main() {
     expect(PushChannels.forKind('chat'), 'chat');
   });
 
-  test('offer kinds map to the offers channel', () {
+  test(
+      'offer-family kinds (incl. application/attached) map to the offers channel',
+      () {
     expect(PushChannels.forKind('offer'), 'offers');
     expect(PushChannels.forKind('offer_accepted'), 'offers');
     expect(PushChannels.forKind('offer_declined'), 'offers');
     expect(PushChannels.forKind('offer_rescinded'), 'offers');
+    expect(PushChannels.forKind('application'), 'offers');
+    expect(PushChannels.forKind('attached'), 'offers');
   });
 
-  test('job-progress kinds map to the job_status channel', () {
-    expect(PushChannels.forKind('application'), 'job_status');
-    expect(PushChannels.forKind('attached'), 'job_status');
+  test('day-progress kinds map to the job_status channel', () {
     expect(PushChannels.forKind('day_submitted'), 'job_status');
     expect(PushChannels.forKind('day_confirmed'), 'job_status');
   });

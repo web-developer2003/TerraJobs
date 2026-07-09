@@ -314,6 +314,6 @@
   "@notificationsTimeDays": { "placeholders": { "n": { "type": "int" } } },
   "notificationsError": "Не удалось обновить уведомление",
   "notificationsPermissionDeniedTitle": "Включите уведомления",
-  "notificationsPermissionDeniedBody": "Пока уведомления не разрешены, вы не узнаете о новых предложениях, сообщениях и статусах работ.",
+  "notificationsPermissionDeniedBody": "Пока уведомления не разрешены, вы не узнаете о новых предложениях, сообщениях и статусах работ. Их можно включить в настройках устройства.",
   "notificationsPermissionDeniedDismiss": "Закрыть"
 }

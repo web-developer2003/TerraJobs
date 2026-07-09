@@ -1460,7 +1460,7 @@ abstract class AppLocalizations {
   /// Denied-permission hint body.
   ///
   /// In en, this message translates to:
-  /// **'You won\'t get alerts for offers, messages, or job updates until notifications are allowed.'**
+  /// **'You won\'t get alerts for offers, messages, or job updates until notifications are allowed. You can turn them on in your device Settings.'**
   String get notificationsPermissionDeniedBody;
 
   /// Denied-permission hint close button.

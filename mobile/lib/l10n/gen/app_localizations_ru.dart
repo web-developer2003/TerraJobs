@@ -760,7 +760,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notificationsPermissionDeniedBody =>
-      'Пока уведомления не разрешены, вы не узнаете о новых предложениях, сообщениях и статусах работ.';
+      'Пока уведомления не разрешены, вы не узнаете о новых предложениях, сообщениях и статусах работ. Их можно включить в настройках устройства.';
 
   @override
   String get notificationsPermissionDeniedDismiss => 'Закрыть';
