@@ -312,5 +312,8 @@
   "@notificationsTimeHours": { "placeholders": { "n": { "type": "int" } } },
   "notificationsTimeDays": "{n} kun oldin",
   "@notificationsTimeDays": { "placeholders": { "n": { "type": "int" } } },
-  "notificationsError": "Bildirishnomani yangilashda xato"
+  "notificationsError": "Bildirishnomani yangilashda xato",
+  "notificationsPermissionDeniedTitle": "Bildirishnomalarni yoqing",
+  "notificationsPermissionDeniedBody": "Ruxsat berilmaguncha takliflar, xabarlar va ish yangilanishlari haqida ogohlantirilmaysiz.",
+  "notificationsPermissionDeniedDismiss": "Yopish"
 }

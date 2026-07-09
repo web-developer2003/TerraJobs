@@ -51,6 +51,12 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   );
 }
 
+/// Coarse notification-permission state, captured from
+/// `FirebaseMessaging.requestPermission`'s result (previously discarded).
+/// iOS `provisional` (quiet, no-banner delivery until the user promotes
+/// it) counts as [granted] — the app should not nag about it.
+enum PushPermissionStatus { unknown, granted, denied }
+
 /// Firebase Cloud Messaging integration: registers this device with the backend
 /// and routes incoming pushes.
 ///
@@ -66,6 +72,19 @@ class PushService {
   final LocalNotifications _local;
 
   bool _started = false;
+
+  final ValueNotifier<PushPermissionStatus> _permissionStatus =
+      ValueNotifier(PushPermissionStatus.unknown);
+
+  /// Listenable permission state — [NotificationsProvider] forwards changes
+  /// as `notifyListeners()` so screens can react without touching FCM
+  /// directly.
+  ValueListenable<PushPermissionStatus> get permissionStatus =>
+      _permissionStatus;
+
+  @visibleForTesting
+  void debugSetPermissionStatus(PushPermissionStatus status) =>
+      _permissionStatus.value = status;
 
   /// Initialise FCM, register the device token, and wire up message handlers.
   /// Safe to call multiple times and on platforms without FCM (no-op on web).
@@ -84,7 +103,15 @@ class PushService {
       }
       final messaging = FirebaseMessaging.instance;
 
-      await messaging.requestPermission(alert: true, badge: true, sound: true);
+      final settings =
+          await messaging.requestPermission(alert: true, badge: true, sound: true);
+      _permissionStatus.value = switch (settings.authorizationStatus) {
+        AuthorizationStatus.authorized ||
+        AuthorizationStatus.provisional =>
+          PushPermissionStatus.granted,
+        AuthorizationStatus.denied => PushPermissionStatus.denied,
+        AuthorizationStatus.notDetermined => PushPermissionStatus.unknown,
+      };
       // Let iOS surface notifications while the app is foregrounded too.
       await messaging.setForegroundNotificationPresentationOptions(
         alert: true,

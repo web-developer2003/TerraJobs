@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/app_keys.dart';
 import 'package:handsman/core/notification_dedup.dart';
-import 'package:handsman/core/push.dart';
+import 'package:handsman/core/push.dart' show PushService, PushPermissionStatus;
 import 'package:handsman/ui/app_theme.dart';
 import 'package:handsman/ui/components/app_banner.dart';
+
+import '../helpers/test_stubs.dart';
 
 /// Host app with the global [navigatorKey] and the same `/job` deep-link
 /// route shape as main.dart, so the banner's View action can be exercised.
@@ -120,6 +122,13 @@ void main() {
           notificationTitle: 'New offer', data: data, showLocal: local);
       expect(routedAgain, isFalse);
       expect(localCallCount, 1);
+    });
+  });
+
+  group('permission status (Task C3)', () {
+    test('starts unknown before any request', () {
+      final push = PushService(fakeApiClient());
+      expect(push.permissionStatus.value, PushPermissionStatus.unknown);
     });
   });
 }

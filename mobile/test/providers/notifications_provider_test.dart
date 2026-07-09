@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/api_client.dart';
 import 'package:handsman/core/notification_dedup.dart';
+import 'package:handsman/core/push.dart';
 import 'package:handsman/providers/notifications_provider.dart';
 
 import '../helpers/test_stubs.dart';
@@ -100,5 +101,29 @@ void main() {
     // a second claim of the same id must fail — this is the exact guarantee
     // Task C2 wires into _showBanner itself.
     expect(NotificationDedup.claim('9'), isFalse);
+  });
+
+  group('push permission (Task C3)', () {
+    test('pushPermissionDenied mirrors the injected PushService status', () {
+      final push = PushService(_ScriptedApi());
+      final p = NotificationsProvider(_ScriptedApi(), push: push);
+      addTearDown(p.dispose);
+      expect(p.pushPermissionDenied, isFalse);
+
+      // ignore: invalid_use_of_visible_for_testing_member
+      push.debugSetPermissionStatus(PushPermissionStatus.denied);
+      expect(p.pushPermissionDenied, isTrue);
+    });
+
+    test('dismissPermissionHint flips hintDismissed and notifies', () {
+      final p = NotificationsProvider(_ScriptedApi());
+      addTearDown(p.dispose);
+      var notified = false;
+      p.addListener(() => notified = true);
+      expect(p.hintDismissed, isFalse);
+      p.dismissPermissionHint();
+      expect(p.hintDismissed, isTrue);
+      expect(notified, isTrue);
+    });
   });
 }

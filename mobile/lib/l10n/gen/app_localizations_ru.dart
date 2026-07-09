@@ -754,4 +754,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notificationsError => 'Не удалось обновить уведомление';
+
+  @override
+  String get notificationsPermissionDeniedTitle => 'Включите уведомления';
+
+  @override
+  String get notificationsPermissionDeniedBody =>
+      'Пока уведомления не разрешены, вы не узнаете о новых предложениях, сообщениях и статусах работ.';
+
+  @override
+  String get notificationsPermissionDeniedDismiss => 'Закрыть';
 }

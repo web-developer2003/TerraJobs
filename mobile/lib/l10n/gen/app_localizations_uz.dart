@@ -747,4 +747,14 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get notificationsError => 'Bildirishnomani yangilashda xato';
+
+  @override
+  String get notificationsPermissionDeniedTitle => 'Bildirishnomalarni yoqing';
+
+  @override
+  String get notificationsPermissionDeniedBody =>
+      'Ruxsat berilmaguncha takliflar, xabarlar va ish yangilanishlari haqida ogohlantirilmaysiz.';
+
+  @override
+  String get notificationsPermissionDeniedDismiss => 'Yopish';
 }

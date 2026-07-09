@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/lifecycle.dart';
+import 'package:handsman/core/push.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/models/user.dart';
 import 'package:handsman/providers/auth_provider.dart';
@@ -164,5 +165,45 @@ void main() {
     // Tab 1 should show active job, tab 0 content no longer visible.
     expect(find.text('Active Job Title'), findsOneWidget);
     expect(find.text('Posted Job Title'), findsNothing);
+  });
+
+  testWidgets('denied push permission shows the dismissible hint on the tab shell',
+      (tester) async {
+    mockSecureStorage();
+    final push = PushService(fakeApiClient());
+    // ignore: invalid_use_of_visible_for_testing_member
+    push.debugSetPermissionStatus(PushPermissionStatus.denied);
+    final notifications = NotificationsProvider(fakeApiClient(), push: push);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>(create: (_) => _FakeAuth(_workerUser())),
+        ChangeNotifierProvider(create: (_) => JobsProvider(fakeApiClient())),
+        ChangeNotifierProvider(create: (_) => WalletProvider(fakeApiClient())),
+        ChangeNotifierProvider<NotificationsProvider>.value(value: notifications),
+        ChangeNotifierProvider(create: (_) => LocaleProvider()),
+        Provider<AppLifecycleManager>(
+          create: (_) => AppLifecycleManager(onPause: () {}, onResume: () {}),
+          dispose: (_, m) => m.dispose(),
+        ),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: const HomeScreen(),
+      ),
+    ));
+    await tester.pump();
+    expect(find.text('Turn on notifications'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump();
+    expect(find.text('Turn on notifications'), findsNothing);
   });
 }

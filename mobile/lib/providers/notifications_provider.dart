@@ -20,6 +20,7 @@ class NotificationsProvider extends ChangeNotifier {
       refreshUnread();
       loadList(reset: true);
     };
+    _push.permissionStatus.addListener(_onPermissionChanged);
   }
   final ApiClient api;
   final RealtimeService _realtime;
@@ -60,6 +61,22 @@ class NotificationsProvider extends ChangeNotifier {
 
   /// Whether the unread-count fallback poller is running (test seam).
   bool get isPolling => _poll != null;
+
+  /// User closed the denied-permission hint for this session. Not
+  /// persisted — a fresh cold start re-shows it if still denied (a real
+  /// per-device "don't ask again" belongs to the Phase-later Settings
+  /// toggle, spec §6.1).
+  bool hintDismissed = false;
+
+  void _onPermissionChanged() => notifyListeners();
+
+  bool get pushPermissionDenied =>
+      _push.permissionStatus.value == PushPermissionStatus.denied;
+
+  void dismissPermissionHint() {
+    hintDismissed = true;
+    notifyListeners();
+  }
 
   void _onRealtimeEvent(RealtimeEvent e) {
     if (!e.isNotification) return;
@@ -182,6 +199,7 @@ class NotificationsProvider extends ChangeNotifier {
   void dispose() {
     stopPolling();
     _realtimeSub?.cancel();
+    _push.permissionStatus.removeListener(_onPermissionChanged);
     _realtime.dispose();
     super.dispose();
   }

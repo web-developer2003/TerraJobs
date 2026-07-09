@@ -1450,6 +1450,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not update notification'**
   String get notificationsError;
+
+  /// Denied-permission hint title (Task C3).
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on notifications'**
+  String get notificationsPermissionDeniedTitle;
+
+  /// Denied-permission hint body.
+  ///
+  /// In en, this message translates to:
+  /// **'You won\'t get alerts for offers, messages, or job updates until notifications are allowed.'**
+  String get notificationsPermissionDeniedBody;
+
+  /// Denied-permission hint close button.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get notificationsPermissionDeniedDismiss;
 }
 
 class _AppLocalizationsDelegate

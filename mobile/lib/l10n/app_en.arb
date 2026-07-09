@@ -467,5 +467,11 @@
   "notificationsTimeDays": "{n}d ago",
   "@notificationsTimeDays": { "placeholders": { "n": { "type": "int" } } },
   "notificationsError": "Could not update notification",
-  "@notificationsError": {}
+  "@notificationsError": {},
+  "notificationsPermissionDeniedTitle": "Turn on notifications",
+  "@notificationsPermissionDeniedTitle": { "description": "Denied-permission hint title (Task C3)." },
+  "notificationsPermissionDeniedBody": "You won't get alerts for offers, messages, or job updates until notifications are allowed.",
+  "@notificationsPermissionDeniedBody": { "description": "Denied-permission hint body." },
+  "notificationsPermissionDeniedDismiss": "Dismiss",
+  "@notificationsPermissionDeniedDismiss": { "description": "Denied-permission hint close button." }
 }

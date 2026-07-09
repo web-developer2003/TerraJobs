@@ -13,6 +13,7 @@ import '../providers/auth_provider.dart';
 import '../providers/jobs_provider.dart';
 import '../providers/notifications_provider.dart';
 import '../ui/components/empty_state.dart';
+import '../ui/components/permission_hint_banner.dart';
 import '../ui/components/skeleton.dart';
 import '../ui/motion.dart';
 import '../ui/tokens.dart';
@@ -38,6 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final t = AppLocalizations.of(context);
     final user = context.watch<AuthProvider>().user!;
     final isWorker = user.isWorker;
+    final notifications = context.watch<NotificationsProvider>();
 
     // ── Tab pages ────────────────────────────────────────────────────────
     final pages = <Widget>[
@@ -111,7 +113,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final safeIndex = _index.clamp(0, pages.length - 1);
 
     return Scaffold(
-      body: IndexedStack(index: safeIndex, children: pages),
+      body: Column(
+        children: [
+          if (notifications.pushPermissionDenied && !notifications.hintDismissed)
+            PermissionHintBanner(
+              title: t.notificationsPermissionDeniedTitle,
+              body: t.notificationsPermissionDeniedBody,
+              dismissLabel: t.notificationsPermissionDeniedDismiss,
+              onDismiss: notifications.dismissPermissionHint,
+            ),
+          Expanded(child: IndexedStack(index: safeIndex, children: pages)),
+        ],
+      ),
       // FAB: hirer only, on tab 0 only
       floatingActionButton: (!isWorker && safeIndex == 0)
           ? FloatingActionButton.extended(

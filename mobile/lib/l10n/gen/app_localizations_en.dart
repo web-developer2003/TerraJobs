@@ -743,4 +743,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsError => 'Could not update notification';
+
+  @override
+  String get notificationsPermissionDeniedTitle => 'Turn on notifications';
+
+  @override
+  String get notificationsPermissionDeniedBody =>
+      'You won\'t get alerts for offers, messages, or job updates until notifications are allowed.';
+
+  @override
+  String get notificationsPermissionDeniedDismiss => 'Dismiss';
 }
