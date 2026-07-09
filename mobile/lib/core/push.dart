@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../firebase_options.dart';
 import '../ui/components/app_banner.dart';
 import 'api_client.dart';
-import 'app_keys.dart';
+import 'deep_link.dart';
 import 'local_notifications.dart';
 import 'notification_dedup.dart';
 import 'push_channels.dart';
@@ -159,10 +159,10 @@ class PushService {
     }
   }
 
-  int? _jobIdFrom(RemoteMessage m) {
-    final raw = m.data['job_id'];
-    return raw is int ? raw : int.tryParse('${raw ?? ''}');
-  }
+  /// Generic id parser reused for job/conversation/notification ids — FCM
+  /// data payloads arrive with every value stringified.
+  static int? _idFrom(dynamic raw) =>
+      raw is int ? raw : int.tryParse('${raw ?? ''}');
 
   /// App in foreground: OS won't auto-display, so show our own surface.
   /// Kind-mapped messages (the normal case — every current backend event
@@ -191,7 +191,7 @@ class PushService {
         body: n.body,
         id: (m.data['notification_id'] ?? m.data['id'])?.toString() ??
             n.title,
-        jobId: _jobIdFrom(m),
+        jobId: _idFrom(m.data['job_id']),
       );
     }
   }
@@ -246,17 +246,76 @@ class PushService {
       body: (body == null || body.isEmpty) ? null : body,
       actionLabel: jobId != null ? 'View' : null,
       onAction: jobId != null
-          ? () =>
-              navigatorKey.currentState?.pushNamed('/job', arguments: jobId)
+          ? () => openNotificationDeepLink(kind: null, jobId: jobId)
           : null,
     );
   }
 
-  /// User tapped a system notification (background/terminated): deep-link in.
+  /// Parses the FCM payload's `route` field (locked cross-workstream
+  /// contract: `"/job/<id>"` for job/offer/day kinds, `"/chat/<conversation
+  /// _id>"` for chat) into a (kind, jobId, conversationId) tuple. Returns
+  /// null when [route] is absent or doesn't match either known shape —
+  /// callers fall back to the `type`/`job_id`/`conversation_id` fields.
+  static ({String kind, int? jobId, int? conversationId})? _parseRoute(
+      String? route) {
+    if (route == null) return null;
+    final chat = RegExp(r'^/chat/(\d+)$').firstMatch(route);
+    if (chat != null) {
+      return (
+        kind: 'chat',
+        jobId: null,
+        conversationId: int.tryParse(chat.group(1)!),
+      );
+    }
+    final job = RegExp(r'^/job/(\d+)$').firstMatch(route);
+    if (job != null) {
+      return (
+        kind: 'job',
+        jobId: int.tryParse(job.group(1)!),
+        conversationId: null,
+      );
+    }
+    return null;
+  }
+
+  /// Deep-links from a tapped notification's payload, by kind. Pure/static
+  /// (no API access) so it's directly testable without mocking Firebase or
+  /// the network — shared by FCM-native taps and locally-posted-
+  /// notification taps (`_onLocalNotificationTap`, Task C2). Per the locked
+  /// cross-workstream contract, `data['route']` is consulted first (it's
+  /// the more specific signal — e.g. still resolves a chat tap even if
+  /// `conversation_id` were ever missing from the flat fields) and
+  /// `data['type']`/`job_id`/`conversation_id` are the fallback, used
+  /// whenever `route` is absent or unrecognised (older payloads, or the
+  /// backend gap noted in this task's Interfaces).
+  @visibleForTesting
+  static void routeNotificationTap(RemoteMessage m) {
+    final parsed = _parseRoute(m.data['route']?.toString());
+    final kind = parsed?.kind ?? m.data['type']?.toString();
+    final jobId = _idFrom(m.data['job_id']) ?? parsed?.jobId;
+    final conversationId =
+        _idFrom(m.data['conversation_id']) ?? parsed?.conversationId;
+    openNotificationDeepLink(
+        kind: kind, jobId: jobId, conversationId: conversationId);
+  }
+
+  /// User tapped a system notification (background/terminated) or a
+  /// locally-posted one (Task C2): deep-link in, then best-effort mark the
+  /// source notification read (payload carries the id — spec §6.1 read
+  /// reconciliation; a no-op when absent, e.g. chat pushes per C11, or
+  /// until the backend workstream populates it for other kinds — see Task
+  /// C4's Interfaces).
   void _onOpened(RemoteMessage m) {
-    final jobId = _jobIdFrom(m);
-    if (jobId != null) {
-      navigatorKey.currentState?.pushNamed('/job', arguments: jobId);
+    routeNotificationTap(m);
+    final notificationId = _idFrom(m.data['notification_id'] ?? m.data['id']);
+    if (notificationId != null) _markRead(notificationId);
+  }
+
+  Future<void> _markRead(int id) async {
+    try {
+      await api.post('/notifications/$id/read/');
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] mark-read failed: $e');
     }
   }
 }

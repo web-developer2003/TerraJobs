@@ -1,15 +1,19 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/app_keys.dart';
+import 'package:handsman/core/deep_link.dart';
 import 'package:handsman/core/notification_dedup.dart';
 import 'package:handsman/core/push.dart' show PushService, PushPermissionStatus;
+import 'package:handsman/screens/chat_screen.dart' show ChatRouteArgs;
 import 'package:handsman/ui/app_theme.dart';
 import 'package:handsman/ui/components/app_banner.dart';
 
 import '../helpers/test_stubs.dart';
 
-/// Host app with the global [navigatorKey] and the same `/job` deep-link
-/// route shape as main.dart, so the banner's View action can be exercised.
+/// Host app with the global [navigatorKey] and the same `/job`/`/chat`
+/// deep-link route shapes as main.dart, so the banner's View action and
+/// notification-tap routing (Task C4) can be exercised.
 Future<void> pumpHost(WidgetTester tester) async {
   await tester.pumpWidget(MaterialApp(
     navigatorKey: navigatorKey,
@@ -19,6 +23,13 @@ Future<void> pumpHost(WidgetTester tester) async {
       if (settings.name == '/job' && settings.arguments is int) {
         return MaterialPageRoute(
           builder: (_) => Scaffold(body: Text('JOB ${settings.arguments}')),
+        );
+      }
+      if (settings.name == '/chat' && settings.arguments is ChatRouteArgs) {
+        final args = settings.arguments as ChatRouteArgs;
+        return MaterialPageRoute(
+          builder: (_) => Scaffold(
+              body: Text('CHAT job=${args.jobId} convo=${args.conversationId}')),
         );
       }
       return null;
@@ -129,6 +140,109 @@ void main() {
     test('starts unknown before any request', () {
       final push = PushService(fakeApiClient());
       expect(push.permissionStatus.value, PushPermissionStatus.unknown);
+    });
+  });
+
+  group('deep link by kind (Task C4)', () {
+    testWidgets('chat kind opens /chat with jobId + conversationId', (tester) async {
+      await pumpHost(tester);
+      openNotificationDeepLink(kind: 'chat', jobId: 7, conversationId: 3);
+      await tester.pumpAndSettle();
+      expect(find.text('CHAT job=7 convo=3'), findsOneWidget);
+    });
+
+    testWidgets('non-chat kind opens /job', (tester) async {
+      await pumpHost(tester);
+      openNotificationDeepLink(kind: 'offer', jobId: 12);
+      await tester.pumpAndSettle();
+      expect(find.text('JOB 12'), findsOneWidget);
+    });
+
+    testWidgets('a null kind (kind-less banner fallback) still opens /job',
+        (tester) async {
+      await pumpHost(tester);
+      openNotificationDeepLink(kind: null, jobId: 5);
+      await tester.pumpAndSettle();
+      expect(find.text('JOB 5'), findsOneWidget);
+    });
+
+    testWidgets('chat kind with no jobId is a no-op (cannot open ChatScreen without one)',
+        (tester) async {
+      await pumpHost(tester);
+      openNotificationDeepLink(kind: 'chat', jobId: null, conversationId: 3);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('CHAT'), findsNothing);
+      expect(find.textContaining('JOB'), findsNothing);
+    });
+  });
+
+  group('PushService.routeNotificationTap (Task C4)', () {
+    testWidgets('type=chat + conversation_id payload opens /chat with conversationId',
+        (tester) async {
+      await pumpHost(tester);
+      PushService.routeNotificationTap(const RemoteMessage(
+          data: {'type': 'chat', 'job_id': '7', 'conversation_id': '3'}));
+      await tester.pumpAndSettle();
+      expect(find.text('CHAT job=7 convo=3'), findsOneWidget);
+    });
+
+    testWidgets('type=offer job payload opens /job', (tester) async {
+      await pumpHost(tester);
+      PushService.routeNotificationTap(const RemoteMessage(
+          data: {'type': 'offer', 'job_id': '12'}));
+      await tester.pumpAndSettle();
+      expect(find.text('JOB 12'), findsOneWidget);
+    });
+
+    testWidgets('route "/chat/<id>" wins over a mismatched/missing type field',
+        (tester) async {
+      await pumpHost(tester);
+      PushService.routeNotificationTap(const RemoteMessage(
+          data: {'route': '/chat/7', 'job_id': '4', 'conversation_id': '7'}));
+      await tester.pumpAndSettle();
+      expect(find.text('CHAT job=4 convo=7'), findsOneWidget);
+    });
+
+    testWidgets('route "/chat/<id>" alone (no conversation_id field) still resolves',
+        (tester) async {
+      await pumpHost(tester);
+      PushService.routeNotificationTap(const RemoteMessage(
+          data: {'route': '/chat/7', 'job_id': '4'}));
+      await tester.pumpAndSettle();
+      expect(find.text('CHAT job=4 convo=7'), findsOneWidget);
+    });
+
+    testWidgets('route "/job/<id>" alone (no job_id field) still resolves',
+        (tester) async {
+      await pumpHost(tester);
+      PushService.routeNotificationTap(const RemoteMessage(data: {'route': '/job/9'}));
+      await tester.pumpAndSettle();
+      expect(find.text('JOB 9'), findsOneWidget);
+    });
+
+    testWidgets('route "/job/<id>" plus type=offer opens /job (route-first, same result)',
+        (tester) async {
+      await pumpHost(tester);
+      PushService.routeNotificationTap(const RemoteMessage(
+          data: {'route': '/job/12', 'type': 'offer', 'job_id': '12'}));
+      await tester.pumpAndSettle();
+      expect(find.text('JOB 12'), findsOneWidget);
+    });
+
+    testWidgets('missing/unknown payload is a safe no-op, not a crash', (tester) async {
+      await pumpHost(tester);
+      PushService.routeNotificationTap(const RemoteMessage(data: {}));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('CHAT'), findsNothing);
+      expect(find.textContaining('JOB'), findsNothing);
+    });
+
+    testWidgets('unrecognised route falls back to type/job_id', (tester) async {
+      await pumpHost(tester);
+      PushService.routeNotificationTap(const RemoteMessage(
+          data: {'route': '/something/else', 'type': 'offer', 'job_id': '3'}));
+      await tester.pumpAndSettle();
+      expect(find.text('JOB 3'), findsOneWidget);
     });
   });
 }

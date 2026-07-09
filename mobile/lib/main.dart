@@ -16,6 +16,7 @@ import 'providers/locale_provider.dart';
 import 'providers/notifications_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/wallet_provider.dart';
+import 'screens/chat_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/job_detail_screen.dart';
 import 'screens/login_screen.dart';
@@ -175,6 +176,13 @@ class _HandsmanAppState extends State<HandsmanApp> {
           if (settings.name == '/job' && settings.arguments is int) {
             return MaterialPageRoute(
               builder: (_) => JobDetailScreen(jobId: settings.arguments as int),
+            );
+          }
+          if (settings.name == '/chat' && settings.arguments is ChatRouteArgs) {
+            final args = settings.arguments as ChatRouteArgs;
+            return MaterialPageRoute(
+              builder: (_) =>
+                  ChatScreen(jobId: args.jobId, conversationId: args.conversationId),
             );
           }
           return null;

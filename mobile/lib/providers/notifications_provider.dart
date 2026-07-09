@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
-import '../core/app_keys.dart';
+import '../core/deep_link.dart';
 import '../core/notification_dedup.dart';
 import '../core/push.dart';
 import '../core/realtime.dart';
@@ -108,21 +108,33 @@ class NotificationsProvider extends ChangeNotifier {
   /// registry — the single point both this WS path and the FCM foreground
   /// path (`PushService._onForeground`) consult before displaying anything,
   /// so a WS frame and a slightly-delayed FCM message for the same
-  /// notification never both surface (spec §6.1). The "View" action keeps
-  /// the existing /job deep-link. (Strings here move to l10n in Phase B.)
+  /// notification never both surface (spec §6.1). The "View" action
+  /// deep-links by kind (Task C4) — chat opens the conversation, everything
+  /// else opens the job. (Strings here move to l10n in Phase B.)
   void _showBanner(RealtimeEvent e) {
     final note = e.raw['notification'];
-    final id = note is Map ? note['id']?.toString() : null;
-    if (!NotificationDedup.claim(id)) return;
     final body = e.body;
     final jobId = e.jobId;
+    final id = note is Map ? note['id']?.toString() : null;
+    if (!NotificationDedup.claim(id)) return;
+    // conversation_id isn't hoisted to the WS frame's top level the way
+    // job_id is (see backend/notifications/services.py:_broadcast_ws) —
+    // it's nested inside notification.data, same shape the REST
+    // /notifications/ list endpoint already returns.
+    final data = note is Map ? note['data'] : null;
+    final conversationId = data is Map
+        ? (data['conversation_id'] is int
+            ? data['conversation_id'] as int
+            : int.tryParse('${data['conversation_id']}'))
+        : null;
     AppBanners.show(
       id: id,
       title: e.title ?? 'Notification',
       body: (body == null || body.isEmpty) ? null : body,
       actionLabel: jobId != null ? 'View' : null,
       onAction: jobId != null
-          ? () => navigatorKey.currentState?.pushNamed('/job', arguments: jobId)
+          ? () => openNotificationDeepLink(
+              kind: e.event, jobId: jobId, conversationId: conversationId)
           : null,
     );
   }

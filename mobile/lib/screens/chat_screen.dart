@@ -38,6 +38,16 @@ List<Object> buildChatItems(List<Message> messages) {
   return items;
 }
 
+/// Arguments for the `/chat` named route (Task C4). `ChatScreen` needs two
+/// fields (unlike `/job`'s bare `int`), so a tiny typed args class stands
+/// in for `settings.arguments` — same `onGenerateRoute` shape as `/job`,
+/// just with a struct instead of a primitive.
+class ChatRouteArgs {
+  const ChatRouteArgs({required this.jobId, this.conversationId});
+  final int jobId;
+  final int? conversationId;
+}
+
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
