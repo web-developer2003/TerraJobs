@@ -11,7 +11,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 
 from accounts.models import Category, HirerProfile, Role, WorkerProfile
 from chat.models import Conversation, Message
@@ -290,3 +290,152 @@ class PushDispatchTests(TestCase):
                 msg = self.calls[0]
                 self.assertEqual(msg.data["type"], kind)
                 self.assertEqual(msg.android.notification.channel_id, expected_channel)
+
+
+class DeadTokenPruningTests(TransactionTestCase):
+    """Dead-token pruning (C9) must deactivate a token ONLY on a genuine
+    ``messaging.UnregisteredError`` per-token response — never on a transient
+    error, and never on any other FCM error class.
+
+    Uses ``TransactionTestCase`` (real commits) rather than ``TestCase``:
+    unlike every other test in this module, these actually let
+    ``_prune_dead_tokens`` reach its ``DeviceToken.objects...update(...)``
+    call, which runs on the background executor thread — a second SQLite
+    connection. ``TestCase`` wraps each test in one outer transaction that's
+    never truly committed (only simulated via ``captureOnCommitCallbacks``),
+    so that connection holds a write lock for the whole test and a second
+    connection's write blocks with "database is locked". In production this
+    never happens: ``on_commit`` only fires after the real commit, so by the
+    time the background thread writes, the row is already durably committed
+    and lock-free. ``TransactionTestCase`` mirrors that real-commit timing
+    (and, per Django, runs ``on_commit`` callbacks immediately/inline since
+    there's no enclosing atomic block), so no ``captureOnCommitCallbacks``
+    dance is needed here — call ``services.push()`` directly.
+    """
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="pushee-prune", phone="+998900000095", role=Role.WORKER,
+            password="x",
+        )
+        self.token = DeviceToken.objects.create(
+            user=self.user, token="tok-1", platform=DeviceToken.Platform.ANDROID,
+        )
+        self.calls = []
+        self._orig_sendable = services._fcm_sendable
+        self._orig_app = services._get_firebase_app
+        services._get_firebase_app = lambda: object()  # truthy "configured" app
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        services._fcm_sendable = self._orig_sendable
+        services._get_firebase_app = self._orig_app
+
+    def _drain(self):
+        # push() has already submitted the FCM chunk to the executor by the
+        # time it returns (on_commit runs inline in autocommit mode) — just
+        # wait for that submitted work to finish before asserting.
+        services._FCM_EXECUTOR.shutdown(wait=True, cancel_futures=False)
+        services._FCM_EXECUTOR = ThreadPoolExecutor(max_workers=4)
+
+    def test_unregistered_token_deactivated(self):
+        """A per-token ``UnregisteredError`` response is the one genuine
+        durably-invalid signal FCM gives us — the token must be deactivated."""
+        from firebase_admin import messaging
+
+        def unregistered_sendable(message, app):
+            self.calls.append(message)
+            return _FakeBatchResponse([
+                _FakeSendResponse(success=False, exception=messaging.UnregisteredError("gone")),
+            ])
+
+        services._fcm_sendable = unregistered_sendable
+
+        services.push(self.user, "Title", "Body", {"type": "test"})
+        self._drain()
+
+        self.token.refresh_from_db()
+        self.assertFalse(self.token.is_active)
+
+    def test_transient_error_does_not_deactivate(self):
+        """A chunk-level send failure (network/quota/etc.) that exhausts all
+        retries must never reach pruning at all — the token stays active and
+        eligible for a future retry, since no response object is ever
+        produced (the send itself never succeeded)."""
+        attempts = {"count": 0}
+
+        def always_fails_sendable(message, app):
+            attempts["count"] += 1
+            self.calls.append(message)
+            raise ConnectionError("transient")
+
+        services._fcm_sendable = always_fails_sendable
+
+        with patch.object(services, "_FCM_BACKOFF_BASE", 0):
+            services.push(self.user, "Title", "Body", {"type": "test"})
+            self._drain()
+
+        self.assertEqual(attempts["count"], services._FCM_MAX_ATTEMPTS)
+        self.token.refresh_from_db()
+        self.assertTrue(self.token.is_active)
+
+    def test_invalid_argument_no_longer_deactivates(self):
+        """A non-``UnregisteredError`` per-token failure (e.g. a mismatched
+        sender ID, or any other FCM error class) must leave the token active
+        — only ``UnregisteredError`` is a durable invalid-token signal."""
+        from firebase_admin import messaging
+
+        def mismatch_sendable(message, app):
+            self.calls.append(message)
+            return _FakeBatchResponse([
+                _FakeSendResponse(success=False, exception=messaging.SenderIdMismatchError("bad")),
+            ])
+
+        services._fcm_sendable = mismatch_sendable
+
+        services.push(self.user, "Title", "Body", {"type": "test"})
+        self._drain()
+
+        self.token.refresh_from_db()
+        self.assertTrue(self.token.is_active)
+
+    def test_mixed_batch_only_invalid_tokens_deactivated(self):
+        """A chunk with several tokens: only the one FCM reports as
+        ``UnregisteredError`` gets deactivated; a transient per-token error
+        and a success both leave their tokens active."""
+        from firebase_admin import messaging
+
+        other_token = DeviceToken.objects.create(
+            user=self.user, token="tok-2", platform=DeviceToken.Platform.ANDROID,
+        )
+        mismatch_token = DeviceToken.objects.create(
+            user=self.user, token="tok-3", platform=DeviceToken.Platform.ANDROID,
+        )
+
+        def mixed_sendable(message, app):
+            self.calls.append(message)
+            responses = []
+            for token in message.tokens:
+                if token == "tok-1":
+                    responses.append(_FakeSendResponse(
+                        success=False, exception=messaging.UnregisteredError("gone"),
+                    ))
+                elif token == "tok-3":
+                    responses.append(_FakeSendResponse(
+                        success=False, exception=messaging.SenderIdMismatchError("bad"),
+                    ))
+                else:
+                    responses.append(_FakeSendResponse(success=True))
+            return _FakeBatchResponse(responses)
+
+        services._fcm_sendable = mixed_sendable
+
+        services.push(self.user, "Title", "Body", {"type": "test"})
+        self._drain()
+
+        self.token.refresh_from_db()
+        other_token.refresh_from_db()
+        mismatch_token.refresh_from_db()
+        self.assertFalse(self.token.is_active)
+        self.assertTrue(other_token.is_active)
+        self.assertTrue(mismatch_token.is_active)

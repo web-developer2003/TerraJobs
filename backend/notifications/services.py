@@ -104,16 +104,20 @@ _fcm_sendable = _default_fcm_sendable
 
 
 def _prune_dead_tokens(tokens, response):
-    """Deactivate tokens FCM reports as unregistered/invalid."""
-    dead = []
-    for token, resp in zip(tokens, response.responses):
-        if resp.success:
-            continue
-        err = getattr(resp, "exception", None)
-        code = getattr(err, "code", "") or ""
-        if "registration-token-not-registered" in str(code) or \
-                "invalid-argument" in str(code):
-            dead.append(token)
+    """Deactivate only tokens FCM reports as durably unregistered. A per-token
+    exception that is NOT UnregisteredError (e.g. a transient send failure
+    surfaced per-token, or any other FCM error class) leaves the token active
+    — only a chunk-level exception triggers the C7 retry path; this function
+    only ever runs after a *successful* chunk send, so "retried" and "pruned"
+    are mutually exclusive code paths by construction."""
+    from firebase_admin import messaging
+
+    dead = [
+        token for token, resp in zip(tokens, response.responses)
+        if not resp.success and isinstance(
+            getattr(resp, "exception", None), messaging.UnregisteredError
+        )
+    ]
     if dead:
         DeviceToken.objects.filter(token__in=dead).update(is_active=False)
         logger.info("Deactivated %s stale FCM tokens", len(dead))
