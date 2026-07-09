@@ -1,3 +1,4 @@
+from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
@@ -16,11 +17,43 @@ class ConversationListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
+        user = self.request.user
+        # Annotate the per-conversation unread count in one aggregated query
+        # (distinct=True guards against row multiplication from the
+        # participants M2M join) so the serializer never does an N+1 count.
         return (
-            Conversation.objects.filter(participants=self.request.user)
+            Conversation.objects.filter(participants=user)
+            .annotate(
+                unread_count_annotated=Count(
+                    "messages",
+                    filter=Q(messages__read_at__isnull=True)
+                    & ~Q(messages__sender=user),
+                    distinct=True,
+                )
+            )
             .prefetch_related("messages")
             .distinct()
+            .order_by("-last_message_at", "-id")
         )
+
+
+class ConversationUnreadCountView(APIView):
+    """Nav-level chat badge source: total unread across all the user's
+    conversations, mirroring NotificationUnreadCountView's shape. After C11
+    stops writing a Notification row per chat message, this Message-table read
+    is the sole source of truth for the Chat-tab badge."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        count = (
+            Message.objects.filter(
+                conversation__participants=request.user, read_at__isnull=True
+            )
+            .exclude(sender=request.user)
+            .count()
+        )
+        return Response({"unread": count})
 
 
 class JobConversationView(APIView):
@@ -47,7 +80,11 @@ class JobConversationView(APIView):
         except PermissionError as exc:
             return Response({"detail": str(exc)},
                             status=status.HTTP_403_FORBIDDEN)
-        return Response(ConversationSerializer(conversation).data)
+        # Pass request context so unread_count reflects this user (the instance
+        # isn't annotated on this single-object path).
+        return Response(
+            ConversationSerializer(conversation, context={"request": request}).data
+        )
 
 
 class MessageListCreateView(generics.ListCreateAPIView):
