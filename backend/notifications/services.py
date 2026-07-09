@@ -21,6 +21,7 @@ on. Tests never hit Google: they monkeypatch the module-level ``_fcm_sendable``
 seam instead of stubbing the network.
 """
 import logging
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -50,6 +51,13 @@ def _get_firebase_app():
     Configuration precedence:
       1. settings.FIREBASE_CREDENTIALS — path to a service-account JSON file.
       2. GOOGLE_APPLICATION_CREDENTIALS env var (firebase default discovery).
+
+    Neither configured -> hard no-op: ``initialize_app()`` is never called.
+    Calling it with zero credentials configured still *succeeds* (Application
+    Default Credentials discovery is lazy and only fails later, at actual
+    credential-fetch time), which would otherwise leave this gate decorative:
+    every push would reach ``send_each_for_multicast`` and only fail deep
+    inside the retry loop instead of no-op'ing here as documented.
     """
     global _firebase_app, _firebase_ready
     if _firebase_ready:
@@ -71,12 +79,17 @@ def _get_firebase_app():
         pass
 
     cred_path = getattr(settings, "FIREBASE_CREDENTIALS", None)
+    if not cred_path and not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+        logger.info("FCM push disabled (FIREBASE_CREDENTIALS unset)")
+        return None
+
     try:
         if cred_path:
             cred = credentials.Certificate(cred_path)
             _firebase_app = firebase_admin.initialize_app(cred)
         else:
-            # Falls back to GOOGLE_APPLICATION_CREDENTIALS if set.
+            # GOOGLE_APPLICATION_CREDENTIALS is set (checked above) — this is
+            # the standard GCP deploy path, legitimately using ADC discovery.
             _firebase_app = firebase_admin.initialize_app()
         return _firebase_app
     except Exception:
@@ -103,24 +116,46 @@ def _default_fcm_sendable(message, app):
 _fcm_sendable = _default_fcm_sendable
 
 
+def _active_tokens(user):
+    """Active FCM device tokens for a user, as a plain list."""
+    return list(
+        DeviceToken.objects.filter(user=user, is_active=True)
+        .values_list("token", flat=True)
+    )
+
+
 def _prune_dead_tokens(tokens, response):
     """Deactivate only tokens FCM reports as durably unregistered. A per-token
     exception that is NOT UnregisteredError (e.g. a transient send failure
     surfaced per-token, or any other FCM error class) leaves the token active
     — only a chunk-level exception triggers the C7 retry path; this function
     only ever runs after a *successful* chunk send, so "retried" and "pruned"
-    are mutually exclusive code paths by construction."""
+    are mutually exclusive code paths by construction.
+
+    Per-token failures that are NOT UnregisteredError are not retried (that
+    re-enqueue is deferred to a future change) but are at least counted and
+    logged here so a silently-dropped transient delivery is observable rather
+    than invisible.
+    """
     from firebase_admin import messaging
 
-    dead = [
-        token for token, resp in zip(tokens, response.responses)
-        if not resp.success and isinstance(
-            getattr(resp, "exception", None), messaging.UnregisteredError
-        )
-    ]
+    dead = []
+    transient = 0
+    for token, resp in zip(tokens, response.responses):
+        if resp.success:
+            continue
+        if isinstance(getattr(resp, "exception", None), messaging.UnregisteredError):
+            dead.append(token)
+        else:
+            transient += 1
+
     if dead:
         DeviceToken.objects.filter(token__in=dead).update(is_active=False)
         logger.info("Deactivated %s stale FCM tokens", len(dead))
+    if transient:
+        logger.warning(
+            "FCM: %s transient per-token failures not retried", transient,
+        )
 
 
 def _send_fcm_chunk(tokens, title, body, data, *, collapse_key, channel_id, badge):
@@ -332,23 +367,21 @@ def push(user, title, body, data=None):
     transaction (e.g. chat messages). The FCM send additionally never blocks
     this call: it's handed to a bounded background executor at commit time.
 
-    The FCM wire payload is built here from the internal ``data`` dict (whose
-    ``"type"`` key is also what the websocket frame and notifications API use
-    — kept as-is, NOT renamed): it adds ``route`` (deep link) and
-    ``notification_id`` (this row's id, so the client can reconcile
-    read-state) alongside the existing ``type``/``job_id``/``conversation_id``
-    passthrough. ``None``-valued keys (e.g. ``job_id`` on a chat push) are
-    dropped by ``_send_fcm_chunk``'s stringification filter, so they never
-    leak onto the wire as ``"None"``.
+    The FCM wire payload is built here as an explicit allowlist of keys, NOT
+    a passthrough of the internal ``data`` dict: it takes ``type`` (also what
+    the websocket frame and notifications API use — kept as-is, NOT renamed),
+    adds ``route`` (deep link) and ``notification_id`` (this row's id, so the
+    client can reconcile read-state), and carries over ``job_id`` /
+    ``conversation_id``. Any other key in ``data`` (e.g. ``day_id``) is
+    intentionally never rebuilt onto the wire. ``None``-valued keys (e.g.
+    ``job_id`` on a chat push) are dropped by ``_send_fcm_chunk``'s
+    stringification filter, so they never leak onto the wire as ``"None"``.
     """
     data = data or {}
     notification = Notification.objects.create(
         user=user, title=title, body=body, data=data
     )
-    tokens = list(
-        DeviceToken.objects.filter(user=user, is_active=True)
-        .values_list("token", flat=True)
-    )
+    tokens = _active_tokens(user)
     kind = data.get("type")
     job_id = data.get("job_id")
     conversation_id = data.get("conversation_id")
@@ -381,10 +414,7 @@ def _push_chat_message(participant, conversation, text):
     variable bug that would arise from building the ``on_commit`` lambda
     directly inside a ``for participant in ...`` loop.
     """
-    tokens = list(
-        DeviceToken.objects.filter(user=participant, is_active=True)
-        .values_list("token", flat=True)
-    )
+    tokens = _active_tokens(participant)
     kind = "chat"
     fcm_data = {
         "type": kind,

@@ -6,12 +6,13 @@ is also monkeypatched to return a truthy "configured" sentinel so
 ``_send_fcm_chunk`` doesn't short-circuit on the (unset in test settings)
 ``FIREBASE_CREDENTIALS`` gate.
 """
+import os
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
@@ -297,6 +298,103 @@ class PushDispatchTests(TestCase):
                 msg = self.calls[0]
                 self.assertEqual(msg.data["type"], kind)
                 self.assertEqual(msg.android.notification.channel_id, expected_channel)
+
+
+class FirebaseGateTests(TestCase):
+    """Block-review Finding 1: the ``FIREBASE_CREDENTIALS`` gate must be a
+    hard no-op, not decorative.
+
+    ``firebase_admin.initialize_app()`` called with zero credentials
+    configured still *succeeds* — Application Default Credentials discovery
+    is lazy and only fails later, at actual send time — so ``_get_firebase_
+    app`` must refuse to call ``initialize_app()`` at all when neither
+    ``FIREBASE_CREDENTIALS`` nor ``GOOGLE_APPLICATION_CREDENTIALS`` is
+    configured. Otherwise every push would reach the real FCM SDK and only
+    fail deep inside the C7 retry loop (or, on a machine with gcloud ADC
+    configured, make a REAL call to Google) instead of no-op'ing here as
+    documented.
+
+    Unlike every other test class in this module, this one does NOT
+    monkeypatch ``_get_firebase_app`` — the whole point is to exercise its
+    real gate logic.
+    """
+
+    def setUp(self):
+        # The module caches _firebase_app/_firebase_ready across calls
+        # within a process; reset both so this test drives the real
+        # initialisation logic instead of inheriting another test's
+        # already-decided result (this is the only class in the module that
+        # doesn't monkeypatch _get_firebase_app itself).
+        self._orig_firebase_app = services._firebase_app
+        self._orig_firebase_ready = services._firebase_ready
+        services._firebase_app = None
+        services._firebase_ready = False
+        self._delete_default_firebase_app()
+
+        self._orig_sendable = services._fcm_sendable
+        self.sendable_calls = []
+        services._fcm_sendable = self._unexpected_sendable
+
+        self.user = User.objects.create_user(
+            username="gate-user", phone="+998900000098", role=Role.WORKER,
+            password="x",
+        )
+        DeviceToken.objects.create(
+            user=self.user, token="gate-tok", platform=DeviceToken.Platform.ANDROID,
+        )
+        self.addCleanup(self._restore)
+
+    def _unexpected_sendable(self, message, app):
+        self.sendable_calls.append(message)
+        raise AssertionError(
+            "sendable must not be called when Firebase unconfigured"
+        )
+
+    def _delete_default_firebase_app(self):
+        # Drop any real firebase_admin default app another test/process left
+        # behind, so get_app() doesn't short-circuit our gate with a stale
+        # app from outside this test.
+        import firebase_admin
+        try:
+            firebase_admin.delete_app(firebase_admin.get_app())
+        except ValueError:
+            pass
+
+    def _restore(self):
+        services._fcm_sendable = self._orig_sendable
+        services._firebase_app = self._orig_firebase_app
+        services._firebase_ready = self._orig_firebase_ready
+        self._delete_default_firebase_app()
+
+    def _drain(self, callbacks):
+        for cb in callbacks:
+            cb()
+        services._FCM_EXECUTOR.shutdown(wait=True, cancel_futures=False)
+        services._FCM_EXECUTOR = ThreadPoolExecutor(max_workers=4)
+
+    def test_push_is_hard_noop_when_firebase_unconfigured(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
+            with override_settings(FIREBASE_CREDENTIALS=None):
+                with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                    notification = services.push(
+                        self.user, "Title", "Body", {"type": "test"},
+                    )
+                # Drain must complete cleanly: the sentinel sendable would
+                # raise AssertionError on an executor thread if it were ever
+                # reached — the assertion below on ``sendable_calls`` is the
+                # authoritative check (a worker-thread exception wouldn't
+                # otherwise propagate to this thread via shutdown()).
+                self._drain(callbacks)
+
+        self.assertIsInstance(notification, Notification)
+        self.assertEqual(self.sendable_calls, [])
+        # No app was ever initialised — the gate returned None before
+        # touching firebase_admin.initialize_app() at all.
+        self.assertIsNone(services._firebase_app)
+        import firebase_admin
+        with self.assertRaises(ValueError):
+            firebase_admin.get_app()
 
 
 class DeadTokenPruningTests(TransactionTestCase):
