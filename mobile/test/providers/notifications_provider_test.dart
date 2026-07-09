@@ -34,10 +34,19 @@ class _ScriptedApi extends ApiClient {
 
   bool failList = false;
   bool failDelta = false;
+  bool failMore = false;
   List<Map<String, dynamic>> listResponse = [];
   List<Map<String, dynamic>> deltaResponse = [];
+  List<Map<String, dynamic>> moreResponse = [];
+  /// When non-null, the base `/notifications/` call returns the C15
+  /// `{results, has_more}` envelope instead of a bare list.
+  bool? baseHasMore;
+  bool moreHasMore = false;
+  int unreadCountResponse = 0;
+  Map<String, dynamic> postResponse = {};
   final List<String> calls = [];
   int? lastSinceId;
+  int? lastBeforeId;
 
   @override
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
@@ -49,11 +58,27 @@ class _ScriptedApi extends ApiClient {
         if (failDelta) throw const ServerException('boom', statusCode: 500);
         return {'results': deltaResponse, 'has_more': false};
       }
+      final beforeId = query?['before_id'];
+      if (beforeId != null) {
+        lastBeforeId = beforeId as int;
+        if (failMore) throw const ServerException('boom', statusCode: 500);
+        return {'results': moreResponse, 'has_more': moreHasMore};
+      }
       if (failList) throw const ServerException('boom', statusCode: 500);
-      return listResponse;
+      return baseHasMore != null
+          ? {'results': listResponse, 'has_more': baseHasMore}
+          : listResponse;
     }
-    if (path == '/notifications/unread-count/') return {'unread': 0};
+    if (path == '/notifications/unread-count/') {
+      return {'unread': unreadCountResponse};
+    }
     return <dynamic>[];
+  }
+
+  @override
+  Future<dynamic> post(String path, {Object? body}) async {
+    calls.add(path);
+    return postResponse;
   }
 }
 
@@ -290,6 +315,112 @@ void main() {
       expect(p.unread, 1);
       expect(p.items, hasLength(1));
       expect(p.items.single.id, 20);
+    });
+  });
+
+  group('NotificationsProvider.loadMore (Task C15)', () {
+    test('appends the next older page via before_id and updates hasMore',
+        () async {
+      final api = _ScriptedApi()
+        ..listResponse = [_note(20), _note(19)]
+        ..baseHasMore = true
+        ..moreResponse = [_note(18), _note(17)]
+        ..moreHasMore = false;
+      final p = NotificationsProvider(api);
+      addTearDown(p.dispose);
+
+      await p.loadList();
+      expect(p.hasMore, isTrue);
+      expect(p.items.map((n) => n.id).toList(), [20, 19]);
+
+      await p.loadMore();
+      expect(api.lastBeforeId, 19,
+          reason: 'pages older than the last-loaded row');
+      expect(p.items.map((n) => n.id).toList(), [20, 19, 18, 17]);
+      expect(p.hasMore, isFalse);
+      expect(p.loadingMore, isFalse);
+    });
+
+    test('is a no-op once the server reports no more rows', () async {
+      final api = _ScriptedApi()
+        ..listResponse = [_note(5)]
+        ..baseHasMore = false;
+      final p = NotificationsProvider(api);
+      addTearDown(p.dispose);
+
+      await p.loadList();
+      expect(p.hasMore, isFalse);
+      api.calls.clear();
+      await p.loadMore();
+      expect(api.calls, isEmpty, reason: 'no fetch when nothing more to load');
+    });
+
+    test('de-duplicates rows that overlap the current tail', () async {
+      final api = _ScriptedApi()
+        ..listResponse = [_note(20), _note(19)]
+        ..baseHasMore = true
+        ..moreResponse = [_note(19), _note(18)]
+        ..moreHasMore = false;
+      final p = NotificationsProvider(api);
+      addTearDown(p.dispose);
+
+      await p.loadList();
+      await p.loadMore();
+      expect(p.items.map((n) => n.id).toList(), [20, 19, 18],
+          reason: 'the overlapping id-19 row must not duplicate');
+    });
+  });
+
+  group('server-authoritative unread (Task C15)', () {
+    test('markRead adopts the unread count from the response', () async {
+      final api = _ScriptedApi()
+        ..listResponse = [_note(1), _note(2)]
+        ..postResponse = {'unread': 7};
+      final p = NotificationsProvider(api);
+      addTearDown(p.dispose);
+
+      await p.loadList();
+      p.unread = 99;
+      await p.markRead(1);
+      expect(p.unread, 7, reason: 'trusts the server count, not local math');
+    });
+
+    test('markAllRead adopts the unread count from the response', () async {
+      final api = _ScriptedApi()
+        ..listResponse = [_note(1)]
+        ..postResponse = {'status': 'ok', 'unread': 0};
+      final p = NotificationsProvider(api);
+      addTearDown(p.dispose);
+
+      await p.loadList();
+      p.unread = 5;
+      await p.markAllRead();
+      expect(p.unread, 0);
+    });
+
+    test('a notification frame missing unread re-asks the server', () async {
+      // Pre-claim the dedup id so _showBanner (which runs AFTER refreshUnread)
+      // short-circuits before touching the navigator overlay, keeping this a
+      // pure unit test with no pumped widget tree.
+      NotificationDedup.resetForTest();
+      NotificationDedup.claim('5');
+      final api = _ScriptedApi()..unreadCountResponse = 42;
+      final connector = FakeConnector();
+      final realtime = RealtimeService(api, connector: connector.call);
+      final p = NotificationsProvider(api, realtime: realtime);
+      addTearDown(p.dispose);
+      realtime.connect();
+      await pumpEventQueue();
+      connector.channels[0].readyCompleter.complete();
+      await pumpEventQueue();
+
+      connector.channels[0]
+          .serverSends({'type': 'notification', 'notification': _note(5)});
+      await pumpEventQueue();
+
+      expect(api.calls, contains('/notifications/unread-count/'),
+          reason: 'never guesses locally — re-asks the server');
+      expect(p.unread, 42);
     });
   });
 }

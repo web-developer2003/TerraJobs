@@ -31,6 +31,11 @@ class NotificationsProvider extends ChangeNotifier {
   List<AppNotification> items = [];
   int unread = 0;
   bool loading = false;
+  /// Infinite-scroll cursor state (Task C15). [hasMore] mirrors the server's
+  /// `has_more`; [loadingMore] guards against overlapping [loadMore] calls
+  /// while a page is in flight.
+  bool hasMore = true;
+  bool loadingMore = false;
   String? _error;
   Timer? _poll;
 
@@ -86,7 +91,9 @@ class NotificationsProvider extends ChangeNotifier {
     if (e.unread != null) {
       unread = e.unread!;
     } else {
-      unread += 1;
+      // Never guess locally — re-ask the server for the authoritative count
+      // (Task C15).
+      refreshUnread();
     }
 
     // Prepend to the in-memory list so the notifications screen is fresh.
@@ -204,10 +211,42 @@ class NotificationsProvider extends ChangeNotifier {
       items = (results as List)
           .map((j) => AppNotification.fromJson(j as Map<String, dynamic>))
           .toList();
+      hasMore = (data is Map && data['has_more'] is bool)
+          ? data['has_more'] as bool
+          : false;
     } on ApiException catch (e) {
       _error = e.message;
     } finally {
       loading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Infinite-scroll: fetch the next older page via `?before_id=` and APPEND
+  /// the de-duplicated rows to the end of [items] (Task C15). Guarded so a
+  /// burst of scroll callbacks can't fire overlapping requests, and a no-op
+  /// once the server reports no more rows.
+  Future<void> loadMore() async {
+    if (loadingMore || !hasMore || items.isEmpty) return;
+    loadingMore = true;
+    notifyListeners();
+    try {
+      final data =
+          await api.get('/notifications/', query: {'before_id': items.last.id});
+      final results = data is Map ? (data['results'] ?? data) : data;
+      final older = (results as List)
+          .map((j) => AppNotification.fromJson(j as Map<String, dynamic>))
+          .toList();
+      final existingIds = items.map((n) => n.id).toSet();
+      final deduped = older.where((n) => !existingIds.contains(n.id)).toList();
+      if (deduped.isNotEmpty) items = [...items, ...deduped];
+      hasMore = (data is Map && data['has_more'] is bool)
+          ? data['has_more'] as bool
+          : false;
+    } on ApiException catch (_) {
+      // Best-effort — keep what we have; a later scroll can retry.
+    } finally {
+      loadingMore = false;
       notifyListeners();
     }
   }
@@ -236,22 +275,28 @@ class NotificationsProvider extends ChangeNotifier {
   }
 
   Future<void> markRead(int id) async {
-    await api.post('/notifications/$id/read/');
+    final data = await api.post('/notifications/$id/read/');
     items = [
       for (final n in items)
         n.id == id && !n.isRead ? n.copyWith(readAt: DateTime.now()) : n,
     ];
-    if (unread > 0) unread -= 1;
+    // Server-authoritative unread (Task C15) — fall back to local decrement
+    // only if the response predates the `unread` field.
+    if (data is Map && data['unread'] is int) {
+      unread = data['unread'] as int;
+    } else if (unread > 0) {
+      unread -= 1;
+    }
     notifyListeners();
   }
 
   Future<void> markAllRead() async {
-    await api.post('/notifications/read-all/');
+    final data = await api.post('/notifications/read-all/');
     items = [
       for (final n in items)
         n.isRead ? n : n.copyWith(readAt: DateTime.now()),
     ];
-    unread = 0;
+    unread = (data is Map && data['unread'] is int) ? data['unread'] as int : 0;
     notifyListeners();
   }
 

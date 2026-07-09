@@ -19,12 +19,33 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
+  final ScrollController _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<NotificationsProvider>().loadList();
     });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Trigger the next page once the user scrolls within ~200px of the bottom.
+  /// The provider guards against overlapping/spent requests (Task C15).
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 200) {
+      final p = context.read<NotificationsProvider>();
+      if (!p.loadingMore && p.hasMore) p.loadMore();
+    }
   }
 
   /// Marks [n] read (if needed) then opens its job. A markRead failure is
@@ -91,10 +112,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     body: t.notificationsEmptyBody,
                   )
                 : ListView.separated(
-                    itemCount: p.items.length,
+                    controller: _scrollController,
+                    itemCount: p.items.length + (p.loadingMore ? 1 : 0),
                     separatorBuilder: (_, __) =>
                         Divider(height: 1, color: tok.border),
                     itemBuilder: (_, i) {
+                      if (i >= p.items.length) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Center(
+                            child: SizedBox(
+                              width: 22,
+                              height: 22,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                        );
+                      }
                       final n = p.items[i];
                       return _NotificationTile(
                         n: n,
