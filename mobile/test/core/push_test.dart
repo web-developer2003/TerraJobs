@@ -1,6 +1,7 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:handsman/core/api_client.dart';
 import 'package:handsman/core/app_keys.dart';
 import 'package:handsman/core/deep_link.dart';
 import 'package:handsman/core/notification_dedup.dart';
@@ -10,6 +11,32 @@ import 'package:handsman/ui/app_theme.dart';
 import 'package:handsman/ui/components/app_banner.dart';
 
 import '../helpers/test_stubs.dart';
+
+class _RecordingUnregisterApi extends ApiClient {
+  _RecordingUnregisterApi(this.order) : super(FakeTokenStore());
+  final List<String> order;
+  String? lastUnregisterToken;
+
+  @override
+  Future<dynamic> post(String path, {Object? body}) async {
+    if (path == '/devices/unregister/') {
+      order.add('unregister');
+      lastUnregisterToken = (body as Map)['token'] as String?;
+    }
+    return {};
+  }
+}
+
+class _ThrowingUnregisterApi extends ApiClient {
+  _ThrowingUnregisterApi() : super(FakeTokenStore());
+  @override
+  Future<dynamic> post(String path, {Object? body}) async {
+    if (path == '/devices/unregister/') {
+      throw const ServerException('boom', statusCode: 500);
+    }
+    return {};
+  }
+}
 
 /// Host app with the global [navigatorKey] and the same `/job`/`/chat`
 /// deep-link route shapes as main.dart, so the banner's View action and
@@ -140,6 +167,50 @@ void main() {
     test('starts unknown before any request', () {
       final push = PushService(fakeApiClient());
       expect(push.permissionStatus.value, PushPermissionStatus.unknown);
+    });
+  });
+
+  group('device token lifecycle on logout (Task C6)', () {
+    test('stop() unregisters with the last registered token, then deletes it', () async {
+      final order = <String>[];
+      final api = _RecordingUnregisterApi(order);
+      final push = PushService(api, deleteToken: () async {
+        order.add('deleteToken');
+      })
+        // ignore: invalid_use_of_visible_for_testing_member
+        ..debugSetLastToken('tok-abc');
+
+      await push.stop();
+
+      expect(order, ['unregister', 'deleteToken']);
+      expect(api.lastUnregisterToken, 'tok-abc');
+    });
+
+    test('stop() with no prior successful registration skips unregister '
+        'but still deletes the local token', () async {
+      final order = <String>[];
+      final api = _RecordingUnregisterApi(order);
+      final push = PushService(api, deleteToken: () async {
+        order.add('deleteToken');
+      });
+
+      await push.stop();
+
+      expect(order, ['deleteToken']);
+    });
+
+    test('an unregister failure still lets deleteToken run (best-effort, '
+        'matches _register\'s error handling)', () async {
+      final order = <String>[];
+      final push = PushService(_ThrowingUnregisterApi(), deleteToken: () async {
+        order.add('deleteToken');
+      })
+        // ignore: invalid_use_of_visible_for_testing_member
+        ..debugSetLastToken('tok-1');
+
+      await push.stop();
+
+      expect(order, ['deleteToken']);
     });
   });
 

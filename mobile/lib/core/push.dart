@@ -66,12 +66,24 @@ enum PushPermissionStatus { unknown, granted, denied }
 /// only. System push lights up automatically once the Firebase project files
 /// are added; no code change needed.
 class PushService {
-  PushService(this.api, {LocalNotifications? local})
-      : _local = local ?? LocalNotifications();
+  PushService(
+    this.api, {
+    LocalNotifications? local,
+    Future<void> Function()? deleteToken,
+  })  : _local = local ?? LocalNotifications(),
+        _deleteToken =
+            deleteToken ?? (() => FirebaseMessaging.instance.deleteToken());
   final ApiClient api;
   final LocalNotifications _local;
+  final Future<void> Function() _deleteToken;
 
   bool _started = false;
+
+  /// The token the backend currently has on file for this device — null
+  /// until [_register] succeeds. [stop] uses this to know what to
+  /// unregister; a token that only ever failed to register server-side has
+  /// nothing to unregister.
+  String? _lastToken;
 
   final ValueNotifier<PushPermissionStatus> _permissionStatus =
       ValueNotifier(PushPermissionStatus.unknown);
@@ -85,6 +97,9 @@ class PushService {
   @visibleForTesting
   void debugSetPermissionStatus(PushPermissionStatus status) =>
       _permissionStatus.value = status;
+
+  @visibleForTesting
+  void debugSetLastToken(String token) => _lastToken = token;
 
   /// Initialise FCM, register the device token, and wire up message handlers.
   /// Safe to call multiple times and on platforms without FCM (no-op on web).
@@ -158,13 +173,30 @@ class PushService {
     }
   }
 
-  /// Drop this device's token on logout so the next user doesn't inherit pushes.
+  /// Drop this device's token on logout so the next user doesn't inherit
+  /// pushes. Unregisters server-side FIRST (so the backend stops targeting
+  /// this token even if the local deleteToken call below fails for any
+  /// reason), then deletes the local FCM token. Both steps are
+  /// best-effort — a network hiccup during logout must never block the
+  /// logout itself (mirrors [AuthProvider]'s teardown contract).
   Future<void> stop() async {
     if (kIsWeb) return;
+    if (_lastToken != null) {
+      await _unregister(_lastToken!);
+      _lastToken = null;
+    }
     try {
-      await FirebaseMessaging.instance.deleteToken();
+      await _deleteToken();
     } catch (_) {}
     _started = false;
+  }
+
+  Future<void> _unregister(String token) async {
+    try {
+      await api.post('/devices/unregister/', body: {'token': token});
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Push] token unregister failed: $e');
+    }
   }
 
   Future<void> _register(String token) async {
@@ -175,6 +207,7 @@ class PushService {
         '/devices/register/',
         body: {'token': token, 'platform': platform},
       );
+      _lastToken = token;
     } catch (e) {
       if (kDebugMode) debugPrint('[Push] token register failed: $e');
     }

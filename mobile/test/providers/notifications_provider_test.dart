@@ -6,6 +6,17 @@ import 'package:handsman/providers/notifications_provider.dart';
 
 import '../helpers/test_stubs.dart';
 
+class _RecordingPush extends PushService {
+  _RecordingPush(super.api, this.order);
+  final List<String> order;
+
+  @override
+  Future<void> start() async => order.add('push.start');
+
+  @override
+  Future<void> stop() async => order.add('push.stop');
+}
+
 /// Scripted ApiClient: `/notifications/` either throws or returns
 /// [listResponse]; everything else answers benignly.
 class _ScriptedApi extends ApiClient {
@@ -124,6 +135,20 @@ void main() {
       p.dismissPermissionHint();
       expect(p.hintDismissed, isTrue);
       expect(notified, isTrue);
+    });
+  });
+
+  group('push lifecycle (Task C6)', () {
+    test('disconnectRealtime stops the push service — the device-token '
+        'teardown AuthProvider.logout relies on via beforeLogout', () {
+      final order = <String>[];
+      final push = _RecordingPush(_ScriptedApi(), order);
+      final p = NotificationsProvider(_ScriptedApi(), push: push);
+      addTearDown(p.dispose);
+
+      p.disconnectRealtime();
+
+      expect(order, ['push.stop']);
     });
   });
 }
