@@ -337,6 +337,8 @@
   "@workerProfileTitle": {},
   "workerProfileAbout": "About",
   "@workerProfileAbout": {},
+  "workerProfileSkills": "Skills",
+  "@workerProfileSkills": {},
   "workerProfileRecentJobs": "Recent completed jobs",
   "@workerProfileRecentJobs": {},
   "workerProfileNoJobs": "No completed jobs yet.",

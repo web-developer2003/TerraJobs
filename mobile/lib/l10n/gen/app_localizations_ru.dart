@@ -550,6 +550,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get workerProfileAbout => 'О работнике';
 
   @override
+  String get workerProfileSkills => 'Навыки';
+
+  @override
   String get workerProfileRecentJobs => 'Недавние выполненные работы';
 
   @override

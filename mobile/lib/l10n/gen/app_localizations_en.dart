@@ -540,6 +540,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workerProfileAbout => 'About';
 
   @override
+  String get workerProfileSkills => 'Skills';
+
+  @override
   String get workerProfileRecentJobs => 'Recent completed jobs';
 
   @override

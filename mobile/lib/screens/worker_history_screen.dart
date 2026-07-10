@@ -182,6 +182,10 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
     final verified = d['is_myid_verified'] == true;
     final recentJobs = (d['recent_jobs'] ?? []) as List;
     final recentReviews = (d['recent_reviews'] ?? []) as List;
+    final skillNames = ((d['categories'] ?? []) as List)
+        .map((c) => (c is Map ? (c['name'] ?? '').toString() : ''))
+        .where((s) => s.isNotEmpty)
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -290,6 +294,48 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
                         fontSize: 14,
                         color: t.textSecondary,
                         height: 1.5)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        // Skills (worker's categories) — request #10: surface these to the
+        // hirer as a plus-for-hiring signal. Hidden entirely when empty.
+        if (skillNames.isNotEmpty) ...[
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(loc.workerProfileSkills,
+                    style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: skillNames.map((name) {
+                    return Chip(
+                      label: Text(name),
+                      labelStyle: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: t.primary),
+                      backgroundColor: t.primary.withValues(alpha: 0.12),
+                      side: BorderSide(color: t.primary.withValues(alpha: 0.3)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20)),
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    );
+                  }).toList(),
+                ),
               ],
             ),
           ),

@@ -242,6 +242,7 @@
   "jobDetailNotFound": "Вакансия не найдена.",
   "workerProfileTitle": "Профиль работника",
   "workerProfileAbout": "О работнике",
+  "workerProfileSkills": "Навыки",
   "workerProfileRecentJobs": "Недавние выполненные работы",
   "workerProfileNoJobs": "Выполненных работ пока нет.",
   "workerProfileReviews": "Отзывы",

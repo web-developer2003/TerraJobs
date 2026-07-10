@@ -308,6 +308,70 @@ void main() {
     expect(find.byType(GlassCard), findsWidgets);
   });
 
+  testWidgets('worker categories render as skill chips', (tester) async {
+    await tester.pumpWidget(_wrap(
+      data: {
+        'full_name': 'Jasur Rahimov',
+        'phone': '+998901234567',
+        'rating_avg': '4.5',
+        'rating_count': 7,
+        'jobs_completed': 15,
+        'daily_rate': '200000',
+        'bio': 'Tajribali usta.',
+        'city': 'Toshkent',
+        'is_myid_verified': true,
+        'recent_jobs': [],
+        'recent_reviews': [],
+        'categories': [
+          {'id': 1, 'name': 'Santexnika'},
+          {'id': 2, 'name': 'Elektrik'},
+        ],
+      },
+    ));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(Chip), findsNWidgets(2));
+    expect(find.text('Santexnika'), findsOneWidget);
+    expect(find.text('Elektrik'), findsOneWidget);
+    // Section header ("Ko'nikmalar" in uz locale) is present.
+    expect(find.text("Ko'nikmalar"), findsOneWidget);
+  });
+
+  testWidgets('empty categories → skills section is absent, no crash',
+      (tester) async {
+    await tester.pumpWidget(_wrap(
+      data: {
+        'full_name': 'Jasur Rahimov',
+        'phone': '+998901234567',
+        'rating_avg': '4.5',
+        'rating_count': 7,
+        'jobs_completed': 15,
+        'daily_rate': '200000',
+        'bio': 'Tajribali usta.',
+        'city': 'Toshkent',
+        'is_myid_verified': true,
+        'recent_jobs': [],
+        'recent_reviews': [],
+        'categories': [],
+      },
+    ));
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Chip), findsNothing);
+    expect(find.text("Ko'nikmalar"), findsNothing);
+  });
+
+  testWidgets('missing categories key → skills section is absent, no crash',
+      (tester) async {
+    // Older payloads / defensive parsing: no 'categories' key at all.
+    await tester.pumpWidget(_wrap());
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Chip), findsNothing);
+  });
+
   testWidgets('review omits comment when null', (tester) async {
     await tester.pumpWidget(_wrap(
       data: {

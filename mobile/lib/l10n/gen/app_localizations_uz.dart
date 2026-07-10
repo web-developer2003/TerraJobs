@@ -543,6 +543,9 @@ class AppLocalizationsUz extends AppLocalizations {
   String get workerProfileAbout => 'Haqida';
 
   @override
+  String get workerProfileSkills => 'Ko\'nikmalar';
+
+  @override
   String get workerProfileRecentJobs => 'So\'nggi bajarilgan ishlar';
 
   @override

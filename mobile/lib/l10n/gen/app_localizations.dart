@@ -1055,6 +1055,12 @@ abstract class AppLocalizations {
   /// **'About'**
   String get workerProfileAbout;
 
+  /// No description provided for @workerProfileSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get workerProfileSkills;
+
   /// No description provided for @workerProfileRecentJobs.
   ///
   /// In en, this message translates to:
