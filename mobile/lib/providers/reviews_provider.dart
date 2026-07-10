@@ -39,7 +39,13 @@ class ReviewsProvider extends ChangeNotifier {
   }) async {
     final data = await api
         .get('/reviews/', query: {'subject': subjectUserId, 'job': jobId});
-    final list = data is List ? data : const [];
-    return list.isNotEmpty;
+    // `/reviews/` is DRF-paginated ({count,next,previous,results}) like every
+    // other list endpoint — unwrap `results` (a bare-list fallback keeps older
+    // stubs working). Reading `data` as a bare List here always saw the Map and
+    // returned false, so the "already rated" gate never fired in production.
+    final results = data is Map
+        ? (data['results'] as List? ?? const [])
+        : (data is List ? data : const []);
+    return results.isNotEmpty;
   }
 }

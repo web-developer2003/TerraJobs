@@ -141,3 +141,14 @@ class ProofRequiredEnforcementTests(APITestCase):
         self.assertEqual(resp.status_code, 200)
         self.day.refresh_from_db()
         self.assertIsNotNone(self.day.proof_uploaded_at)
+
+    def test_photo_less_upload_proof_rejected_when_proof_required(self):
+        # upload-proof with NO image file is a SECOND photo-less completion
+        # path — it must be gated exactly like mark-done (block-review finding).
+        url = reverse("job-day-upload-proof", args=[self.day.pk])
+        self.client.force_authenticate(self.worker_user)
+        resp = self.client.post(url, format="multipart")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {"detail": "Proof photo required."})
+        self.day.refresh_from_db()
+        self.assertIsNone(self.day.proof_uploaded_at)

@@ -1,17 +1,23 @@
 """API-level tests for the jobs endpoints: generic write verbs are disabled
 and creation goes through the service layer (overhaul Task 20)."""
+import shutil
+import tempfile
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from accounts.models import Category, HirerProfile, Role, WorkerProfile
 from jobs import services as job_services
-from jobs.models import Job, JobStatus
+from jobs.models import Job, JobPhoto, JobStatus
 
 User = get_user_model()
 D = Decimal
+
+_PROOF_MEDIA = tempfile.mkdtemp(prefix="handsman-proofvis-test-media-")
 
 
 class JobViewSetLockdownTests(APITestCase):
@@ -171,3 +177,66 @@ class WorkerActionsGuardTests(APITestCase):
         self.assertEqual(resp.status_code, 403)
         self.assertIn("Worker profile not found.", resp.json().get("detail", ""))
 
+
+
+@override_settings(MEDIA_ROOT=_PROOF_MEDIA)
+class ProofPhotoVisibilityTests(APITestCase):
+    """Block-review finding: proof photos (and their geotags) are private to
+    the job's two parties — a non-party who can view the job must NOT see them."""
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(_PROOF_MEDIA, ignore_errors=True)
+
+    def setUp(self):
+        self.category = Category.objects.create(name="Cleaning")
+        self.hirer_user = User.objects.create_user(
+            username="pvhirer", phone="+998900000140", role=Role.HIRER,
+            password="x")
+        self.hirer = HirerProfile.objects.get(user=self.hirer_user)
+        self.worker_user = User.objects.create_user(
+            username="pvworker", phone="+998900000141", role=Role.WORKER,
+            password="x")
+        self.worker = WorkerProfile.objects.get(user=self.worker_user)
+        self.worker.daily_rate = D("150000")
+        self.worker.save()
+        self.worker_user.myid.mark_verified(pinfl="12345678901299")
+        from wallet import services as wallet_services
+        wallet_services.top_up(self.worker_user.wallet, D("60000"))
+        self.job = job_services.post_job(
+            hirer=self.hirer, category=self.category, title="Clean flat",
+            city="Tashkent", days=1)
+        job_services.apply_to_job(job=self.job, worker_profile=self.worker)
+        self.job = job_services.attach_worker(
+            job=self.job, worker_profile=self.worker)
+        day = self.job.work_days.get(day_index=1)
+        JobPhoto.objects.create(
+            job_day=day,
+            image=SimpleUploadedFile("p.jpg", b"x", content_type="image/jpeg"),
+            uploaded_by=self.worker_user)
+        self.detail_url = reverse("job-detail", args=[self.job.pk])
+        self.stranger = User.objects.create_user(
+            username="pvstranger", phone="+998900000142", role=Role.WORKER,
+            password="x")
+
+    def _photos_in(self, resp):
+        days = resp.json().get("work_days", [])
+        return [p for d in days for p in d.get("photos", [])]
+
+    def test_hirer_sees_proof_photos(self):
+        self.client.force_authenticate(self.hirer_user)
+        resp = self.client.get(self.detail_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(self._photos_in(resp)), 1)
+
+    def test_attached_worker_sees_proof_photos(self):
+        self.client.force_authenticate(self.worker_user)
+        resp = self.client.get(self.detail_url)
+        self.assertEqual(len(self._photos_in(resp)), 1)
+
+    def test_non_party_cannot_see_proof_photos(self):
+        self.client.force_authenticate(self.stranger)
+        resp = self.client.get(self.detail_url)
+        self.assertEqual(resp.status_code, 200)  # the job itself is viewable...
+        self.assertEqual(self._photos_in(resp), [])  # ...but not the proof

@@ -128,6 +128,11 @@ class JobDetailSerializer(serializers.ModelSerializer):
             data["address"] = ""
             data["latitude"] = None
             data["longitude"] = None
+            # Proof photos (and their geotags) are private to the two parties —
+            # a non-party browsing the job must not see the worker's photos or
+            # where they were taken.
+            for day in data.get("work_days", []):
+                day["photos"] = []
         return data
 
 

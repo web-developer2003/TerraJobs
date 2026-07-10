@@ -1,3 +1,4 @@
+from django.db import IntegrityError, transaction
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -6,6 +7,8 @@ from jobs.models import Job, JobStatus
 
 from .models import Review
 from .serializers import ReviewSerializer
+
+_DUPLICATE_MSG = "You have already reviewed this person for this job."
 
 
 class ReviewListCreateView(generics.ListCreateAPIView):
@@ -44,5 +47,12 @@ class ReviewListCreateView(generics.ListCreateAPIView):
         if Review.objects.filter(
             job=job, author=author, subject=subject
         ).exists():
-            raise ValidationError("You have already reviewed this person for this job.")
-        serializer.save(author=author)
+            raise ValidationError(_DUPLICATE_MSG)
+        # The exists() check has a check-then-insert race window; catch the DB
+        # unique violation from a concurrent identical submit and return the
+        # same clean 400 instead of a 500.
+        try:
+            with transaction.atomic():
+                serializer.save(author=author)
+        except IntegrityError:
+            raise ValidationError(_DUPLICATE_MSG)

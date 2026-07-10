@@ -13,6 +13,9 @@ class _ReviewsApi extends ApiClient {
           ..refreshToken = 'r');
 
   List<Map<String, dynamic>> listResponse = [];
+  /// When true, GET returns the real DRF `{count,results}` envelope (the
+  /// production shape) instead of a bare list.
+  bool paginated = false;
   bool failPost = false;
   bool failGet = false;
   Map<String, dynamic>? lastPostBody;
@@ -31,6 +34,14 @@ class _ReviewsApi extends ApiClient {
     lastGetPath = path;
     lastGetQuery = query;
     if (failGet) throw const ServerException('boom', statusCode: 500);
+    if (paginated) {
+      return {
+        'count': listResponse.length,
+        'next': null,
+        'previous': null,
+        'results': listResponse,
+      };
+    }
     return listResponse;
   }
 }
@@ -99,6 +110,30 @@ void main() {
       final rated = await p.hasRated(jobId: 9, subjectUserId: 11);
 
       expect(rated, isFalse);
+    });
+
+    test('detects an existing review in the REAL DRF paginated envelope',
+        () async {
+      // Production `/reviews/` returns {count,results:[...]}, never a bare
+      // list — hasRated must unwrap it, else the "already rated" gate never
+      // fires and the rate prompt reappears forever.
+      final api = _ReviewsApi()
+        ..paginated = true
+        ..listResponse = [
+          {'id': 1, 'rating': 5, 'comment': '', 'created_at': '2026-01-01'},
+        ];
+      final p = ReviewsProvider(api);
+
+      expect(await p.hasRated(jobId: 9, subjectUserId: 11), isTrue);
+    });
+
+    test('returns false for an empty paginated envelope', () async {
+      final api = _ReviewsApi()
+        ..paginated = true
+        ..listResponse = [];
+      final p = ReviewsProvider(api);
+
+      expect(await p.hasRated(jobId: 9, subjectUserId: 11), isFalse);
     });
 
     test('propagates a thrown ApiException to the caller', () async {

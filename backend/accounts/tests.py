@@ -134,3 +134,55 @@ class AvatarUploadTests(APITestCase):
         )
         self.assertIsNotNone(resp.data["avatar"])
         self.assertTrue(resp.data["avatar"].startswith("http://"))
+
+
+@override_settings(MEDIA_ROOT=MEDIA_ROOT)
+class AvatarValidationTests(APITestCase):
+    """Block-review finding: the upload must reject non-images and oversized
+    files so nothing non-raster is stored under the public media path."""
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="avval", phone="+998900000131",
+            role=Role.WORKER, password="x",
+        )
+        self.url = reverse("my-avatar")
+        self.client.force_authenticate(self.user)
+
+    def test_non_image_content_type_rejected(self):
+        f = SimpleUploadedFile(
+            "x.html", b"<html>hi</html>", content_type="text/html")
+        resp = self.client.post(self.url, {"image": f}, format="multipart")
+        self.assertEqual(resp.status_code, 400)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.avatar)
+
+    def test_spoofed_image_content_type_rejected(self):
+        # image/png content-type but the bytes are not a real image.
+        f = SimpleUploadedFile(
+            "x.png", b"definitely not a real png", content_type="image/png")
+        resp = self.client.post(self.url, {"image": f}, format="multipart")
+        self.assertEqual(resp.status_code, 400)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.avatar)
+
+    def test_oversized_image_rejected(self):
+        big = SimpleUploadedFile(
+            "big.png", b"\x00" * (5 * 1024 * 1024 + 1),
+            content_type="image/png")
+        resp = self.client.post(self.url, {"image": big}, format="multipart")
+        self.assertEqual(resp.status_code, 400)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.avatar)
+
+    def test_valid_png_still_accepted(self):
+        resp = self.client.post(
+            self.url, {"image": png_upload()}, format="multipart")
+        self.assertEqual(resp.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.avatar)

@@ -244,6 +244,15 @@ class UploadProofView(APIView):
             return Response(status=status.HTTP_403_FORBIDDEN)
 
         images = request.FILES.getlist("images")
+        # Proof is server-enforced (LOCKED contract #6): an empty upload is a
+        # second photo-less completion path, so gate it exactly like
+        # MarkDayDoneView — otherwise a worker completes a day with zero proof
+        # (and starts the auto-confirm/commission clock) despite proof_required.
+        if AppSettings.load().proof_required and not images:
+            return Response(
+                {"detail": "Proof photo required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         for f in images:
             JobPhoto.objects.create(
                 job_day=day, image=f, uploaded_by=request.user,

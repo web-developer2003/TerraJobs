@@ -61,11 +61,37 @@ class MyAvatarView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5 MB
+    ALLOWED_AVATAR_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
     def post(self, request, *args, **kwargs):
         image = request.FILES.get("image")
         if not image:
             return Response(
                 {"detail": "image is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if image.size > self.MAX_AVATAR_BYTES:
+            return Response(
+                {"detail": "Image too large (max 5 MB)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if image.content_type not in self.ALLOWED_AVATAR_TYPES:
+            return Response(
+                {"detail": "Unsupported image type; use JPEG, PNG, or WebP."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        # Confirm the bytes actually decode as a raster image — a spoofed
+        # content-type on an HTML/SVG/script payload is rejected here so nothing
+        # non-image is ever stored under the public media path.
+        try:
+            from PIL import Image
+            image.seek(0)
+            Image.open(image).verify()
+            image.seek(0)
+        except Exception:
+            return Response(
+                {"detail": "File is not a valid image."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         user = request.user
