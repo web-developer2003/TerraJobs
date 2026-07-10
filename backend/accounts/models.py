@@ -33,6 +33,8 @@ class User(AbstractUser):
     phone = models.CharField(max_length=20, unique=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.HIRER)
     is_phone_verified = models.BooleanField(default=False)
+    # Profile photo, shown to hirers browsing workers and vice versa.
+    avatar = models.ImageField(upload_to="avatars/%Y/%m/", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     REQUIRED_FIELDS = ["phone"]  # still uses `username` as USERNAME_FIELD

@@ -13,6 +13,21 @@ from .models import (
 )
 
 
+def _avatar_url(user, context):
+    """Absolute URL for a user's avatar, or None if unset.
+
+    Shared by UserSerializer and WorkerDetailSerializer so both expose the
+    same `avatar` shape. Needs `request` in context to produce an absolute
+    (not relative) URL; falls back to the relative media URL otherwise.
+    """
+    if not user.avatar:
+        return None
+    request = context.get("request")
+    if request is not None:
+        return request.build_absolute_uri(user.avatar.url)
+    return user.avatar.url
+
+
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
@@ -79,13 +94,17 @@ class WorkerReviewSerializer(serializers.Serializer):
 class WorkerDetailSerializer(WorkerProfileSerializer):
     """Extended worker view: profile + recent completed jobs + recent reviews."""
 
+    avatar = serializers.SerializerMethodField()
     recent_jobs = serializers.SerializerMethodField()
     recent_reviews = serializers.SerializerMethodField()
 
     class Meta(WorkerProfileSerializer.Meta):
         fields = WorkerProfileSerializer.Meta.fields + (
-            "recent_jobs", "recent_reviews",
+            "avatar", "recent_jobs", "recent_reviews",
         )
+
+    def get_avatar(self, obj):
+        return _avatar_url(obj.user, self.context)
 
     def get_recent_jobs(self, obj):
         from jobs.models import Job, JobStatus
@@ -123,14 +142,18 @@ class HirerProfileSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     worker_profile = WorkerProfileSerializer(read_only=True)
     hirer_profile = HirerProfileSerializer(read_only=True)
+    avatar = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = (
             "id", "phone", "role", "first_name", "last_name",
-            "is_phone_verified", "worker_profile", "hirer_profile",
+            "is_phone_verified", "avatar", "worker_profile", "hirer_profile",
         )
         read_only_fields = ("is_phone_verified",)
+
+    def get_avatar(self, obj):
+        return _avatar_url(obj, self.context)
 
 
 class RegisterSerializer(serializers.Serializer):

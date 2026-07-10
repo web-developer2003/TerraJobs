@@ -3,6 +3,7 @@ from rest_framework import filters, generics, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
@@ -47,6 +48,37 @@ class MeView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class MyAvatarView(APIView):
+    """Upload or clear the current user's profile photo.
+
+    POST: multipart, file field `image` -> sets request.user.avatar.
+    DELETE: clears the avatar (file + field).
+    Both return the updated UserSerializer, with request context so the
+    avatar URL comes back absolute.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        image = request.FILES.get("image")
+        if not image:
+            return Response(
+                {"detail": "image is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user = request.user
+        user.avatar = image
+        user.save(update_fields=["avatar"])
+        return Response(UserSerializer(user, context={"request": request}).data)
+
+    def delete(self, request, *args, **kwargs):
+        user = request.user
+        # FieldFile.delete(save=True) removes the stored file, clears the
+        # field, and saves the model in one call; it's a no-op if unset.
+        user.avatar.delete(save=True)
+        return Response(UserSerializer(user, context={"request": request}).data)
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
