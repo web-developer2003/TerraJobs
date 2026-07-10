@@ -19,9 +19,11 @@ import 'package:handsman/core/api_client.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/models/user.dart';
 import 'package:handsman/providers/auth_provider.dart';
+import 'package:handsman/providers/config_provider.dart';
 import 'package:handsman/providers/jobs_provider.dart';
 import 'package:handsman/providers/locale_provider.dart';
 import 'package:handsman/providers/notifications_provider.dart';
+import 'package:handsman/providers/reviews_provider.dart';
 import 'package:handsman/screens/job_detail_screen.dart';
 import 'package:handsman/ui/app_theme.dart';
 import 'package:http/http.dart' as http;
@@ -77,6 +79,10 @@ Widget _pump({
       ChangeNotifierProvider(create: (_) => JobsProvider(api)),
       ChangeNotifierProvider(create: (_) => NotificationsProvider(api)),
       ChangeNotifierProvider(create: (_) => LocaleProvider()),
+      // Phase F/F3: JobDetailScreen now reads these for the hirer's
+      // post-completion "rate the worker" prompt.
+      ChangeNotifierProvider(create: (_) => ConfigProvider(api)),
+      ChangeNotifierProvider(create: (_) => ReviewsProvider(api)),
     ],
     child: MaterialApp(
       theme: AppTheme.light(),

@@ -468,6 +468,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get jobDetailHiredWorker => 'Hired worker';
 
   @override
+  String rateWorkerTitle(String name) {
+    return 'Rate $name';
+  }
+
+  @override
+  String get rateWorkerCta => 'Rate the worker';
+
+  @override
+  String get rateWorkerBody => 'Let others know how the job went.';
+
+  @override
+  String get ratingRequiredHint =>
+      'Rating is required after every completed job. Please rate the worker to continue.';
+
+  @override
+  String get ratingComment => 'Add a comment (optional)';
+
+  @override
+  String get ratingSubmit => 'Submit rating';
+
+  @override
+  String get ratingThanks => 'Thanks for rating!';
+
+  @override
+  String get ratingAlready => 'You\'ve already rated this worker for this job.';
+
+  @override
   String get jobDetailWorkDays => 'Work days';
 
   @override

@@ -929,6 +929,54 @@ abstract class AppLocalizations {
   /// **'Hired worker'**
   String get jobDetailHiredWorker;
 
+  /// Title of the hirer's post-completion rate-the-worker card and sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate {name}'**
+  String rateWorkerTitle(String name);
+
+  /// Button label that opens the rating sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate the worker'**
+  String get rateWorkerCta;
+
+  /// Soft (non-mandatory) framing text on the rate-worker card.
+  ///
+  /// In en, this message translates to:
+  /// **'Let others know how the job went.'**
+  String get rateWorkerBody;
+
+  /// Mandatory framing text on the rate-worker card when config.ratingRequired is true (client-only prominence, not a real block).
+  ///
+  /// In en, this message translates to:
+  /// **'Rating is required after every completed job. Please rate the worker to continue.'**
+  String get ratingRequiredHint;
+
+  /// Label/hint for the optional comment field in the rating sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a comment (optional)'**
+  String get ratingComment;
+
+  /// Submit button in the rating sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit rating'**
+  String get ratingSubmit;
+
+  /// Success banner after a rating is submitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for rating!'**
+  String get ratingThanks;
+
+  /// Friendly message when the server rejects a duplicate review submission.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve already rated this worker for this job.'**
+  String get ratingAlready;
+
   /// No description provided for @jobDetailWorkDays.
   ///
   /// In en, this message translates to:

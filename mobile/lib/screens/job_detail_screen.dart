@@ -10,8 +10,10 @@ import '../core/realtime.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../models/job.dart';
 import '../providers/auth_provider.dart';
+import '../providers/config_provider.dart';
 import '../providers/jobs_provider.dart';
 import '../providers/notifications_provider.dart';
+import '../providers/reviews_provider.dart';
 import '../ui/components/app_banner.dart';
 import '../ui/components/app_button.dart';
 import '../ui/components/confirm_dialog.dart';
@@ -24,6 +26,7 @@ import 'job_detail/detail_error_view.dart';
 import 'job_detail/hired_worker_section.dart';
 import 'job_detail/job_header_section.dart';
 import 'job_detail/offer_section.dart';
+import 'job_detail/rate_worker_section.dart';
 import 'worker_history_screen.dart';
 
 class JobDetailScreen extends StatefulWidget {
@@ -46,6 +49,13 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   String? _busyAction;
   bool get _busy => _busyAction != null;
   String? _error;
+
+  /// Whether the current (hirer) user has already rated the attached worker
+  /// on this COMPLETED job. `null` = unknown/still checking (prompt stays
+  /// hidden to avoid a flash); resolved via [ReviewsProvider.hasRated] once
+  /// the job loads. Failure fails OPEN (shows the CTA) — worst case is a
+  /// redundant prompt, not a missed one.
+  bool? _alreadyRated;
 
   StreamSubscription<RealtimeEvent>? _rtSub;
 
@@ -96,6 +106,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           _apps = apps;
           _loading = false;
         });
+        _refreshRatedState(job, auth);
       }
     } catch (e, stack) {
       debugPrint('Failed to load job ${widget.jobId}: $e\n$stack');
@@ -203,6 +214,21 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             children: [
+              // --- hirer: rate the worker after completion (Phase F/F3) -
+              // Pinned first so it's unmissable — the "mandatory" framing
+              // (config.ratingRequired) is client-only prominence, per
+              // LOCKED contract #6; the server cannot truly block this.
+              if (isHirer && _alreadyRated == false) ...[
+                RateWorkerSection(
+                  workerName: job.worker!.fullName.isNotEmpty
+                      ? job.worker!.fullName
+                      : job.worker!.phone,
+                  mandatory: context.watch<ConfigProvider>().ratingRequired,
+                  onRate: () => _openRateSheet(job),
+                ),
+                const SizedBox(height: 12),
+              ],
+
               // --- worker: apply -------------------------------------
               if (isWorker && job.isPosted) ...[
                 AppButton.primary(
@@ -369,6 +395,41 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         ),
       ],
     );
+  }
+
+  /// Recomputes [_alreadyRated] for a hirer viewing a COMPLETED job with an
+  /// attached worker; a no-op (leaves it `null`, i.e. hidden) for every
+  /// other role/status combination.
+  void _refreshRatedState(Job job, AuthProvider auth) {
+    final workerUserId = job.worker?.userId;
+    if (!auth.user!.isHirer || !job.isCompleted || workerUserId == null) {
+      setState(() => _alreadyRated = null);
+      return;
+    }
+    context
+        .read<ReviewsProvider>()
+        .hasRated(jobId: job.id, subjectUserId: workerUserId)
+        .then((rated) {
+      if (mounted) setState(() => _alreadyRated = rated);
+    }).catchError((_) {
+      if (mounted) setState(() => _alreadyRated = false);
+    });
+  }
+
+  Future<void> _openRateSheet(Job job) async {
+    final worker = job.worker;
+    final workerUserId = worker?.userId;
+    if (worker == null || workerUserId == null) return;
+    final name = worker.fullName.isNotEmpty ? worker.fullName : worker.phone;
+    final result = await showRateWorkerSheet(
+      context,
+      jobId: job.id,
+      subjectUserId: workerUserId,
+      workerName: name,
+    );
+    if (result == true && mounted) {
+      setState(() => _alreadyRated = true);
+    }
   }
 
   Future<void> _openWorkerHistory(JobApplication a, int jobId) async {

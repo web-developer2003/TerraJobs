@@ -478,6 +478,33 @@ class AppLocalizationsRu extends AppLocalizations {
   String get jobDetailHiredWorker => 'Нанятый работник';
 
   @override
+  String rateWorkerTitle(String name) {
+    return 'Оценить: $name';
+  }
+
+  @override
+  String get rateWorkerCta => 'Оценить работника';
+
+  @override
+  String get rateWorkerBody => 'Расскажите другим, как прошла работа.';
+
+  @override
+  String get ratingRequiredHint =>
+      'После каждой завершённой работы требуется оценка. Пожалуйста, оцените работника, чтобы продолжить.';
+
+  @override
+  String get ratingComment => 'Добавьте комментарий (необязательно)';
+
+  @override
+  String get ratingSubmit => 'Отправить оценку';
+
+  @override
+  String get ratingThanks => 'Спасибо за оценку!';
+
+  @override
+  String get ratingAlready => 'Вы уже оценили этого работника по этой работе.';
+
+  @override
   String get jobDetailWorkDays => 'Рабочие дни';
 
   @override

@@ -8,9 +8,11 @@ import 'package:handsman/core/realtime.dart';
 import 'package:handsman/main.dart';
 import 'package:handsman/providers/auth_provider.dart';
 import 'package:handsman/providers/chat_unread_provider.dart';
+import 'package:handsman/providers/config_provider.dart';
 import 'package:handsman/providers/jobs_provider.dart';
 import 'package:handsman/providers/locale_provider.dart';
 import 'package:handsman/providers/notifications_provider.dart';
+import 'package:handsman/providers/reviews_provider.dart';
 import 'package:handsman/providers/theme_provider.dart';
 import 'package:handsman/providers/wallet_provider.dart';
 import 'package:http/http.dart' as http;
@@ -95,6 +97,8 @@ void main() {
         ChangeNotifierProvider<NotificationsProvider>.value(
             value: notifications),
         ChangeNotifierProvider(create: (_) => ChatUnreadProvider(api)),
+        ChangeNotifierProvider(create: (_) => ConfigProvider(api)),
+        ChangeNotifierProvider(create: (_) => ReviewsProvider(api)),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],
@@ -146,6 +150,8 @@ void main() {
         ChangeNotifierProvider<NotificationsProvider>.value(
             value: notifications),
         ChangeNotifierProvider(create: (_) => ChatUnreadProvider(api)),
+        ChangeNotifierProvider(create: (_) => ConfigProvider(api)),
+        ChangeNotifierProvider(create: (_) => ReviewsProvider(api)),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],

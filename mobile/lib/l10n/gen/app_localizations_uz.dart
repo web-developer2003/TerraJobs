@@ -470,6 +470,34 @@ class AppLocalizationsUz extends AppLocalizations {
   String get jobDetailHiredWorker => 'Yollangan ishchi';
 
   @override
+  String rateWorkerTitle(String name) {
+    return 'Baholang: $name';
+  }
+
+  @override
+  String get rateWorkerCta => 'Ishchini baholash';
+
+  @override
+  String get rateWorkerBody => 'Ish qanday o\'tganini boshqalarga bildiring.';
+
+  @override
+  String get ratingRequiredHint =>
+      'Har bir tugallangan ish uchun baholash talab qilinadi. Davom etish uchun ishchini baholang.';
+
+  @override
+  String get ratingComment => 'Izoh qoldiring (ixtiyoriy)';
+
+  @override
+  String get ratingSubmit => 'Baholashni yuborish';
+
+  @override
+  String get ratingThanks => 'Baholaganingiz uchun rahmat!';
+
+  @override
+  String get ratingAlready =>
+      'Siz bu ishchini ushbu ish uchun allaqachon baholagansiz.';
+
+  @override
   String get jobDetailWorkDays => 'Ish kunlari';
 
   @override

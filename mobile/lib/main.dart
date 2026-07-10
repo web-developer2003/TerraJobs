@@ -12,9 +12,11 @@ import 'core/token_store.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/chat_unread_provider.dart';
+import 'providers/config_provider.dart';
 import 'providers/jobs_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/notifications_provider.dart';
+import 'providers/reviews_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/wallet_provider.dart';
 import 'screens/chat_screen.dart';
@@ -48,6 +50,7 @@ Future<void> main() async {
   // App-lifetime singletons created eagerly so they can be cross-wired.
   final notifications = NotificationsProvider(api);
   final chatUnread = ChatUnreadProvider(api);
+  final config = ConfigProvider(api);
   final auth = AuthProvider(api, tokens)
     ..beforeLogout = () async {
       // Push unregister + realtime disconnect must run BEFORE the tokens
@@ -67,6 +70,8 @@ Future<void> main() async {
         ChangeNotifierProvider<NotificationsProvider>.value(
             value: notifications),
         ChangeNotifierProvider<ChatUnreadProvider>.value(value: chatUnread),
+        ChangeNotifierProvider<ConfigProvider>.value(value: config),
+        ChangeNotifierProvider(create: (_) => ReviewsProvider(api)),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],
@@ -87,6 +92,7 @@ class _HandsmanAppState extends State<HandsmanApp> {
   late final AuthProvider _auth;
   late final NotificationsProvider _notifications;
   late final ChatUnreadProvider _chatUnread;
+  late final ConfigProvider _config;
   bool _realtimeStarted = false;
 
   @override
@@ -95,6 +101,7 @@ class _HandsmanAppState extends State<HandsmanApp> {
     _auth = context.read<AuthProvider>();
     _notifications = context.read<NotificationsProvider>();
     _chatUnread = context.read<ChatUnreadProvider>();
+    _config = context.read<ConfigProvider>();
     _lifecycle = AppLifecycleManager(onPause: _onPause, onResume: _onResume)
       ..start();
     _auth.addListener(_syncRealtimeToAuth);
@@ -110,6 +117,7 @@ class _HandsmanAppState extends State<HandsmanApp> {
       _notifications.connectRealtime();
       _notifications.startPolling();
       _chatUnread.startPolling();
+      _config.refresh(); // fire-and-forget: advisory, tolerates failure
     } else if (!authed && _realtimeStarted) {
       _realtimeStarted = false;
       _notifications.stopPolling();
