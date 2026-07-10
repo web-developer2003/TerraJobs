@@ -34,6 +34,7 @@ class _ScriptedApi extends ApiClient {
 
   bool failList = false;
   bool failDelta = false;
+  bool deltaHasMore = false;
   bool failMore = false;
   List<Map<String, dynamic>> listResponse = [];
   List<Map<String, dynamic>> deltaResponse = [];
@@ -56,7 +57,7 @@ class _ScriptedApi extends ApiClient {
       if (sinceId != null) {
         lastSinceId = sinceId as int;
         if (failDelta) throw const ServerException('boom', statusCode: 500);
-        return {'results': deltaResponse, 'has_more': false};
+        return {'results': deltaResponse, 'has_more': deltaHasMore};
       }
       final beforeId = query?['before_id'];
       if (beforeId != null) {
@@ -212,6 +213,24 @@ void main() {
       expect(api.lastSinceId, 9);
       expect(p.items.map((n) => n.id).toList(), [11, 10, 9],
           reason: 'the id-9 row already present locally must not duplicate');
+    });
+
+    test('a delta flagged has_more falls back to a full reload (large gap)',
+        () async {
+      // Gap bigger than the server cap: prepending the partial delta would
+      // leave an unfillable hole, so loadDelta must reload the whole list.
+      final api = _ScriptedApi()
+        ..deltaResponse = [_note(500)]
+        ..deltaHasMore = true
+        ..listResponse = [_note(500), _note(499), _note(9)];
+      final p = NotificationsProvider(api);
+      addTearDown(p.dispose);
+      p.items = [AppNotification.fromJson(_note(9))];
+
+      await p.loadDelta(sinceId: 9);
+
+      // Reloaded the full list rather than prepending a partial delta.
+      expect(p.items.map((n) => n.id).toList(), [500, 499, 9]);
     });
   });
 

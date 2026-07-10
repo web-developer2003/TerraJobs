@@ -1,4 +1,4 @@
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
@@ -33,7 +33,9 @@ class ConversationListView(generics.ListAPIView):
             )
             .prefetch_related("messages")
             .distinct()
-            .order_by("-last_message_at", "-id")
+            # nulls_last so never-messaged conversations sort to the BOTTOM on
+            # Postgres too (DESC puts NULLs first there; SQLite puts them last).
+            .order_by(F("last_message_at").desc(nulls_last=True), "-id")
         )
 
 

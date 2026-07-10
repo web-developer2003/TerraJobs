@@ -259,6 +259,13 @@ class NotificationsProvider extends ChangeNotifier {
   Future<void> loadDelta({required int sinceId}) async {
     try {
       final data = await api.get('/notifications/', query: {'since_id': sinceId});
+      // The server caps a delta at its page size and flags `has_more` when the
+      // gap is larger. Prepending a partial delta would leave an unfillable
+      // hole (loadMore cursors from the OLD tail, below the gap), so fall back
+      // to a full reload instead of trusting the partial result (Task C14).
+      if (data is Map && data['has_more'] == true) {
+        return loadList(reset: true);
+      }
       final results = data is Map ? (data['results'] ?? data) : data;
       final fresh = (results as List)
           .map((j) => AppNotification.fromJson(j as Map<String, dynamic>))

@@ -1,8 +1,15 @@
+import asyncio
+
+from channels.db import database_sync_to_async
+from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
 
 from accounts.models import Category, HirerProfile, Role, WorkerProfile
+from config.asgi import application
 from jobs import services as job_services
 from chat import services as chat_services
 from chat.models import Conversation, Message
@@ -81,3 +88,78 @@ class ConversationUnreadTests(APITestCase):
         self.client.force_authenticate(stranger)
         resp = self.client.get(reverse("conversations-unread-count"))
         self.assertEqual(resp.data, {"unread": 0})
+
+
+class ChatConsumerReadReceiptTests(TestCase):
+    """C16 fix: a message delivered over the conversation websocket to a
+    recipient (whose ChatScreen is therefore open) is marked read server-side,
+    so the chat badge never counts messages the user is actively viewing."""
+
+    async def _connect(self, user, conversation_id):
+        token = await database_sync_to_async(
+            lambda: str(AccessToken.for_user(user)))()
+        comm = WebsocketCommunicator(
+            application, f"/ws/chat/{conversation_id}/?token={token}")
+        connected, _ = await comm.connect()
+        self.assertTrue(connected)
+        return comm
+
+    async def test_ws_delivered_message_is_marked_read_for_the_recipient(self):
+        def _setup():
+            category = Category.objects.create(name="Cleaning")
+            hirer_user = User.objects.create_user(
+                username="wsh", phone="+998900000110", role=Role.HIRER,
+                password="x")
+            hirer = HirerProfile.objects.get(user=hirer_user)
+            worker_user = User.objects.create_user(
+                username="wsw", phone="+998900000111", role=Role.WORKER,
+                password="x")
+            job = job_services.post_job(
+                hirer=hirer, category=category, title="Clean", city="Tashkent",
+                days=1)
+            conv = Conversation.objects.create(job=job)
+            conv.participants.add(hirer_user, worker_user)
+            return hirer_user, worker_user, conv
+
+        hirer_user, worker_user, conv = await database_sync_to_async(_setup)()
+
+        # Both have the chat open -> both sockets joined the conversation group.
+        hirer_comm = await self._connect(hirer_user, conv.id)
+        worker_comm = await self._connect(worker_user, conv.id)
+
+        # Worker sends; the hirer's socket receives it while viewing.
+        await worker_comm.send_json_to({"text": "Salom"})
+        await hirer_comm.receive_json_from()
+        await worker_comm.receive_json_from()
+
+        @database_sync_to_async
+        def _hirer_unread():
+            return (
+                Message.objects.filter(conversation=conv, read_at__isnull=True)
+                .exclude(sender=hirer_user)
+                .count()
+            )
+
+        # The recipient consumer marks read just after sending; poll briefly so
+        # the assertion isn't racing that awaited write.
+        unread = await _hirer_unread()
+        for _ in range(25):
+            if unread == 0:
+                break
+            await asyncio.sleep(0.02)
+            unread = await _hirer_unread()
+        self.assertEqual(unread, 0,
+                         "a WS-delivered message must be read for the recipient")
+
+        # The SENDER's own message is never counted against them regardless.
+        @database_sync_to_async
+        def _worker_unread():
+            return (
+                Message.objects.filter(conversation=conv, read_at__isnull=True)
+                .exclude(sender=worker_user)
+                .count()
+            )
+        self.assertEqual(await _worker_unread(), 0)
+
+        await hirer_comm.disconnect()
+        await worker_comm.disconnect()

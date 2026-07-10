@@ -60,6 +60,13 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     async def chat_message(self, event):
         await self.send(text_data=json.dumps(event["message"]))
+        # A recipient's conversation socket is only connected while their
+        # ChatScreen is open, so a message delivered here is being read right
+        # now. Mark it read server-side so the C16 chat badge doesn't count
+        # messages the user is actively viewing (the REST GET only marks the
+        # ones present when the screen first opened).
+        if event["message"]["sender"] != self.user.id:
+            await self._mark_message_read(event["message"]["id"])
 
     # --- db helpers (run in a thread) -----------------------------------
     @sync_to_async
@@ -68,6 +75,16 @@ class ChatConsumer(AsyncWebsocketConsumer):
         return Conversation.objects.filter(
             pk=self.conversation_id, participants=self.user
         ).exists()
+
+    @sync_to_async
+    def _mark_message_read(self, message_id):
+        from django.utils import timezone
+        from .models import Message
+        Message.objects.filter(
+            id=message_id,
+            conversation_id=self.conversation_id,
+            read_at__isnull=True,
+        ).exclude(sender=self.user).update(read_at=timezone.now())
 
     @sync_to_async
     def _save_message(self, text):
