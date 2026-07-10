@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsHirer, IsWorker
+from siteconfig.models import AppSettings
 
 from . import services
 from .models import Job, JobApplication, JobDay, JobPhoto, JobStatus
@@ -255,7 +256,12 @@ class UploadProofView(APIView):
 
 
 class MarkDayDoneView(APIView):
-    """Worker marks one day done *without* a photo (proof is optional)."""
+    """Worker marks one day done *without* a photo.
+
+    Photo-less completion is only allowed when the admin-configurable
+    AppSettings.proof_required is False; otherwise workers must go through
+    UploadProofView instead.
+    """
 
     permission_classes = [IsWorker]
 
@@ -266,6 +272,13 @@ class MarkDayDoneView(APIView):
             return Response(status=status.HTTP_404_NOT_FOUND)
         if not day.job.worker_id or day.job.worker.user_id != request.user.id:
             return Response(status=status.HTTP_403_FORBIDDEN)
+
+        if AppSettings.load().proof_required:
+            return Response(
+                {"detail": "Proof photo required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         day = services.mark_proof_uploaded(job_day=day, with_proof=False)
         return Response(JobDaySerializer(day).data)
 

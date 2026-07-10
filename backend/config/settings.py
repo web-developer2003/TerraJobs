@@ -86,6 +86,7 @@ INSTALLED_APPS = [
     "chat",
     "disputes",
     "notifications",
+    "siteconfig",
 ]
 
 MIDDLEWARE = [
