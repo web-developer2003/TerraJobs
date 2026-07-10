@@ -1,11 +1,13 @@
 // mobile/lib/screens/profile_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
 import '../core/format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../models/user.dart';
 import '../providers/auth_provider.dart';
 import '../ui/components/app_banner.dart';
 import '../ui/components/app_button.dart';
@@ -27,11 +29,7 @@ class ProfileScreen extends StatelessWidget {
     final w = user.workerProfile;
     final tok = AppTokens.of(context);
     final theme = Theme.of(context);
-    final initials = user.firstName.isNotEmpty
-        ? user.firstName[0].toUpperCase()
-        : user.phone.isNotEmpty
-            ? user.phone[0]
-            : '?';
+    final displayName = user.fullName.isNotEmpty ? user.fullName : user.phone;
 
     return Scaffold(
       appBar: AppBar(
@@ -59,19 +57,12 @@ class ProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: tok.primary.withValues(alpha: 0.15),
-                    child: Text(
-                      initials,
-                      style: theme.textTheme.displaySmall
-                          ?.copyWith(color: tok.primary),
-                    ),
-                  ),
+                  const _ProfileAvatar(radius: 40),
                   const SizedBox(height: 12),
                   Text(
-                    user.firstName.isNotEmpty ? user.firstName : user.phone,
+                    displayName,
                     style: theme.textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 4),
                   Text(user.phone,
@@ -115,6 +106,15 @@ class ProfileScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
+                // ── Edit name (both roles) ────────────────────────────────
+                _ProfileTile(
+                  icon: Icons.badge_outlined,
+                  title: t.profileEditName,
+                  trailingIcon: Icons.edit_outlined,
+                  onTap: () => _showEditName(context, user, t),
+                ),
+                const SizedBox(height: 8),
+
                 // ── Worker stats ──────────────────────────────────────────
                 if (w != null) ...[
                   _ProfileTile(
@@ -201,6 +201,21 @@ class ProfileScreen extends StatelessWidget {
           _EditRateDialog(controller: controller, t: t, lang: lang),
     );
     controller.dispose();
+  }
+
+  Future<void> _showEditName(
+    BuildContext context,
+    AppUser user,
+    AppLocalizations t,
+  ) async {
+    await showDialog(
+      context: context,
+      builder: (ctx) => _EditNameDialog(
+        initialFirst: user.firstName,
+        initialLast: user.lastName ?? '',
+        t: t,
+      ),
+    );
   }
 }
 
@@ -358,6 +373,262 @@ class _EditRateDialogState extends State<_EditRateDialog> {
           loading: _busy,
           onPressed: _busy ? null : _save,
           label: t.profileEditRateSave,
+        ),
+      ],
+    );
+  }
+}
+
+enum _AvatarAction { camera, gallery, remove }
+
+/// Circular avatar for the current user: shows the network [avatarUrl] when
+/// present (with an initials fallback on load error), overlaid with a camera
+/// badge. Tapping opens a picker sheet (camera / gallery / remove) and drives
+/// AuthProvider.uploadAvatar / removeAvatar, dimming with a spinner while busy.
+class _ProfileAvatar extends StatefulWidget {
+  const _ProfileAvatar({required this.radius});
+  final double radius;
+
+  @override
+  State<_ProfileAvatar> createState() => _ProfileAvatarState();
+}
+
+class _ProfileAvatarState extends State<_ProfileAvatar> {
+  final ImagePicker _picker = ImagePicker();
+  bool _busy = false;
+
+  /// The avatar URL that failed to load — compared against the current URL so
+  /// a freshly-uploaded photo is retried rather than staying on the fallback.
+  String? _erroredUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = AppTokens.of(context);
+    final theme = Theme.of(context);
+    final user = context.watch<AuthProvider>().user!;
+    final url = user.avatarUrl;
+    final showImage = url != null && url != _erroredUrl;
+    final initials = user.firstName.isNotEmpty
+        ? user.firstName[0].toUpperCase()
+        : user.phone.isNotEmpty
+            ? user.phone[0]
+            : '?';
+
+    return GestureDetector(
+      onTap: _busy ? null : () => _openSheet(hasPhoto: url != null),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          CircleAvatar(
+            radius: widget.radius,
+            backgroundColor: tok.primary.withValues(alpha: 0.15),
+            backgroundImage: showImage ? NetworkImage(url) : null,
+            onBackgroundImageError: showImage
+                ? (_, __) {
+                    if (mounted) setState(() => _erroredUrl = url);
+                  }
+                : null,
+            child: showImage
+                ? null
+                : Text(initials,
+                    style: theme.textTheme.displaySmall
+                        ?.copyWith(color: tok.primary)),
+          ),
+          if (_busy)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.black.withValues(alpha: 0.35),
+                ),
+                child: const Center(
+                  child: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: tok.primary,
+                shape: BoxShape.circle,
+                border: Border.all(color: tok.surface, width: 2),
+              ),
+              child: const Icon(Icons.camera_alt_rounded,
+                  size: 16, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openSheet({required bool hasPhoto}) async {
+    final t = AppLocalizations.of(context);
+    final tok = AppTokens.of(context);
+    final action = await showModalBottomSheet<_AvatarAction>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(t.profileTakePhoto),
+              onTap: () => Navigator.pop(ctx, _AvatarAction.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(t.profileChooseFromGallery),
+              onTap: () => Navigator.pop(ctx, _AvatarAction.gallery),
+            ),
+            if (hasPhoto)
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: tok.danger),
+                title: Text(t.profileRemovePhoto,
+                    style: TextStyle(color: tok.danger)),
+                onTap: () => Navigator.pop(ctx, _AvatarAction.remove),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action == _AvatarAction.remove) {
+      await _remove();
+    } else {
+      await _pickAndUpload(action == _AvatarAction.camera
+          ? ImageSource.camera
+          : ImageSource.gallery);
+    }
+  }
+
+  Future<void> _pickAndUpload(ImageSource source) async {
+    final t = AppLocalizations.of(context);
+    final auth = context.read<AuthProvider>();
+    XFile? shot;
+    try {
+      shot = await _picker.pickImage(
+          source: source, maxWidth: 1080, imageQuality: 85);
+    } catch (e) {
+      if (mounted) AppBanners.show(title: e.toString());
+      return;
+    }
+    if (shot == null || !mounted) return; // user cancelled the picker
+    setState(() => _busy = true);
+    try {
+      await auth.uploadAvatar(shot);
+    } on NetworkException {
+      if (mounted) AppBanners.show(title: t.loginNetworkError);
+    } on ApiTimeoutException {
+      if (mounted) AppBanners.show(title: t.loginTimeoutError);
+    } on ApiException catch (e) {
+      if (mounted) AppBanners.show(title: e.message);
+    } catch (e) {
+      if (mounted) AppBanners.show(title: e.toString());
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _remove() async {
+    final t = AppLocalizations.of(context);
+    final auth = context.read<AuthProvider>();
+    setState(() => _busy = true);
+    try {
+      await auth.removeAvatar();
+    } on NetworkException {
+      if (mounted) AppBanners.show(title: t.loginNetworkError);
+    } on ApiTimeoutException {
+      if (mounted) AppBanners.show(title: t.loginTimeoutError);
+    } on ApiException catch (e) {
+      if (mounted) AppBanners.show(title: e.message);
+    } catch (e) {
+      if (mounted) AppBanners.show(title: e.toString());
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+}
+
+class _EditNameDialog extends StatefulWidget {
+  const _EditNameDialog({
+    required this.initialFirst,
+    required this.initialLast,
+    required this.t,
+  });
+  final String initialFirst;
+  final String initialLast;
+  final AppLocalizations t;
+
+  @override
+  State<_EditNameDialog> createState() => _EditNameDialogState();
+}
+
+class _EditNameDialogState extends State<_EditNameDialog> {
+  late final TextEditingController _first =
+      TextEditingController(text: widget.initialFirst);
+  late final TextEditingController _last =
+      TextEditingController(text: widget.initialLast);
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _first.dispose();
+    _last.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final t = widget.t;
+    setState(() => _busy = true);
+    try {
+      await context.read<AuthProvider>().updateMe(
+            firstName: _first.text.trim(),
+            lastName: _last.text.trim(),
+          );
+      if (mounted) Navigator.pop(context);
+    } on NetworkException {
+      if (mounted) AppBanners.show(title: t.loginNetworkError);
+    } on ApiTimeoutException {
+      if (mounted) AppBanners.show(title: t.loginTimeoutError);
+    } on ApiException catch (e) {
+      if (mounted) AppBanners.show(title: e.message);
+    } catch (e) {
+      if (mounted) AppBanners.show(title: e.toString());
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    return AlertDialog(
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20))),
+      title: Text(t.profileEditName),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppTextField(controller: _first, label: t.profileFirstName),
+          const SizedBox(height: 12),
+          AppTextField(controller: _last, label: t.profileLastName),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: Text(t.profileEditNameCancel),
+        ),
+        AppButton.primary(
+          loading: _busy,
+          onPressed: _busy ? null : _save,
+          label: t.profileEditNameSave,
         ),
       ],
     );

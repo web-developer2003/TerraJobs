@@ -92,6 +92,8 @@ class AppUser {
     required this.phone,
     required this.role,
     required this.firstName,
+    this.lastName,
+    this.avatarUrl,
     this.workerProfile,
     this.hirerProfile,
   });
@@ -100,20 +102,54 @@ class AppUser {
   final String phone;
   final String role; // 'worker' | 'hirer'
   final String firstName;
+  final String? lastName;
+
+  /// Absolute avatar URL from the backend, or null when unset. Use verbatim
+  /// (the backend returns an absolute URL — no base-URL prefixing).
+  final String? avatarUrl;
   final WorkerProfile? workerProfile;
   final HirerProfile? hirerProfile;
 
   bool get isWorker => role == 'worker';
   bool get isHirer => role == 'hirer';
 
+  /// First + last name joined, trimmed. Empty when neither is set.
+  String get fullName =>
+      [firstName, lastName ?? ''].map((s) => s.trim()).where((s) => s.isNotEmpty).join(' ');
+
   @override
   String toString() => 'AppUser(#$id $role $phone)';
+
+  /// Copy with selected overrides. Pass [clearAvatar] to force [avatarUrl]
+  /// to null (used after DELETE /me/avatar/ when the response carries no body).
+  AppUser copyWith({
+    String? firstName,
+    String? lastName,
+    String? avatarUrl,
+    bool clearAvatar = false,
+  }) =>
+      AppUser(
+        id: id,
+        phone: phone,
+        role: role,
+        firstName: firstName ?? this.firstName,
+        lastName: lastName ?? this.lastName,
+        avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
+        workerProfile: workerProfile,
+        hirerProfile: hirerProfile,
+      );
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
         id: j['id'],
         phone: j['phone'] ?? '',
         role: j['role'] ?? 'hirer',
         firstName: j['first_name'] ?? '',
+        lastName: (j['last_name'] as String?)?.isNotEmpty == true
+            ? j['last_name'] as String
+            : null,
+        avatarUrl: (j['avatar'] as String?)?.isNotEmpty == true
+            ? j['avatar'] as String
+            : null,
         workerProfile: j['worker_profile'] != null
             ? WorkerProfile.fromJson(j['worker_profile'])
             : null,

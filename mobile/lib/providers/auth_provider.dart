@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/api_client.dart';
@@ -78,6 +79,39 @@ class AuthProvider extends ChangeNotifier {
   Future<void> updateWorkerProfile(Map<String, dynamic> body) async {
     await api.patch('/me/worker-profile/', body: body);
     await refreshUser();
+  }
+
+  /// Update the current user's name. PATCHes only the fields that were
+  /// passed (both roles). The response is the updated UserSerializer.
+  Future<void> updateMe({String? firstName, String? lastName}) async {
+    final body = <String, dynamic>{
+      if (firstName != null) 'first_name': firstName,
+      if (lastName != null) 'last_name': lastName,
+    };
+    if (body.isEmpty) return;
+    final data = await api.patch('/me/', body: body);
+    if (data is Map<String, dynamic>) user = AppUser.fromJson(data);
+    notifyListeners();
+  }
+
+  /// Upload a new profile avatar (multipart, field name `image`). The backend
+  /// returns the updated UserSerializer carrying the new absolute avatar URL.
+  Future<void> uploadAvatar(XFile image) async {
+    final data = await api.uploadFiles('/me/avatar/', [image], field: 'image');
+    if (data is Map<String, dynamic>) user = AppUser.fromJson(data);
+    notifyListeners();
+  }
+
+  /// Remove the current avatar. The backend may return the updated user or an
+  /// empty 204 — handle both, falling back to clearing the field in memory.
+  Future<void> removeAvatar() async {
+    final data = await api.delete('/me/avatar/');
+    if (data is Map<String, dynamic>) {
+      user = AppUser.fromJson(data);
+    } else {
+      user = user?.copyWith(clearAvatar: true);
+    }
+    notifyListeners();
   }
 
   /// Worker: run myID verification (stub on the backend for now).

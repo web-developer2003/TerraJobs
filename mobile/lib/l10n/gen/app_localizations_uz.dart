@@ -717,6 +717,36 @@ class AppLocalizationsUz extends AppLocalizations {
   String get profileVerifiedBadge => 'MyID tasdiqlangan';
 
   @override
+  String get profileEditName => 'Ismni tahrirlash';
+
+  @override
+  String get profileFirstName => 'Ism';
+
+  @override
+  String get profileLastName => 'Familiya';
+
+  @override
+  String get profileEditNameSave => 'Saqlash';
+
+  @override
+  String get profileEditNameCancel => 'Bekor qilish';
+
+  @override
+  String get profileChangePhoto => 'Rasmni o\'zgartirish';
+
+  @override
+  String get profileTakePhoto => 'Suratga olish';
+
+  @override
+  String get profileChooseFromGallery => 'Galereyadan tanlash';
+
+  @override
+  String get profileRemovePhoto => 'Rasmni o\'chirish';
+
+  @override
+  String get profileUploadingPhoto => 'Rasm yuklanmoqda…';
+
+  @override
   String get settingsTitle => 'Sozlamalar';
 
   @override

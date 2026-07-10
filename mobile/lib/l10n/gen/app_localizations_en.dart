@@ -712,6 +712,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileVerifiedBadge => 'MyID verified';
 
   @override
+  String get profileEditName => 'Edit name';
+
+  @override
+  String get profileFirstName => 'First name';
+
+  @override
+  String get profileLastName => 'Last name';
+
+  @override
+  String get profileEditNameSave => 'Save';
+
+  @override
+  String get profileEditNameCancel => 'Cancel';
+
+  @override
+  String get profileChangePhoto => 'Change photo';
+
+  @override
+  String get profileTakePhoto => 'Take photo';
+
+  @override
+  String get profileChooseFromGallery => 'Choose from gallery';
+
+  @override
+  String get profileRemovePhoto => 'Remove photo';
+
+  @override
+  String get profileUploadingPhoto => 'Uploading photo…';
+
+  @override
   String get settingsTitle => 'Settings';
 
   @override

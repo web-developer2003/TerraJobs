@@ -1,6 +1,7 @@
 // mobile/test/screens/chat_screen_test.dart
 import 'dart:convert';
 
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -107,6 +108,12 @@ class _FakeAuth extends ChangeNotifier implements AuthProvider {
   Future<void> updateWorkerProfile(_) async {}
   @override
   Future<void> verifyMyId() async {}
+  @override
+  Future<void> updateMe({String? firstName, String? lastName}) async {}
+  @override
+  Future<void> uploadAvatar(XFile image) async {}
+  @override
+  Future<void> removeAvatar() async {}
   @override
   Future<void> logout() async {}
 }

@@ -49,6 +49,10 @@ class FakeAuthProvider extends AuthProvider {
   Object? updateWorkerProfileThrows;
   Completer<void>? updateWorkerProfileCompleter;
 
+  int updateMeCallCount = 0;
+  String? lastUpdateMeFirstName;
+  String? lastUpdateMeLastName;
+
   @override
   Future<void> logout() async {
     logoutCallCount++;
@@ -63,6 +67,13 @@ class FakeAuthProvider extends AuthProvider {
     }
     if (updateWorkerProfileThrows != null) throw updateWorkerProfileThrows!;
   }
+
+  @override
+  Future<void> updateMe({String? firstName, String? lastName}) async {
+    updateMeCallCount++;
+    lastUpdateMeFirstName = firstName;
+    lastUpdateMeLastName = lastName;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -71,6 +82,8 @@ class FakeAuthProvider extends AuthProvider {
 
 AppUser _workerUser({
   String firstName = 'Abdulloh',
+  String? lastName,
+  String? avatarUrl,
   String phone = '+998901234567',
   double dailyRate = 50000,
   double ratingAvg = 4.5,
@@ -83,6 +96,8 @@ AppUser _workerUser({
       phone: phone,
       role: 'worker',
       firstName: firstName,
+      lastName: lastName,
+      avatarUrl: avatarUrl,
       workerProfile: WorkerProfile(
         id: 1,
         phone: phone,
@@ -359,5 +374,61 @@ void main() {
 
     // Dialog should pop
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  // ── 13. Avatar renders a network image when avatarUrl is present ───────
+  testWidgets('profileScreen_avatar_showsNetworkImage_whenAvatarUrlPresent',
+      (tester) async {
+    final auth = FakeAuthProvider(
+        _workerUser(avatarUrl: 'https://cdn.example.com/avatars/a.jpg'));
+    await tester.pumpWidget(_wrap(auth));
+    // Read the freshly-built avatar before any (failed) network fetch can
+    // flip it to the initials fallback.
+    final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+    expect(avatar.backgroundImage, isA<NetworkImage>());
+    expect((avatar.backgroundImage as NetworkImage).url,
+        'https://cdn.example.com/avatars/a.jpg');
+    // Camera badge affordance.
+    expect(find.byIcon(Icons.camera_alt_rounded), findsOneWidget);
+  });
+
+  // ── 14. Full name (first + last) shown in the header ──────────────────
+  testWidgets('profileScreen_header_showsFullName', (tester) async {
+    final auth =
+        FakeAuthProvider(_workerUser(firstName: 'Abdulloh', lastName: 'Karimov'));
+    await tester.pumpWidget(_wrap(auth));
+    await tester.pump();
+
+    expect(find.text('Abdulloh Karimov'), findsOneWidget);
+  });
+
+  // ── 15. Edit-name action present and opens a first/last name dialog ────
+  testWidgets('profileScreen_editName_actionOpensDialogAndSavesViaUpdateMe',
+      (tester) async {
+    final auth =
+        FakeAuthProvider(_workerUser(firstName: 'Abdulloh', lastName: 'Old'));
+    await tester.pumpWidget(_wrap(auth));
+    await tester.pump();
+
+    final loc = AppLocalizations.of(tester.element(find.byType(ProfileScreen)));
+    // Affordance exists.
+    expect(find.text(loc.profileEditName), findsOneWidget);
+
+    await tester.tap(find.text(loc.profileEditName));
+    await tester.pump();
+
+    // Dialog with two name fields.
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(AppTextField), findsNWidgets(2));
+
+    await tester.enterText(find.byType(AppTextField).first, 'Bekzod');
+    await tester.enterText(find.byType(AppTextField).last, 'Yusupov');
+    await tester.tap(find.text(loc.profileEditNameSave));
+    await tester.pump();
+    await tester.pump();
+
+    expect(auth.updateMeCallCount, 1);
+    expect(auth.lastUpdateMeFirstName, 'Bekzod');
+    expect(auth.lastUpdateMeLastName, 'Yusupov');
   });
 }

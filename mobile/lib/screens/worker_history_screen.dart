@@ -173,6 +173,7 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
     final name = (d['full_name'] ?? '').toString().isNotEmpty
         ? d['full_name'].toString()
         : (d['phone'] ?? '').toString();
+    final avatarUrl = (d['avatar'] ?? '').toString();
     final rating = double.tryParse('${d['rating_avg']}') ?? 0;
     final ratingCount = d['rating_count'] ?? 0;
     final jobs = d['jobs_completed'] ?? 0;
@@ -194,17 +195,10 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
         GlassCard(
           padding: const EdgeInsets.all(20),
           child: Row(children: [
-            CircleAvatar(
+            _WorkerAvatar(
+              url: avatarUrl,
+              initial: name.isNotEmpty ? name[0].toUpperCase() : '?',
               radius: 36,
-              backgroundColor: t.primary.withValues(alpha: 0.14),
-              child: Text(
-                name.isNotEmpty ? name[0].toUpperCase() : '?',
-                style: TextStyle(
-                    fontFamily: 'Manrope',
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: t.primary),
-              ),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -472,6 +466,52 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
       height: 48,
       color: t.border,
       margin: const EdgeInsets.symmetric(horizontal: 4));
+}
+
+/// Circular worker avatar: the network [url] when non-empty, with an initials
+/// fallback shown if the URL is absent or fails to load.
+class _WorkerAvatar extends StatefulWidget {
+  const _WorkerAvatar({
+    required this.url,
+    required this.initial,
+    required this.radius,
+  });
+  final String url;
+  final String initial;
+  final double radius;
+
+  @override
+  State<_WorkerAvatar> createState() => _WorkerAvatarState();
+}
+
+class _WorkerAvatarState extends State<_WorkerAvatar> {
+  bool _error = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTokens.of(context);
+    final showImage = widget.url.isNotEmpty && !_error;
+    return CircleAvatar(
+      radius: widget.radius,
+      backgroundColor: t.primary.withValues(alpha: 0.14),
+      backgroundImage: showImage ? NetworkImage(widget.url) : null,
+      onBackgroundImageError: showImage
+          ? (_, __) {
+              if (mounted) setState(() => _error = true);
+            }
+          : null,
+      child: showImage
+          ? null
+          : Text(
+              widget.initial,
+              style: TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: t.primary),
+            ),
+    );
+  }
 }
 
 class _MetricTile extends StatelessWidget {

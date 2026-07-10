@@ -723,6 +723,36 @@ class AppLocalizationsRu extends AppLocalizations {
   String get profileVerifiedBadge => 'MyID подтверждён';
 
   @override
+  String get profileEditName => 'Изменить имя';
+
+  @override
+  String get profileFirstName => 'Имя';
+
+  @override
+  String get profileLastName => 'Фамилия';
+
+  @override
+  String get profileEditNameSave => 'Сохранить';
+
+  @override
+  String get profileEditNameCancel => 'Отмена';
+
+  @override
+  String get profileChangePhoto => 'Изменить фото';
+
+  @override
+  String get profileTakePhoto => 'Сделать фото';
+
+  @override
+  String get profileChooseFromGallery => 'Выбрать из галереи';
+
+  @override
+  String get profileRemovePhoto => 'Удалить фото';
+
+  @override
+  String get profileUploadingPhoto => 'Загрузка фото…';
+
+  @override
   String get settingsTitle => 'Настройки';
 
   @override
