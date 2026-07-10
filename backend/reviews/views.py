@@ -37,4 +37,12 @@ class ReviewListCreateView(generics.ListCreateAPIView):
             raise ValidationError("You cannot review yourself.")
         if job.status != JobStatus.COMPLETED:
             raise ValidationError("You can only review after the job completes.")
+        # `author` is set from request.user (read-only on the serializer), so
+        # DRF's UniqueTogetherValidator can't see it and is skipped — guard the
+        # (job, author, subject) uniqueness here so a duplicate is a clean 400,
+        # not an unhandled IntegrityError 500.
+        if Review.objects.filter(
+            job=job, author=author, subject=subject
+        ).exists():
+            raise ValidationError("You have already reviewed this person for this job.")
         serializer.save(author=author)
