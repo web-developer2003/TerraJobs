@@ -3,10 +3,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import DeviceToken, Notification
+from .models import DeviceToken, Notification, NotificationPreference
 from .serializers import (
     DeviceTokenSerializer,
     DeviceUnregisterSerializer,
+    NotificationPreferenceSerializer,
     NotificationSerializer,
 )
 
@@ -166,3 +167,30 @@ class NotificationUnreadCountView(APIView):
             user=request.user, read_at__isnull=True,
         ).count()
         return Response({"unread": count})
+
+
+class NotificationSettingsView(APIView):
+    """GET/PATCH the caller's per-category push preferences (Phase F / GB2).
+
+    Body shape (both directions): ``{"chat": bool, "offers": bool,
+    "job_status": bool}``. GET auto-creates a defaults-all-True row on first
+    access. PATCH is partial — only supplied keys change; omitted ones keep
+    their stored value. Muting a category suppresses only the OS push; the
+    in-app row + websocket broadcast still fire (see the mute gate in
+    ``services.push``).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        pref = NotificationPreference.load(request.user)
+        return Response(NotificationPreferenceSerializer(pref).data)
+
+    def patch(self, request):
+        pref = NotificationPreference.load(request.user)
+        serializer = NotificationPreferenceSerializer(
+            pref, data=request.data, partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)

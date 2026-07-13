@@ -4,6 +4,7 @@ from .views import (
     MarkNotificationsReadView,
     MarkOneNotificationReadView,
     NotificationListView,
+    NotificationSettingsView,
     NotificationUnreadCountView,
     RegisterDeviceView,
     UnregisterDeviceView,
@@ -19,4 +20,6 @@ urlpatterns = [
          name="notifications-read-all"),
     path("notifications/<int:pk>/read/", MarkOneNotificationReadView.as_view(),
          name="notification-read"),
+    path("me/notification-settings/", NotificationSettingsView.as_view(),
+         name="notification-settings"),
 ]

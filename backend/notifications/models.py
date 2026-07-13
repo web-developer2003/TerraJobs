@@ -44,3 +44,37 @@ class Notification(models.Model):
 
     def __str__(self) -> str:
         return f"{self.title} -> {self.user.phone}"
+
+
+class NotificationPreference(models.Model):
+    """Per-user, per-category push mute switches (Phase F / GB2).
+
+    The three booleans map 1:1 onto the client's three Android notification
+    channels (``services._channel_for_kind`` -> "chat" | "offers" |
+    "job_status"), so a category name is exactly a field name here. All
+    default True: a user with no preferences row behaves as fully opted-in.
+
+    Muting a category suppresses ONLY the OS-level FCM push for that
+    recipient. The in-app ``Notification`` row and the ``ws/user/`` broadcast
+    still fire, so notification history and the unread badge stay intact —
+    the switch governs the OS push alone.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="notification_preference",
+    )
+    chat = models.BooleanField(default=True)
+    offers = models.BooleanField(default=True)
+    job_status = models.BooleanField(default=True)
+
+    @classmethod
+    def load(cls, user):
+        """Return this user's preferences row, creating a defaults-all-True
+        one on first access. Idempotent: calling it repeatedly returns the
+        same singleton row (OneToOne on the user)."""
+        pref, _ = cls.objects.get_or_create(user=user)
+        return pref
+
+    def __str__(self) -> str:
+        return f"NotificationPreference for {self.user.phone}"

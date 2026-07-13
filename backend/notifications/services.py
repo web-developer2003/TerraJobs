@@ -28,7 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 from django.conf import settings
 from django.db import close_old_connections, transaction
 
-from .models import DeviceToken, Notification
+from .models import DeviceToken, Notification, NotificationPreference
 
 logger = logging.getLogger(__name__)
 
@@ -292,6 +292,21 @@ def _channel_for_kind(kind):
     return _CHANNEL_BY_KIND.get(kind, "job_status")
 
 
+def _push_allowed(user, kind):
+    """Whether the recipient permits an OS-level FCM push for this ``kind``.
+
+    Gates ONLY the FCM leg (Phase F / GB2): callers still persist the
+    in-app Notification row and broadcast over the websocket regardless, so
+    notification history and the unread badge stay intact — a muted category
+    suppresses the OS push alone. The category is ``_channel_for_kind(kind)``
+    ("chat" | "offers" | "job_status"), which is exactly a boolean field on
+    ``NotificationPreference``; ``getattr`` reads it, defaulting to allowed if
+    an unmapped category ever slips through.
+    """
+    category = _channel_for_kind(kind)
+    return getattr(NotificationPreference.load(user), category, True)
+
+
 def _route_for(kind, *, job_id=None, conversation_id=None):
     """Deep-link route the client navigates to when the push is tapped."""
     if kind == "chat" and conversation_id is not None:
@@ -393,13 +408,16 @@ def push(user, title, body, data=None):
         "conversation_id": conversation_id,
     }
     badge = Notification.objects.filter(user=user, read_at__isnull=True).count()
+    # WS broadcast + in-app row always fire; only the OS push honours the
+    # per-category mute switch (Phase F / GB2).
     transaction.on_commit(lambda: _broadcast_ws(notification))
-    transaction.on_commit(lambda: _dispatch_fcm(
-        tokens, title, body, fcm_data,
-        collapse_key=_collapse_key_for(kind, conversation_id),
-        channel_id=_channel_for_kind(kind),
-        badge=badge,
-    ))
+    if _push_allowed(user, kind):
+        transaction.on_commit(lambda: _dispatch_fcm(
+            tokens, title, body, fcm_data,
+            collapse_key=_collapse_key_for(kind, conversation_id),
+            channel_id=_channel_for_kind(kind),
+            badge=badge,
+        ))
     return notification
 
 
@@ -414,6 +432,11 @@ def _push_chat_message(participant, conversation, text):
     variable bug that would arise from building the ``on_commit`` lambda
     directly inside a ``for participant in ...`` loop.
     """
+    # Chat is push-only (no Notification row / no WS broadcast), so a muted
+    # "chat" category means this participant simply gets nothing for this
+    # message (Phase F / GB2).
+    if not _push_allowed(participant, "chat"):
+        return
     tokens = _active_tokens(participant)
     kind = "chat"
     fcm_data = {
