@@ -1,4 +1,6 @@
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -176,6 +178,27 @@ class RegisterSerializer(serializers.Serializer):
         user.set_password(password)
         user.save()  # post_save signal provisions profile + wallet
         return user
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    """In-session password change: current + new password.
+
+    Field presence/blankness is enforced by CharField (required, non-blank),
+    so missing/blank inputs return 400 before we ever touch the DB. The new
+    password is run through Django's AUTH_PASSWORD_VALIDATORS; the current
+    password is verified in the view (which owns `request.user`).
+    """
+
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True)
+
+    def validate_new_password(self, value):
+        user = self.context["request"].user
+        try:
+            validate_password(value, user=user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages))
+        return value
 
 
 class PhoneTokenObtainPairSerializer(TokenObtainPairSerializer):

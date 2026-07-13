@@ -11,6 +11,7 @@ from .models import Category, Role, User, WorkerProfile
 from .permissions import IsWorker
 from .serializers import (
     CategorySerializer,
+    ChangePasswordSerializer,
     PhoneTokenObtainPairSerializer,
     RegisterSerializer,
     UserSerializer,
@@ -105,6 +106,33 @@ class MyAvatarView(APIView):
         # field, and saves the model in one call; it's a no-op if unset.
         user.avatar.delete(save=True)
         return Response(UserSerializer(user, context={"request": request}).data)
+
+
+class ChangePasswordView(APIView):
+    """In-session password change for the authenticated user.
+
+    Verifies the current password, validates the new one against
+    AUTH_PASSWORD_VALIDATORS, then updates the hash. Existing JWTs are
+    intentionally NOT invalidated -- the current access token keeps working,
+    so this is a friction-free change from inside the app.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        serializer = ChangePasswordSerializer(
+            data=request.data, context={"request": request}
+        )
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+        if not user.check_password(serializer.validated_data["current_password"]):
+            return Response(
+                {"detail": "Current password is incorrect."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        return Response({"detail": "Password changed."})
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):

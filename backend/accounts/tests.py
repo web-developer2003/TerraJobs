@@ -186,3 +186,125 @@ class AvatarValidationTests(APITestCase):
         self.assertEqual(resp.status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.avatar)
+
+
+class ChangePasswordTests(APITestCase):
+    """Phase F, GB3: in-session change-password endpoint.
+
+    POST /api/me/change-password/ {current_password, new_password}. Verifies
+    the current password, validates the new one, and updates the hash without
+    invalidating the caller's existing JWT.
+    """
+
+    OLD_PASSWORD = "old-pass-12345"
+    NEW_PASSWORD = "new-pass-67890"
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="pwuser", phone="+998900000200",
+            role=Role.WORKER, password=self.OLD_PASSWORD,
+        )
+        self.url = reverse("change-password")
+
+    def test_url_resolves_under_api_me(self):
+        self.assertEqual(self.url, "/api/me/change-password/")
+
+    def _login(self, password):
+        return self.client.post(
+            reverse("login"),
+            {"phone": self.user.phone, "password": password},
+        )
+
+    def test_valid_change_updates_password(self):
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(
+            self.url,
+            {"current_password": self.OLD_PASSWORD,
+             "new_password": self.NEW_PASSWORD},
+        )
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data["detail"], "Password changed.")
+
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.NEW_PASSWORD))
+        self.assertFalse(self.user.check_password(self.OLD_PASSWORD))
+
+        # The user can authenticate with the NEW password, not the old one.
+        # (The login view returns 400 on invalid credentials.)
+        self.client.force_authenticate(None)
+        self.assertEqual(self._login(self.NEW_PASSWORD).status_code, 200)
+        self.assertEqual(self._login(self.OLD_PASSWORD).status_code, 400)
+
+    def test_existing_jwt_still_valid_after_change(self):
+        # Obtain a real access token, change the password, then reuse the SAME
+        # token -- the plan requires we do NOT invalidate existing JWTs.
+        access = self._login(self.OLD_PASSWORD).data["access"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        resp = self.client.post(
+            self.url,
+            {"current_password": self.OLD_PASSWORD,
+             "new_password": self.NEW_PASSWORD},
+        )
+        self.assertEqual(resp.status_code, 200, resp.data)
+        # Same token still authorizes a protected endpoint after the change.
+        me = self.client.get(reverse("me"))
+        self.assertEqual(me.status_code, 200)
+
+    def test_wrong_current_password_is_400_and_unchanged(self):
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(
+            self.url,
+            {"current_password": "not-the-password",
+             "new_password": self.NEW_PASSWORD},
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["detail"], "Current password is incorrect.")
+
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.OLD_PASSWORD))
+        self.assertFalse(self.user.check_password(self.NEW_PASSWORD))
+
+    def test_weak_new_password_is_400_and_unchanged(self):
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(
+            self.url,
+            {"current_password": self.OLD_PASSWORD, "new_password": "123"},
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("new_password", resp.data)
+
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.OLD_PASSWORD))
+
+    def test_missing_new_password_is_400(self):
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(
+            self.url, {"current_password": self.OLD_PASSWORD},
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("new_password", resp.data)
+
+    def test_missing_current_password_is_400(self):
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(
+            self.url, {"new_password": self.NEW_PASSWORD},
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("current_password", resp.data)
+
+    def test_blank_fields_are_400(self):
+        self.client.force_authenticate(self.user)
+        resp = self.client.post(
+            self.url, {"current_password": "", "new_password": ""},
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_unauthenticated_is_rejected(self):
+        resp = self.client.post(
+            self.url,
+            {"current_password": self.OLD_PASSWORD,
+             "new_password": self.NEW_PASSWORD},
+        )
+        self.assertIn(resp.status_code, (401, 403))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.OLD_PASSWORD))
