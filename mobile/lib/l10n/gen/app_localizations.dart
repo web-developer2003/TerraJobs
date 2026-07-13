@@ -202,6 +202,126 @@ abstract class AppLocalizations {
   /// **'Post a job'**
   String get navPostJob;
 
+  /// Worker tab: incoming job offers.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers'**
+  String get navOffers;
+
+  /// Offers tab empty state title.
+  ///
+  /// In en, this message translates to:
+  /// **'No offers yet'**
+  String get offersEmptyTitle;
+
+  /// Offers tab empty state body.
+  ///
+  /// In en, this message translates to:
+  /// **'When a hirer offers you a job, it shows up here.'**
+  String get offersEmptyBody;
+
+  /// Find Work filter sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get filterTitle;
+
+  /// Feed filter icon tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter jobs'**
+  String get filterTooltip;
+
+  /// Filter: free-text search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get filterSearch;
+
+  /// Filter: minimum budget (UZS).
+  ///
+  /// In en, this message translates to:
+  /// **'Min price'**
+  String get filterPriceMin;
+
+  /// Filter: maximum budget (UZS).
+  ///
+  /// In en, this message translates to:
+  /// **'Max price'**
+  String get filterPriceMax;
+
+  /// Filter: job category.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get filterCategory;
+
+  /// Filter: number of days.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get filterDays;
+
+  /// Filter: ordering label.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get filterSort;
+
+  /// Filter sort: newest first (default).
+  ///
+  /// In en, this message translates to:
+  /// **'Newest'**
+  String get filterSortNewest;
+
+  /// Filter sort: budget descending.
+  ///
+  /// In en, this message translates to:
+  /// **'Price: high to low'**
+  String get filterSortPriceHigh;
+
+  /// Filter sort: budget ascending.
+  ///
+  /// In en, this message translates to:
+  /// **'Price: low to high'**
+  String get filterSortPriceLow;
+
+  /// Filter: apply button.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get filterApply;
+
+  /// Filter: reset/clear button.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get filterReset;
+
+  /// Active-tab status chip: all active.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get statusFilterAll;
+
+  /// Active-tab status chip: attached.
+  ///
+  /// In en, this message translates to:
+  /// **'Attached'**
+  String get statusFilterAttached;
+
+  /// Active-tab status chip: in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get statusFilterInProgress;
+
+  /// Active-tab status chip: proof uploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Proof uploaded'**
+  String get statusFilterProofUploaded;
+
   /// Inbox screen app bar title.
   ///
   /// In en, this message translates to:

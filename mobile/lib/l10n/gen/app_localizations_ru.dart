@@ -71,6 +71,67 @@ class AppLocalizationsRu extends AppLocalizations {
   String get navPostJob => 'Разместить';
 
   @override
+  String get navOffers => 'Предложения';
+
+  @override
+  String get offersEmptyTitle => 'Пока нет предложений';
+
+  @override
+  String get offersEmptyBody =>
+      'Когда наниматель предложит вам работу, она появится здесь.';
+
+  @override
+  String get filterTitle => 'Фильтры';
+
+  @override
+  String get filterTooltip => 'Фильтровать работы';
+
+  @override
+  String get filterSearch => 'Поиск';
+
+  @override
+  String get filterPriceMin => 'Мин. цена';
+
+  @override
+  String get filterPriceMax => 'Макс. цена';
+
+  @override
+  String get filterCategory => 'Категория';
+
+  @override
+  String get filterDays => 'Дней';
+
+  @override
+  String get filterSort => 'Сортировка';
+
+  @override
+  String get filterSortNewest => 'Сначала новые';
+
+  @override
+  String get filterSortPriceHigh => 'Цена: по убыванию';
+
+  @override
+  String get filterSortPriceLow => 'Цена: по возрастанию';
+
+  @override
+  String get filterApply => 'Применить';
+
+  @override
+  String get filterReset => 'Сбросить';
+
+  @override
+  String get statusFilterAll => 'Все';
+
+  @override
+  String get statusFilterAttached => 'Прикреплён';
+
+  @override
+  String get statusFilterInProgress => 'В процессе';
+
+  @override
+  String get statusFilterProofUploaded => 'Результат загружен';
+
+  @override
   String get inboxTitle => 'Чат';
 
   @override

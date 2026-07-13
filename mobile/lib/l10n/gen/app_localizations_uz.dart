@@ -64,6 +64,67 @@ class AppLocalizationsUz extends AppLocalizations {
   String get navPostJob => 'E\'lon berish';
 
   @override
+  String get navOffers => 'Takliflar';
+
+  @override
+  String get offersEmptyTitle => 'Hozircha takliflar yo\'q';
+
+  @override
+  String get offersEmptyBody =>
+      'Ish beruvchi sizga taklif yuborsa, u shu yerda ko\'rinadi.';
+
+  @override
+  String get filterTitle => 'Filtrlar';
+
+  @override
+  String get filterTooltip => 'Ishlarni filtrlash';
+
+  @override
+  String get filterSearch => 'Qidiruv';
+
+  @override
+  String get filterPriceMin => 'Eng kam narx';
+
+  @override
+  String get filterPriceMax => 'Eng ko\'p narx';
+
+  @override
+  String get filterCategory => 'Kategoriya';
+
+  @override
+  String get filterDays => 'Kunlar';
+
+  @override
+  String get filterSort => 'Saralash';
+
+  @override
+  String get filterSortNewest => 'Eng yangi';
+
+  @override
+  String get filterSortPriceHigh => 'Narx: yuqoridan pastga';
+
+  @override
+  String get filterSortPriceLow => 'Narx: pastdan yuqoriga';
+
+  @override
+  String get filterApply => 'Qo\'llash';
+
+  @override
+  String get filterReset => 'Tozalash';
+
+  @override
+  String get statusFilterAll => 'Hammasi';
+
+  @override
+  String get statusFilterAttached => 'Biriktirilgan';
+
+  @override
+  String get statusFilterInProgress => 'Jarayonda';
+
+  @override
+  String get statusFilterProofUploaded => 'Dalil yuklangan';
+
+  @override
   String get inboxTitle => 'Chat';
 
   @override

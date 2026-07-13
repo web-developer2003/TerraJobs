@@ -18,6 +18,7 @@ import '../ui/components/permission_hint_banner.dart';
 import '../ui/components/skeleton.dart';
 import '../ui/motion.dart';
 import '../ui/tokens.dart';
+import '../widgets/feed_filter_sheet.dart';
 import '../widgets/job_card.dart';
 import '../widgets/notification_bell.dart';
 import 'inbox_screen.dart';
@@ -35,6 +36,37 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
 
+  // Workers: keep the Offers-tab badge live even before the tab is opened by
+  // loading offers on mount and refreshing on realtime notifications / resume.
+  StreamSubscription<RealtimeEvent>? _offersRtSub;
+  StreamSubscription<void>? _offersResumeSub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (context.read<AuthProvider>().user?.isWorker != true) return;
+      context.read<JobsProvider>().loadOffers();
+      _offersRtSub = context.read<NotificationsProvider>().events.listen((e) {
+        if (mounted && e.isNotification) {
+          context.read<JobsProvider>().loadOffers();
+        }
+      });
+      _offersResumeSub =
+          context.read<AppLifecycleManager>().resumed.listen((_) {
+        if (mounted) context.read<JobsProvider>().loadOffers();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _offersRtSub?.cancel();
+    _offersResumeSub?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -42,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final isWorker = user.isWorker;
     final notifications = context.watch<NotificationsProvider>();
     final chatUnread = context.watch<ChatUnreadProvider>().unread;
+    final offersCount = isWorker ? context.watch<JobsProvider>().offersCount : 0;
 
     // Chat-tab icon with an unread count badge (Task C16).
     Widget chatIcon(IconData icon) => Badge.count(
@@ -50,14 +83,22 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Icon(icon),
         );
 
+    // Offers-tab icon with a pending-offer count badge (Task GM-A2 #2).
+    Widget offersIcon(IconData icon) => Badge.count(
+          count: offersCount,
+          isLabelVisible: offersCount > 0,
+          child: Icon(icon),
+        );
+
     // ── Tab pages ────────────────────────────────────────────────────────
     final pages = <Widget>[
       if (isWorker) ...[
         const _FeedTab(),          // 0 – Ish topish
-        _WorkerActiveTab(onGoToFeed: () => setState(() => _index = 0)),  // 1 – Faol (worker's own active job)
-        const InboxScreen(),       // 2 – Chat
-        const WalletScreen(),      // 3 – Hamyon
-        const ProfileScreen(),     // 4 – Profil
+        const _OffersTab(),        // 1 – Takliflar (incoming offers)
+        _WorkerActiveTab(onGoToFeed: () => setState(() => _index = 0)),  // 2 – Faol (worker's own active job)
+        const InboxScreen(),       // 3 – Chat
+        const WalletScreen(),      // 4 – Hamyon
+        const ProfileScreen(),     // 5 – Profil
       ] else ...[
         const _PostedJobsTab(),    // 0 – E'lonlarim (posted + offer-pending)
         const _HirerActiveTab(),   // 1 – Faol (attached/in-progress/proof_uploaded)
@@ -73,6 +114,11 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: const Icon(Icons.search_outlined),
           selectedIcon: const Icon(Icons.search),
           label: t.navWorkerFeed,
+        ),
+        NavigationDestination(
+          icon: offersIcon(Icons.local_offer_outlined),
+          selectedIcon: offersIcon(Icons.local_offer),
+          label: t.navOffers,
         ),
         NavigationDestination(
           icon: const Icon(Icons.work_outline),
@@ -210,21 +256,52 @@ class _FeedTabState extends State<_FeedTab> {
   StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
   bool _entered = false;
+  FeedFilters _filters = FeedFilters.none;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<JobsProvider>().loadFeed();
+      // Categories power the filter sheet's chips (same source as post-job).
+      context.read<JobsProvider>().loadCategories();
+      _reload();
       _rtSub = context.read<NotificationsProvider>().events.listen((e) {
-        if (mounted && e.isNotification) context.read<JobsProvider>().loadFeed();
+        if (mounted && e.isNotification) _reload();
       });
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
-        if (mounted) context.read<JobsProvider>().loadFeed();
+        if (mounted) _reload();
       });
       setState(() => _entered = true);
     });
+  }
+
+  Future<void> _reload() {
+    return context.read<JobsProvider>().loadFeed(
+          category: _filters.category?.id,
+          minPrice: _filters.minPrice,
+          maxPrice: _filters.maxPrice,
+          days: _filters.days,
+          search: _filters.search,
+          ordering: _filters.ordering,
+        );
+  }
+
+  Future<void> _openFilters() async {
+    final jobs = context.read<JobsProvider>();
+    final result = await showFeedFilterSheet(
+      context,
+      categories: jobs.categories,
+      initial: _filters,
+    );
+    if (result == null || !mounted) return;
+    setState(() => _filters = result);
+    _reload();
+  }
+
+  void _clearFilters() {
+    setState(() => _filters = FeedFilters.none);
+    _reload();
   }
 
   @override
@@ -241,16 +318,32 @@ class _FeedTabState extends State<_FeedTab> {
     return Scaffold(
       appBar: AppBar(
         title: Text(t.navWorkerFeed),
-        actions: const [NotificationBell()],
+        actions: [
+          if (_filters.isActive)
+            IconButton(
+              tooltip: t.filterReset,
+              icon: const Icon(Icons.filter_alt_off_outlined),
+              onPressed: _clearFilters,
+            ),
+          IconButton(
+            tooltip: t.filterTooltip,
+            icon: Badge(
+              isLabelVisible: _filters.isActive,
+              child: const Icon(Icons.tune),
+            ),
+            onPressed: _openFilters,
+          ),
+          const NotificationBell(),
+        ],
       ),
       body: RefreshIndicator(
-        onRefresh: () => jobs.loadFeed(),
+        onRefresh: _reload,
         child: _FeedTabBody(
           loading: jobs.feedLoading,
           error: jobs.feedError,
           feed: jobs.feed,
           entered: _entered,
-          onRetry: () => jobs.loadFeed(),
+          onRetry: _reload,
         ),
       ),
     );
@@ -333,20 +426,96 @@ class _WorkerActiveTabState extends State<_WorkerActiveTab> {
   StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
   bool _entered = false;
+  String? _status; // null = All (default active csv)
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<JobsProvider>().loadMyJobsActive('worker');
+      _reload();
+      _rtSub = context.read<NotificationsProvider>().events.listen((e) {
+        if (mounted && e.isNotification) _reload();
+      });
+      _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
+        if (mounted) _reload();
+      });
+      setState(() => _entered = true);
+    });
+  }
+
+  Future<void> _reload() =>
+      context.read<JobsProvider>().loadMyJobsActive('worker', status: _status);
+
+  @override
+  void dispose() {
+    _rtSub?.cancel();
+    _resumeSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final jobs = context.watch<JobsProvider>();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t.navWorkerActive),
+        actions: const [NotificationBell()],
+      ),
+      body: Column(
+        children: [
+          _StatusFilterChips(
+            selected: _status,
+            onSelected: (s) {
+              setState(() => _status = s);
+              _reload();
+            },
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _reload,
+              child: _ActiveTabBody(
+                loading: jobs.myActiveJobsLoading,
+                error: jobs.myActiveJobsError,
+                activeJobs: jobs.myActiveJobs,
+                entered: _entered,
+                onRetry: _reload,
+                onGoToFeed: widget.onGoToFeed,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Worker: incoming offers (Task GM-A2 #2) ─────────────────────────────────
+class _OffersTab extends StatefulWidget {
+  const _OffersTab();
+  @override
+  State<_OffersTab> createState() => _OffersTabState();
+}
+
+class _OffersTabState extends State<_OffersTab> {
+  StreamSubscription<RealtimeEvent>? _rtSub;
+  StreamSubscription<void>? _resumeSub;
+  bool _entered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<JobsProvider>().loadOffers();
       _rtSub = context.read<NotificationsProvider>().events.listen((e) {
         if (mounted && e.isNotification) {
-          context.read<JobsProvider>().loadMyJobsActive('worker');
+          context.read<JobsProvider>().loadOffers();
         }
       });
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
-        if (mounted) context.read<JobsProvider>().loadMyJobsActive('worker');
+        if (mounted) context.read<JobsProvider>().loadOffers();
       });
       setState(() => _entered = true);
     });
@@ -365,19 +534,130 @@ class _WorkerActiveTabState extends State<_WorkerActiveTab> {
     final jobs = context.watch<JobsProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: Text(t.navWorkerActive),
+        title: Text(t.navOffers),
         actions: const [NotificationBell()],
       ),
       body: RefreshIndicator(
-        onRefresh: () => jobs.loadMyJobsActive('worker'),
-        child: _ActiveTabBody(
-          loading: jobs.myActiveJobsLoading,
-          error: jobs.myActiveJobsError,
-          activeJobs: jobs.myActiveJobs,
+        onRefresh: () => jobs.loadOffers(),
+        child: _OffersTabBody(
+          loading: jobs.offersLoading,
+          error: jobs.offersError,
+          offers: jobs.offers,
           entered: _entered,
-          onRetry: () => jobs.loadMyJobsActive('worker'),
-          onGoToFeed: widget.onGoToFeed,
+          onRetry: () => jobs.loadOffers(),
         ),
+      ),
+    );
+  }
+}
+
+class _OffersTabBody extends StatelessWidget {
+  const _OffersTabBody({
+    required this.loading,
+    required this.offers,
+    this.error,
+    this.entered = true,
+    this.onRetry,
+  });
+
+  final bool loading;
+  final String? error;
+  final List<Job> offers;
+  final bool entered;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    if (loading && offers.isEmpty) {
+      return const SkeletonList(itemCount: 5, itemHeight: 100);
+    }
+    if (error != null && offers.isEmpty) {
+      return _ErrorBody(
+          message: error!, onRetry: onRetry, retryLabel: t.activeErrorAction);
+    }
+    if (offers.isEmpty) {
+      return EmptyState(
+        icon: Icons.local_offer_outlined,
+        title: t.offersEmptyTitle,
+        body: t.offersEmptyBody,
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: offers.length,
+      itemBuilder: (ctx, i) => _StaggeredItem(
+        index: i,
+        entered: entered,
+        child: JobCard(job: offers[i], onTap: () => _open(ctx, offers[i].id)),
+      ),
+    );
+  }
+}
+
+/// @visibleForTesting factory for the offers tab body.
+@visibleForTesting
+// ignore: non_constant_identifier_names
+Widget OffersTabBodyForTest({
+  bool loading = false,
+  String? error,
+  List<Job> offers = const [],
+  bool entered = true,
+  VoidCallback? onRetry,
+}) =>
+    _OffersTabBody(
+        loading: loading,
+        error: error,
+        offers: offers,
+        entered: entered,
+        onRetry: onRetry);
+
+// ── Active-tab status filter chips (Task GM-A2 #3) ──────────────────────────
+class _StatusFilterChips extends StatelessWidget {
+  const _StatusFilterChips({required this.selected, required this.onSelected});
+
+  /// Selected status token, or null for "All" (the default active csv).
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTokens.of(context);
+    final loc = AppLocalizations.of(context);
+    final items = <(String?, String)>[
+      (null, loc.statusFilterAll),
+      ('attached', loc.statusFilterAttached),
+      ('in_progress', loc.statusFilterInProgress),
+      ('proof_uploaded', loc.statusFilterProofUploaded),
+    ];
+    return SizedBox(
+      height: 52,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (ctx, i) {
+          final (value, label) = items[i];
+          final isSel = selected == value;
+          return ChoiceChip(
+            label: Text(label),
+            selected: isSel,
+            onSelected: (_) => onSelected(value),
+            selectedColor: t.primary.withValues(alpha: 0.15),
+            labelStyle: TextStyle(
+              fontFamily: 'Manrope',
+              fontSize: 13,
+              fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
+              color: isSel ? t.primary : t.textPrimary,
+            ),
+            side: BorderSide(color: isSel ? t.primary : t.border),
+            backgroundColor: t.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+          );
+        },
       ),
     );
   }
@@ -455,24 +735,26 @@ class _HirerActiveTabState extends State<_HirerActiveTab> {
   StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
   bool _entered = false;
+  String? _status; // null = All (default active csv)
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<JobsProvider>().loadMyJobsActive('hirer');
+      _reload();
       _rtSub = context.read<NotificationsProvider>().events.listen((e) {
-        if (mounted && e.isNotification) {
-          context.read<JobsProvider>().loadMyJobsActive('hirer');
-        }
+        if (mounted && e.isNotification) _reload();
       });
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
-        if (mounted) context.read<JobsProvider>().loadMyJobsActive('hirer');
+        if (mounted) _reload();
       });
       setState(() => _entered = true);
     });
   }
+
+  Future<void> _reload() =>
+      context.read<JobsProvider>().loadMyJobsActive('hirer', status: _status);
 
   @override
   void dispose() {
@@ -490,17 +772,30 @@ class _HirerActiveTabState extends State<_HirerActiveTab> {
         title: Text(t.navHirerActive),
         actions: const [NotificationBell()],
       ),
-      body: RefreshIndicator(
-        onRefresh: () => jobs.loadMyJobsActive('hirer'),
-        child: _ActiveTabBody(
-          loading: jobs.myActiveJobsLoading,
-          error: jobs.myActiveJobsError,
-          activeJobs: jobs.myActiveJobs,
-          isHirer: true,
-          entered: _entered,
-          onRetry: () => jobs.loadMyJobsActive('hirer'),
-          hasFab: false,
-        ),
+      body: Column(
+        children: [
+          _StatusFilterChips(
+            selected: _status,
+            onSelected: (s) {
+              setState(() => _status = s);
+              _reload();
+            },
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _reload,
+              child: _ActiveTabBody(
+                loading: jobs.myActiveJobsLoading,
+                error: jobs.myActiveJobsError,
+                activeJobs: jobs.myActiveJobs,
+                isHirer: true,
+                entered: _entered,
+                onRetry: _reload,
+                hasFab: false,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

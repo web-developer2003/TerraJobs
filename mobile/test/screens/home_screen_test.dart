@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:handsman/core/api_client.dart';
 import 'package:handsman/core/lifecycle.dart';
 import 'package:handsman/core/push.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
@@ -16,7 +17,35 @@ import 'package:handsman/screens/home_screen.dart';
 import 'package:handsman/ui/app_theme.dart';
 import 'package:provider/provider.dart';
 
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
 import '../helpers/test_stubs.dart';
+
+/// Returns two offered jobs for `?offered_to_me=1`, [] otherwise, {} wallet.
+class _OffersStubClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final path = request.url.path;
+    if (path.endsWith('/wallet/')) {
+      return _respond('{}');
+    }
+    if (path.contains('/jobs/') &&
+        request.url.queryParameters['offered_to_me'] == '1') {
+      return _respond('[{"id":1,"title":"Offered A","description":"",'
+          '"city":"Tashkent","district":"","days":1,"status":"posted"},'
+          '{"id":2,"title":"Offered B","description":"","city":"Tashkent",'
+          '"district":"","days":1,"status":"posted"}]');
+    }
+    return _respond('[]');
+  }
+
+  static http.StreamedResponse _respond(String json) =>
+      http.StreamedResponse(Stream.value(utf8.encode(json)), 200);
+}
+
+ApiClient _offersApiClient() =>
+    ApiClient(FakeTokenStore(), client: _OffersStubClient());
 
 // Hirer home with two separate job lists seeded into the provider
 Widget _pumpHirerWithJobs({
@@ -100,13 +129,54 @@ Widget _pump(AppUser appUser) {
   );
 }
 
+Widget _pumpWorkerWithOffers() {
+  mockSecureStorage();
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<AuthProvider>(create: (_) => _FakeAuth(_workerUser())),
+      ChangeNotifierProvider(create: (_) => JobsProvider(_offersApiClient())),
+      ChangeNotifierProvider(create: (_) => WalletProvider(fakeApiClient())),
+      ChangeNotifierProvider(create: (_) => NotificationsProvider(fakeApiClient())),
+      ChangeNotifierProvider(create: (_) => ChatUnreadProvider(fakeApiClient())),
+      ChangeNotifierProvider(create: (_) => LocaleProvider()),
+      Provider<AppLifecycleManager>(
+        create: (_) => AppLifecycleManager(onPause: () {}, onResume: () {}),
+        dispose: (_, m) => m.dispose(),
+      ),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.light(),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('uz'),
+      home: const HomeScreen(),
+    ),
+  );
+}
+
 void main() {
-  testWidgets('worker sees 5 nav destinations', (tester) async {
+  testWidgets('worker Offers tab shows a badge with the pending-offer count',
+      (tester) async {
+    await tester.pumpWidget(_pumpWorkerWithOffers());
+    await tester.pump(); // fire HomeScreen post-frame loadOffers
+    await tester.pump(const Duration(milliseconds: 50)); // resolve the future
+    // Offers tab is present and the badge shows "2".
+    expect(find.text('Takliflar'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('worker sees 6 nav destinations incl. Offers', (tester) async {
     await tester.pumpWidget(_pump(_workerUser()));
     await tester.pump();
     // NavigationBar renders NavigationDestination labels
     // "Ish topish" appears in both the AppBar title and nav bar
     expect(find.text('Ish topish'), findsWidgets);
+    expect(find.text('Takliflar'), findsOneWidget); // Offers tab (GM-A2 #2)
     expect(find.text('Faol'), findsWidgets);   // two tabs have "Faol" label in uz
     expect(find.text('Chat'), findsOneWidget);
     expect(find.text('Hamyon'), findsOneWidget);

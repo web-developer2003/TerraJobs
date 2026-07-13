@@ -69,6 +69,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navPostJob => 'Post a job';
 
   @override
+  String get navOffers => 'Offers';
+
+  @override
+  String get offersEmptyTitle => 'No offers yet';
+
+  @override
+  String get offersEmptyBody =>
+      'When a hirer offers you a job, it shows up here.';
+
+  @override
+  String get filterTitle => 'Filters';
+
+  @override
+  String get filterTooltip => 'Filter jobs';
+
+  @override
+  String get filterSearch => 'Search';
+
+  @override
+  String get filterPriceMin => 'Min price';
+
+  @override
+  String get filterPriceMax => 'Max price';
+
+  @override
+  String get filterCategory => 'Category';
+
+  @override
+  String get filterDays => 'Days';
+
+  @override
+  String get filterSort => 'Sort by';
+
+  @override
+  String get filterSortNewest => 'Newest';
+
+  @override
+  String get filterSortPriceHigh => 'Price: high to low';
+
+  @override
+  String get filterSortPriceLow => 'Price: low to high';
+
+  @override
+  String get filterApply => 'Apply';
+
+  @override
+  String get filterReset => 'Reset';
+
+  @override
+  String get statusFilterAll => 'All';
+
+  @override
+  String get statusFilterAttached => 'Attached';
+
+  @override
+  String get statusFilterInProgress => 'In progress';
+
+  @override
+  String get statusFilterProofUploaded => 'Proof uploaded';
+
+  @override
   String get inboxTitle => 'Chat';
 
   @override

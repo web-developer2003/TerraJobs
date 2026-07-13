@@ -12,25 +12,36 @@ class JobsProvider extends ChangeNotifier {
   List<Job> feed = [];
   List<Job> myJobs = [];
   List<Job> myActiveJobs = [];
+  List<Job> offers = [];
   List<Category> categories = [];
+
+  /// Default active-tab status filter (worker + hirer "Active" tabs).
+  static const String activeStatuses = 'attached,in_progress,proof_uploaded';
 
   bool _feedLoading = false;
   bool _myJobsLoading = false;
   bool _myActiveJobsLoading = false;
+  bool _offersLoading = false;
   bool _categoriesLoading = false;
   String? _feedError;
   String? _myJobsError;
   String? _myActiveJobsError;
+  String? _offersError;
   String? _categoriesError;
 
   bool get feedLoading => _feedLoading;
   bool get myJobsLoading => _myJobsLoading;
   bool get myActiveJobsLoading => _myActiveJobsLoading;
+  bool get offersLoading => _offersLoading;
   bool get categoriesLoading => _categoriesLoading;
   String? get feedError => _feedError;
   String? get myJobsError => _myJobsError;
   String? get myActiveJobsError => _myActiveJobsError;
+  String? get offersError => _offersError;
   String? get categoriesError => _categoriesError;
+
+  /// Pending-offer count that drives the Offers-tab badge (Task GM-A2 #2).
+  int get offersCount => offers.length;
 
   /// Legacy alias for the feed spinner (kept until screens migrate).
   bool get loading => _feedLoading;
@@ -54,7 +65,18 @@ class JobsProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> loadFeed({int? category, String? city}) async {
+  /// Find Work feed with the optional discovery filters (Task GM-A2 #8).
+  /// All params are optional and AND-combined server-side (contract #2);
+  /// omitting everything yields today's unfiltered POSTED feed.
+  Future<void> loadFeed({
+    int? category,
+    String? city,
+    int? minPrice,
+    int? maxPrice,
+    int? days,
+    String? search,
+    String? ordering,
+  }) async {
     _feedLoading = true;
     _feedError = null;
     notifyListeners();
@@ -62,12 +84,35 @@ class JobsProvider extends ChangeNotifier {
       final data = await api.get('/jobs/', query: {
         if (category != null) 'category': category,
         if (city != null && city.isNotEmpty) 'city': city,
+        if (minPrice != null) 'min_price': minPrice,
+        if (maxPrice != null) 'max_price': maxPrice,
+        if (days != null) 'days': days,
+        if (search != null && search.isNotEmpty) 'search': search,
+        if (ordering != null && ordering.isNotEmpty) 'ordering': ordering,
       });
       feed = _parseList(data);
     } on ApiException catch (e) {
       _feedError = e.message;
     } finally {
       _feedLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Offers made to the current worker (contract #4): jobs where they hold a
+  /// `JobApplication` with status `OFFERED`. Populates [offers] + [offersCount]
+  /// (the Offers-tab badge). Worker-only; the backend ignores it for hirers.
+  Future<void> loadOffers() async {
+    _offersLoading = true;
+    _offersError = null;
+    notifyListeners();
+    try {
+      final data = await api.get('/jobs/', query: {'offered_to_me': 1});
+      offers = _parseList(data);
+    } on ApiException catch (e) {
+      _offersError = e.message;
+    } finally {
+      _offersLoading = false;
       notifyListeners();
     }
   }
@@ -89,14 +134,18 @@ class JobsProvider extends ChangeNotifier {
 
   /// Active jobs (attached / in_progress / proof_uploaded) for both hirer and
   /// worker active tabs. Writes ONLY [myActiveJobs] — never touches [myJobs].
-  Future<void> loadMyJobsActive(String role) async {
+  ///
+  /// [status] is an optional csv honored by the backend (contract #3) so the
+  /// active-tab filter chips can narrow to a single status. Null/empty falls
+  /// back to [activeStatuses] (today's "All active" behavior).
+  Future<void> loadMyJobsActive(String role, {String? status}) async {
     _myActiveJobsLoading = true;
     _myActiveJobsError = null;
     notifyListeners();
     try {
       final data = await api.get('/jobs/', query: {
         'mine': role,
-        'status': 'attached,in_progress,proof_uploaded',
+        'status': (status == null || status.isEmpty) ? activeStatuses : status,
       });
       myActiveJobs = _parseList(data);
     } on ApiException catch (e) {
@@ -157,11 +206,24 @@ class JobsProvider extends ChangeNotifier {
   Future<void> rescindOffer(int jobId, int workerId) =>
       api.post('/jobs/$jobId/rescind-offer/', body: {'worker_id': workerId});
 
-  Future<Job> acceptOffer(int jobId) async =>
-      Job.fromJson(await api.post('/jobs/$jobId/accept-offer/'));
+  /// Accepting/declining an offer changes what belongs in the worker's Offers
+  /// and Active tabs, so both lists (and the Offers badge) are refreshed here —
+  /// callers don't need to re-fetch. Failures in the refresh never mask the
+  /// mutation result.
+  Future<Job> acceptOffer(int jobId) async {
+    final job = Job.fromJson(await api.post('/jobs/$jobId/accept-offer/'));
+    await _refreshWorkerOfferLists();
+    return job;
+  }
 
-  Future<void> declineOffer(int jobId) =>
-      api.post('/jobs/$jobId/decline-offer/');
+  Future<void> declineOffer(int jobId) async {
+    await api.post('/jobs/$jobId/decline-offer/');
+    await _refreshWorkerOfferLists();
+  }
+
+  Future<void> _refreshWorkerOfferLists() async {
+    await Future.wait([loadOffers(), loadMyJobsActive('worker')]);
+  }
 
   // --- Worker history (used by hirers reviewing applicants) ---------
   Future<Map<String, dynamic>> loadWorkerHistory(int workerId) async {

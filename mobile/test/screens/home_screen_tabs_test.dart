@@ -74,6 +74,35 @@ void main() {
     expect(find.byType(BackdropFilter), findsNothing);
   });
 
+  testWidgets('OffersTab body shows EmptyState when there are no offers',
+      (tester) async {
+    await tester.pumpWidget(_l10nWrap(
+      OffersTabBodyForTest(loading: false, offers: const []),
+    ));
+    await tester.pump();
+    expect(find.byType(EmptyState), findsOneWidget);
+  });
+
+  testWidgets('OffersTab body renders a JobCard per offered job', (tester) async {
+    final offers = [
+      Job(
+          id: 7,
+          title: 'Offered job',
+          description: '',
+          city: 'Toshkent',
+          district: '',
+          days: 1,
+          status: 'posted'),
+    ];
+    await tester.pumpWidget(_l10nWrap(
+      OffersTabBodyForTest(loading: false, offers: offers),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Offered job'), findsOneWidget);
+    expect(find.byType(EmptyState), findsNothing);
+  });
+
   testWidgets('MyJobsTab body hirer empty state — no CTA button', (tester) async {
     await tester.pumpWidget(_l10nWrap(
       MyJobsTabBodyForTest(
