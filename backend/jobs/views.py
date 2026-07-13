@@ -1,3 +1,6 @@
+from decimal import Decimal, InvalidOperation
+
+from django.db.models import Q
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -33,6 +36,31 @@ def _worker_profile_or_403(request):
         raise PermissionDenied("Worker profile not found.")
 
 
+# --- feed-filter parsing helpers --------------------------------------------
+# All parsers are defensive: a bad/blank value yields None so the caller simply
+# skips that filter (never a 500 from a malformed query param).
+
+_TRUTHY = {"1", "true", "yes", "on"}
+
+
+def _parse_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_decimal(value):
+    try:
+        return Decimal(str(value))
+    except (TypeError, ValueError, InvalidOperation):
+        return None
+
+
+def _is_truthy(value):
+    return value is not None and str(value).strip().lower() in _TRUTHY
+
+
 class JobViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     # Jobs change state only through the explicit lifecycle actions below
@@ -53,17 +81,42 @@ class JobViewSet(viewsets.ModelViewSet):
             return JobListSerializer
         return JobDetailSerializer
 
+    # Allow-listed feed orderings. User-supplied `ordering` is matched against
+    # this set exactly — never fed raw into order_by. Default (unset / unknown)
+    # falls back to the model Meta ordering (-created_at).
+    ORDERING_ALLOWLIST = frozenset({
+        "-created_at", "created_at",
+        "estimated_budget", "-estimated_budget",
+        "days", "-days",
+    })
+
     def get_queryset(self):
         qs = Job.objects.select_related(
             "category", "hirer__user", "worker__user"
         ).prefetch_related("work_days", "applications")
         params = self.request.query_params
+        user = self.request.user
+
+        # Offers tab (worker-only): jobs where this worker has an open OFFERED
+        # application. Ignored for non-workers (falls through to normal feed).
+        if _is_truthy(params.get("offered_to_me")) and user.is_worker:
+            return qs.filter(
+                applications__worker__user=user,
+                applications__status=JobApplication.Status.OFFERED,
+            ).distinct()
 
         mine = params.get("mine")
-        if mine == "hirer":
-            return qs.filter(hirer__user=self.request.user)
-        if mine == "worker":
-            return qs.filter(worker__user=self.request.user)
+        if mine in ("hirer", "worker"):
+            if mine == "hirer":
+                qs = qs.filter(hirer__user=user)
+            else:
+                qs = qs.filter(worker__user=user)
+            # Honor an optional ?status=<csv> so active/history tabs can scope
+            # to specific lifecycle states (absent/empty = all of the user's).
+            statuses = self._parse_statuses(params.get("status"))
+            if statuses:
+                qs = qs.filter(status__in=statuses)
+            return qs
 
         # Default feed: open postings, newest first, with optional filters.
         if self.action == "list":
@@ -72,7 +125,44 @@ class JobViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(category_id=params["category"])
             if params.get("city"):
                 qs = qs.filter(city__iexact=params["city"])
+
+            # Price bounds on estimated_budget. NULL-budget rows compare as
+            # NULL (never true), so they are naturally EXCLUDED whenever a
+            # bound is supplied — exactly the contracted behavior.
+            min_price = _parse_decimal(params.get("min_price"))
+            if min_price is not None:
+                qs = qs.filter(estimated_budget__gte=min_price)
+            max_price = _parse_decimal(params.get("max_price"))
+            if max_price is not None:
+                qs = qs.filter(estimated_budget__lte=max_price)
+
+            days = _parse_int(params.get("days"))
+            if days is not None:
+                qs = qs.filter(days=days)
+
+            search = params.get("search")
+            if search:
+                qs = qs.filter(
+                    Q(title__icontains=search)
+                    | Q(description__icontains=search)
+                )
+
+            ordering = params.get("ordering")
+            if ordering in self.ORDERING_ALLOWLIST:
+                qs = qs.order_by(ordering)
         return qs
+
+    @staticmethod
+    def _parse_statuses(raw):
+        """Parse a comma-separated `status` param into valid JobStatus values.
+
+        Unknown tokens are dropped; an empty/blank param yields an empty list
+        (caller then applies no status filter).
+        """
+        if not raw:
+            return []
+        valid = set(JobStatus.values)
+        return [s for s in (t.strip() for t in raw.split(",")) if s in valid]
 
     def perform_create(self, serializer):
         # Route through the service layer so business side effects (the

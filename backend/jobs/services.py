@@ -30,7 +30,7 @@ from .models import (
 
 def post_job(*, hirer, category, title, description="", city="", district="",
              address="", days=1, scheduled_start_date=None,
-             latitude=None, longitude=None) -> Job:
+             latitude=None, longitude=None, estimated_budget=None) -> Job:
     if days < 1:
         raise JobError("A job must be at least one full day")
     job = Job.objects.create(
@@ -38,6 +38,7 @@ def post_job(*, hirer, category, title, description="", city="", district="",
         city=city, district=district, address=address, days=days,
         scheduled_start_date=scheduled_start_date,
         latitude=latitude, longitude=longitude,
+        estimated_budget=estimated_budget,
     )
     hirer.jobs_posted = (hirer.jobs_posted or 0) + 1
     hirer.save(update_fields=["jobs_posted"])

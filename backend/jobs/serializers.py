@@ -54,7 +54,8 @@ class JobListSerializer(serializers.ModelSerializer):
         fields = (
             "id", "title", "description", "category", "hirer", "city",
             "district", "days", "scheduled_start_date", "status",
-            "daily_rate_locked", "applications_count", "created_at",
+            "daily_rate_locked", "estimated_budget", "applications_count",
+            "created_at",
         )
 
 
@@ -75,7 +76,8 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "id", "title", "description", "category", "hirer", "worker",
             "city", "district", "address", "latitude", "longitude", "days",
             "scheduled_start_date", "status", "daily_rate_locked",
-            "commission_rate_locked", "commission_total", "agreed_total_pay",
+            "estimated_budget", "commission_rate_locked", "commission_total",
+            "agreed_total_pay",
             "work_days", "cancellation_reason", "created_at", "attached_at",
             "completed_at", "cancelled_at", "my_application",
             "offered_application",
@@ -146,6 +148,7 @@ class JobCreateSerializer(serializers.ModelSerializer):
         fields = (
             "id", "title", "description", "category_id", "city", "district",
             "address", "latitude", "longitude", "days", "scheduled_start_date",
+            "estimated_budget",
         )
 
     def validate_days(self, value):
