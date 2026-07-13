@@ -88,6 +88,12 @@ class JobHeaderSection extends StatelessWidget {
               _infoRow(context, t, Icons.home_outlined, job.address),
             _infoRow(context, t, Icons.calendar_today_outlined,
                 formatDays(job.days, lang)),
+            if (job.estimatedBudget != null)
+              _infoRow(
+                  context,
+                  t,
+                  Icons.request_quote_outlined,
+                  loc.jobBudgetLabel(formatSom(job.estimatedBudget!, lang))),
             if (job.dailyRate != null)
               _infoRow(
                   context,

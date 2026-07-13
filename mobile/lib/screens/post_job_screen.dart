@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
@@ -30,6 +31,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
   final _city = TextEditingController(text: _defaultCity);
   final _district = TextEditingController();
   final _address = TextEditingController();
+  final _budget = TextEditingController();
   int _days = _minDays;
   Category? _category;
   bool _busy = false;
@@ -44,6 +46,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       _city.text.trim() != _defaultCity ||
       _district.text.isNotEmpty ||
       _address.text.isNotEmpty ||
+      _budget.text.isNotEmpty ||
       _days != _minDays ||
       _category != null;
 
@@ -62,6 +65,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
     _city.dispose();
     _district.dispose();
     _address.dispose();
+    _budget.dispose();
     super.dispose();
   }
 
@@ -88,6 +92,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
     });
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final budgetText = _budget.text.trim();
+    final estimatedBudget =
+        budgetText.isEmpty ? null : double.tryParse(budgetText);
+
     setState(() => _busy = true);
     try {
       await context.read<JobsProvider>().postJob(
@@ -98,6 +106,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
             district: _district.text.trim(),
             address: _address.text.trim(),
             days: _days,
+            estimatedBudget: estimatedBudget,
           );
       if (mounted) Navigator.of(context).pop();
     } on ValidationException catch (e) {
@@ -260,6 +269,25 @@ class _PostJobScreenState extends State<PostJobScreen> {
                 max: _maxDays,
                 label: t.postJobDaysLabel,
                 onChanged: (v) => setState(() => _days = v),
+              ),
+              const SizedBox(height: 20),
+
+              // ── Estimated budget (optional, digits only) ───────────────
+              AppTextField(
+                controller: _budget,
+                label: t.postJobBudgetLabel,
+                hint: t.postJobBudgetHint,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                validator: (v) {
+                  final s = v?.trim() ?? '';
+                  if (s.isEmpty) return null; // optional — empty is fine
+                  final n = double.tryParse(s);
+                  if (n == null || n <= 0) {
+                    return t.postJobBudgetValidatorInvalid;
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 28),
 

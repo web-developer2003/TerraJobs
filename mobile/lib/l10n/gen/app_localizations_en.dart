@@ -246,6 +246,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get postJobDaysLabel => 'Days';
 
   @override
+  String get postJobBudgetLabel => 'Estimated budget (UZS)';
+
+  @override
+  String get postJobBudgetHint => 'Optional';
+
+  @override
+  String get postJobBudgetValidatorInvalid => 'Enter a valid amount';
+
+  @override
   String get postJobButton => 'Post job';
 
   @override
@@ -286,6 +295,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String jobCardPayPerDay(String amount) {
     return '$amount/day';
+  }
+
+  @override
+  String jobBudgetLabel(String amount) {
+    return 'Budget: $amount';
   }
 
   @override

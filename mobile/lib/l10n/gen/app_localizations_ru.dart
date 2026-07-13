@@ -250,6 +250,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get postJobDaysLabel => 'Дни';
 
   @override
+  String get postJobBudgetLabel => 'Примерный бюджет (сум)';
+
+  @override
+  String get postJobBudgetHint => 'Необязательно';
+
+  @override
+  String get postJobBudgetValidatorInvalid => 'Введите корректную сумму';
+
+  @override
   String get postJobButton => 'Разместить вакансию';
 
   @override
@@ -292,6 +301,11 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String jobCardPayPerDay(String amount) {
     return '$amount/день';
+  }
+
+  @override
+  String jobBudgetLabel(String amount) {
+    return 'Бюджет: $amount';
   }
 
   @override

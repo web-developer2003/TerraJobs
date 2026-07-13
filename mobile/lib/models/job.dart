@@ -70,6 +70,7 @@ class Job {
     this.hirer,
     this.worker,
     this.address = '',
+    this.estimatedBudget,
     this.dailyRate,
     this.commissionTotal,
     this.applicationsCount = 0,
@@ -89,6 +90,8 @@ class Job {
   final HirerProfile? hirer;
   final WorkerProfile? worker;
   final String address;
+  /// Hirer's optional estimated budget for the whole job (UZS). null if unset.
+  final double? estimatedBudget;
   final double? dailyRate;
   final double? commissionTotal;
   final int applicationsCount;
@@ -117,6 +120,9 @@ class Job {
         hirer: j['hirer'] != null ? HirerProfile.fromJson(j['hirer']) : null,
         worker: j['worker'] != null ? WorkerProfile.fromJson(j['worker']) : null,
         address: j['address'] ?? '',
+        estimatedBudget: j['estimated_budget'] != null
+            ? double.tryParse('${j['estimated_budget']}')
+            : null,
         dailyRate: j['daily_rate_locked'] != null
             ? double.tryParse('${j['daily_rate_locked']}')
             : null,

@@ -90,4 +90,36 @@ void main() {
       expect(day.photos, isEmpty);
     });
   });
+
+  group('Job.fromJson estimated_budget', () {
+    Map<String, dynamic> base() => {
+          'id': 1,
+          'title': 'Fix sink',
+          'description': '',
+          'city': 'Tashkent',
+          'district': '',
+          'days': 2,
+          'status': 'posted',
+        };
+
+    test('parses a present numeric estimated_budget to a double', () {
+      final job = Job.fromJson(base()..['estimated_budget'] = '250000.00');
+      expect(job.estimatedBudget, 250000.0);
+    });
+
+    test('parses a raw-number estimated_budget to a double', () {
+      final job = Job.fromJson(base()..['estimated_budget'] = 180000);
+      expect(job.estimatedBudget, 180000.0);
+    });
+
+    test('absent estimated_budget parses to null', () {
+      final job = Job.fromJson(base());
+      expect(job.estimatedBudget, isNull);
+    });
+
+    test('null estimated_budget parses to null', () {
+      final job = Job.fromJson(base()..['estimated_budget'] = null);
+      expect(job.estimatedBudget, isNull);
+    });
+  });
 }

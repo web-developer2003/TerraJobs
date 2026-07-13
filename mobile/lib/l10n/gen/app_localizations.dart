@@ -544,6 +544,24 @@ abstract class AppLocalizations {
   /// **'Days'**
   String get postJobDaysLabel;
 
+  /// No description provided for @postJobBudgetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated budget (UZS)'**
+  String get postJobBudgetLabel;
+
+  /// No description provided for @postJobBudgetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get postJobBudgetHint;
+
+  /// No description provided for @postJobBudgetValidatorInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid amount'**
+  String get postJobBudgetValidatorInvalid;
+
   /// No description provided for @postJobButton.
   ///
   /// In en, this message translates to:
@@ -591,6 +609,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{amount}/day'**
   String jobCardPayPerDay(String amount);
+
+  /// No description provided for @jobBudgetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget: {amount}'**
+  String jobBudgetLabel(String amount);
 
   /// No description provided for @statusPosted.
   ///

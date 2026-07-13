@@ -40,7 +40,12 @@ Widget _wrapWithLocale(Widget child) {
   );
 }
 
-Job _job({String status = 'posted', List<JobDay> days = const []}) => Job(
+Job _job({
+  String status = 'posted',
+  List<JobDay> days = const [],
+  double? estimatedBudget,
+}) =>
+    Job(
       id: 1,
       title: 'Ish sarlavhasi',
       description: 'Tavsif',
@@ -48,6 +53,7 @@ Job _job({String status = 'posted', List<JobDay> days = const []}) => Job(
       district: 'Chilonzor',
       days: 2,
       status: status,
+      estimatedBudget: estimatedBudget,
       workDays: days,
     );
 
@@ -71,6 +77,20 @@ void main() {
       await tester.pump();
       expect(find.text('Ish sarlavhasi'), findsOneWidget);
       expect(find.textContaining('Toshkent'), findsOneWidget);
+    });
+
+    testWidgets('budget row hidden when estimatedBudget null', (tester) async {
+      await tester.pumpWidget(_wrap(JobHeaderSection(job: _job())));
+      await tester.pump();
+      expect(find.byIcon(Icons.request_quote_outlined), findsNothing);
+    });
+
+    testWidgets('budget row shown when estimatedBudget set', (tester) async {
+      await tester.pumpWidget(
+          _wrap(JobHeaderSection(job: _job(estimatedBudget: 500000))));
+      await tester.pump();
+      expect(find.byIcon(Icons.request_quote_outlined), findsOneWidget);
+      expect(find.textContaining('Byudjet'), findsOneWidget);
     });
   });
 

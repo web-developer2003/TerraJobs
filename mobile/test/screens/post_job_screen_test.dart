@@ -62,6 +62,7 @@ class FakeJobsProvider extends JobsProvider {
     required String district,
     required String address,
     required int days,
+    double? estimatedBudget,
   }) {
     lastPostJob = {
       'title': title,
@@ -71,6 +72,7 @@ class FakeJobsProvider extends JobsProvider {
       'district': district,
       'address': address,
       'days': days,
+      'estimatedBudget': estimatedBudget,
     };
     return postJobStub();
   }
@@ -342,6 +344,54 @@ void main() {
     expect(jobs.lastPostJob!['days'], 2);
     expect(jobs.lastPostJob!['city'], 'Tashkent');
     expect(find.byType(PostJobScreen), findsNothing);
+  });
+
+  // ── 7b. Estimated budget field: renders, optional, passes through ──────
+  testWidgets('renders the optional estimated budget field', (tester) async {
+    _tallViewport(tester);
+    await tester.pumpWidget(_wrap(jobs));
+    await tester.pump();
+    expect(find.widgetWithText(AppTextField, 'Estimated budget (UZS)'),
+        findsOneWidget);
+  });
+
+  testWidgets('entering a budget passes it through to postJob',
+      (tester) async {
+    _tallViewport(tester);
+    jobs.categories = [Category(id: 1, name: 'Plumbing')];
+    await _pumpPushed(tester, jobs);
+
+    await tester.enterText(
+        find.widgetWithText(AppTextField, 'Title'), 'Plumbing work');
+    await tester.tap(find.widgetWithText(FilterChip, 'Plumbing'));
+    await tester.enterText(
+        find.widgetWithText(AppTextField, 'Estimated budget (UZS)'), '250000');
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(AppButton, 'Post job'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(jobs.lastPostJob!['estimatedBudget'], 250000.0);
+  });
+
+  testWidgets('empty budget passes null (stays null server-side)',
+      (tester) async {
+    _tallViewport(tester);
+    jobs.categories = [Category(id: 1, name: 'Plumbing')];
+    await _pumpPushed(tester, jobs);
+
+    await tester.enterText(
+        find.widgetWithText(AppTextField, 'Title'), 'Plumbing work');
+    await tester.tap(find.widgetWithText(FilterChip, 'Plumbing'));
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(AppButton, 'Post job'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(jobs.lastPostJob, isNotNull);
+    expect(jobs.lastPostJob!['estimatedBudget'], isNull);
   });
 
   // ── 8. ValidationException shows inline field error ────────────────────

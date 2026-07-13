@@ -114,6 +114,27 @@ class JobCard extends StatelessWidget {
                     ],
                   ),
                 ],
+                // Estimated budget row — only when set by the hirer
+                if (job.estimatedBudget != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(Icons.request_quote_outlined,
+                          size: 14, color: t.textMuted),
+                      const SizedBox(width: 4),
+                      Text(
+                        loc.jobBudgetLabel(formatSom(job.estimatedBudget!, lang)),
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          fontVariations: const [FontVariation('wght', 600)],
+                          color: t.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 // Category chip row
                 if (job.category != null) ...[
                   const SizedBox(height: 10),

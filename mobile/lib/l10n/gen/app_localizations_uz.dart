@@ -244,6 +244,15 @@ class AppLocalizationsUz extends AppLocalizations {
   String get postJobDaysLabel => 'Kunlar';
 
   @override
+  String get postJobBudgetLabel => 'Taxminiy byudjet (so\'m)';
+
+  @override
+  String get postJobBudgetHint => 'Ixtiyoriy';
+
+  @override
+  String get postJobBudgetValidatorInvalid => 'To\'g\'ri summa kiriting';
+
+  @override
   String get postJobButton => 'E\'lon berish';
 
   @override
@@ -284,6 +293,11 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String jobCardPayPerDay(String amount) {
     return '$amount/kun';
+  }
+
+  @override
+  String jobBudgetLabel(String amount) {
+    return 'Byudjet: $amount';
   }
 
   @override

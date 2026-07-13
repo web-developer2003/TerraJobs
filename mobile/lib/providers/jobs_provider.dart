@@ -120,6 +120,7 @@ class JobsProvider extends ChangeNotifier {
     required String district,
     required String address,
     required int days,
+    double? estimatedBudget,
   }) async {
     final data = await api.post('/jobs/', body: {
       'title': title,
@@ -129,6 +130,8 @@ class JobsProvider extends ChangeNotifier {
       'district': district,
       'address': address,
       'days': days,
+      // Omit entirely when null so an empty budget stays null server-side.
+      if (estimatedBudget != null) 'estimated_budget': estimatedBudget,
     });
     return Job.fromJson(data);
   }

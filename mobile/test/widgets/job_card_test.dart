@@ -13,6 +13,7 @@ Job _makeJob({
   String status = 'posted',
   int days = 3,
   double? dailyRate = 150000,
+  double? estimatedBudget,
   String? categoryName,
   int applicationsCount = 0,
 }) {
@@ -28,6 +29,7 @@ Job _makeJob({
         ? Category(id: 1, name: categoryName)
         : null,
     dailyRate: dailyRate,
+    estimatedBudget: estimatedBudget,
     applicationsCount: applicationsCount,
   );
 }
@@ -127,6 +129,25 @@ void main() {
     await tester.pumpWidget(_wrap(JobCard(job: job, onTap: () {})));
     await tester.pump();
     expect(find.byIcon(Icons.payments_outlined), findsOneWidget);
+  });
+
+  testWidgets('budget row absent when estimatedBudget null', (tester) async {
+    final job = _makeJob(estimatedBudget: null);
+    await tester.pumpWidget(_wrap(JobCard(job: job, onTap: () {})));
+    await tester.pump();
+    expect(find.byIcon(Icons.request_quote_outlined), findsNothing);
+    expect(find.textContaining('Byudjet'), findsNothing);
+  });
+
+  testWidgets('budget row present with formatted amount when set',
+      (tester) async {
+    final job = _makeJob(estimatedBudget: 250000);
+    await tester.pumpWidget(_wrap(JobCard(job: job, onTap: () {})));
+    await tester.pump();
+    expect(find.byIcon(Icons.request_quote_outlined), findsOneWidget);
+    // uz locale → "Byudjet: 250 000 so'm" (grouped thousands + so'm).
+    expect(find.textContaining('Byudjet:'), findsOneWidget);
+    expect(find.textContaining('250'), findsOneWidget);
   });
 
   testWidgets('renders correctly in dark mode', (tester) async {
