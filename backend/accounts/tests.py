@@ -323,3 +323,174 @@ class ChangePasswordTests(APITestCase):
         self.assertIn(resp.status_code, (401, 403))
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(self.OLD_PASSWORD))
+
+
+@override_settings(MEDIA_ROOT=MEDIA_ROOT)
+class WorkerHistoryProofPhotoTests(APITestCase):
+    """Phase G, G3: a hirer browsing a worker sees the proof pictures from
+    that worker's previous (completed) jobs.
+
+    GET /api/workers/<id>/ -> recent_jobs[].proof_photos = [{id, image,
+    taken_at}]. Photos are deliberately visible to a NON-party here (unlike
+    the job detail endpoint), so the geotags and captions are stripped.
+    """
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
+
+    def setUp(self):
+        from accounts.models import Category, HirerProfile
+
+        self.category = Category.objects.create(name="Plumbing")
+        self.hirer_user = User.objects.create_user(
+            username="ghirer", phone="+998900000300",
+            role=Role.HIRER, password="x",
+        )
+        self.hirer = HirerProfile.objects.get(user=self.hirer_user)
+        self.worker_user = User.objects.create_user(
+            username="gworker", phone="+998900000301",
+            role=Role.WORKER, password="x",
+        )
+        self.worker = WorkerProfile.objects.get(user=self.worker_user)
+        # A THIRD party: the prospective hirer, not attached to any past job.
+        self.viewer = User.objects.create_user(
+            username="gviewer", phone="+998900000302",
+            role=Role.HIRER, password="x",
+        )
+        self.url = reverse("worker-detail", args=[self.worker.pk])
+
+    # --- fixtures -------------------------------------------------------
+    def _job(self, title, status, days=1):
+        from django.utils import timezone
+        from jobs.models import Job, JobStatus
+
+        return Job.objects.create(
+            hirer=self.hirer, category=self.category, title=title,
+            city="Tashkent", days=days, status=status,
+            worker=self.worker,
+            completed_at=(
+                timezone.now() if status == JobStatus.COMPLETED else None
+            ),
+        )
+
+    def _photo(self, job, day_index=1, geotagged=True):
+        from decimal import Decimal
+
+        from jobs.models import JobDay, JobPhoto
+
+        day, _ = JobDay.objects.get_or_create(
+            job=job, day_index=day_index,
+            defaults={"commission_amount": Decimal("1000")},
+        )
+        return JobPhoto.objects.create(
+            job_day=day,
+            image=png_upload(f"proof{job.pk}-{day_index}.png"),
+            caption="secret door code 4412" if geotagged else "",
+            latitude=Decimal("41.311081") if geotagged else None,
+            longitude=Decimal("69.240562") if geotagged else None,
+            uploaded_by=self.worker_user,
+        )
+
+    def _get(self):
+        self.client.force_authenticate(self.viewer)
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp
+
+    def _jobs_by_title(self, resp):
+        return {j["title"]: j for j in resp.data["recent_jobs"]}
+
+    # --- tests ----------------------------------------------------------
+    def test_completed_job_photos_exposed_with_absolute_urls(self):
+        from jobs.models import JobStatus
+
+        job = self._job("Fix sink", JobStatus.COMPLETED)
+        self._photo(job)
+
+        entry = self._jobs_by_title(self._get())["Fix sink"]
+        self.assertEqual(len(entry["proof_photos"]), 1)
+        photo = entry["proof_photos"][0]
+        self.assertTrue(photo["image"].startswith("http://"))
+        self.assertIn("/media/job_proof/", photo["image"])
+        self.assertIn("id", photo)
+        self.assertIn("taken_at", photo)
+
+    def test_completed_job_without_photos_returns_empty_list(self):
+        from jobs.models import JobStatus
+
+        self._job("No pictures", JobStatus.COMPLETED)
+        entry = self._jobs_by_title(self._get())["No pictures"]
+        self.assertEqual(entry["proof_photos"], [])
+
+    def test_geotags_and_caption_are_not_exposed(self):
+        from jobs.models import JobStatus
+
+        job = self._job("Geotagged", JobStatus.COMPLETED)
+        self._photo(job, geotagged=True)
+
+        photo = self._jobs_by_title(self._get())["Geotagged"]["proof_photos"][0]
+        self.assertNotIn("latitude", photo)
+        self.assertNotIn("longitude", photo)
+        self.assertNotIn("caption", photo)
+        self.assertEqual(set(photo.keys()), {"id", "image", "taken_at"})
+
+    def test_only_completed_jobs_contribute_photos(self):
+        from jobs.models import JobStatus
+
+        in_progress = self._job("Still going", JobStatus.IN_PROGRESS)
+        self._photo(in_progress)
+        cancelled = self._job("Called off", JobStatus.CANCELLED)
+        self._photo(cancelled)
+        done = self._job("Finished", JobStatus.COMPLETED)
+        self._photo(done)
+
+        jobs = self._jobs_by_title(self._get())
+        self.assertEqual(set(jobs), {"Finished"})
+        self.assertEqual(len(jobs["Finished"]["proof_photos"]), 1)
+
+    def test_photos_are_flattened_across_days_newest_first_and_capped(self):
+        from jobs.models import JobStatus
+
+        job = self._job("Long job", JobStatus.COMPLETED, days=8)
+        created = [self._photo(job, day_index=i) for i in range(1, 9)]
+
+        photos = self._jobs_by_title(self._get())["Long job"]["proof_photos"]
+        self.assertEqual(len(photos), 6)  # MAX_PROOF_PHOTOS_PER_JOB
+        # Newest first: the last six uploaded, in reverse creation order.
+        self.assertEqual(
+            [p["id"] for p in photos],
+            [p.id for p in reversed(created[2:])],
+        )
+
+    def test_no_n_plus_one_when_more_completed_jobs_with_photos(self):
+        """Adding a second photographed job must not add queries.
+
+        Asserted as exact equality: the prefetch makes the days+photos cost a
+        constant 2 queries regardless of how many past jobs there are.
+        """
+        from django.test.utils import CaptureQueriesContext
+        from django.db import connection
+        from jobs.models import JobStatus
+
+        first = self._job("Job one", JobStatus.COMPLETED, days=2)
+        self._photo(first, day_index=1)
+        self._photo(first, day_index=2)
+
+        self.client.force_authenticate(self.viewer)
+        with CaptureQueriesContext(connection) as ctx:
+            self.client.get(self.url)
+        baseline = len(ctx.captured_queries)
+
+        second = self._job("Job two", JobStatus.COMPLETED, days=2)
+        self._photo(second, day_index=1)
+        self._photo(second, day_index=2)
+
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(self.url)
+        self.assertEqual(len(ctx.captured_queries), baseline)
+
+        jobs = self._jobs_by_title(resp)
+        self.assertEqual(len(jobs["Job one"]["proof_photos"]), 2)
+        self.assertEqual(len(jobs["Job two"]["proof_photos"]), 2)

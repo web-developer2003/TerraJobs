@@ -30,6 +30,20 @@ def _avatar_url(user, context):
     return user.avatar.url
 
 
+def _photo_url(photo, context):
+    """Absolute URL for a job proof photo's image, or None if unset.
+
+    Mirrors `_avatar_url`: needs `request` in context to build an absolute
+    URL, falls back to the relative media URL otherwise.
+    """
+    if not photo.image:
+        return None
+    request = context.get("request")
+    if request is not None:
+        return request.build_absolute_uri(photo.image.url)
+    return photo.image.url
+
+
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
@@ -70,6 +84,30 @@ class WorkerProfileSerializer(serializers.ModelSerializer):
         )
 
 
+# How many proof photos we surface per past job on the worker's history.
+# Enough to judge quality, small enough that a 5-job history stays light.
+MAX_PROOF_PHOTOS_PER_JOB = 6
+
+
+class WorkerHistoryPhotoSerializer(serializers.Serializer):
+    """A past job's proof photo as shown on a worker's public history.
+
+    Deliberately NARROWER than jobs.JobPhotoSerializer. On the job detail
+    endpoint proof photos are private to the two parties; here we widen
+    visibility on purpose so a prospective hirer can judge past work — but we
+    expose only the picture and when it was taken. `latitude`/`longitude`
+    (geotags) and `caption` are omitted: where a previous customer lives is
+    nobody else's business, and captions can leak job specifics.
+    """
+
+    id = serializers.IntegerField(read_only=True)
+    image = serializers.SerializerMethodField()
+    taken_at = serializers.DateTimeField(read_only=True)
+
+    def get_image(self, obj):
+        return _photo_url(obj, self.context)
+
+
 class WorkerHistoryJobSerializer(serializers.Serializer):
     """Compact view of a completed job for the worker's history."""
     id = serializers.IntegerField(read_only=True)
@@ -78,6 +116,27 @@ class WorkerHistoryJobSerializer(serializers.Serializer):
     city = serializers.CharField(read_only=True)
     days = serializers.IntegerField(read_only=True)
     completed_at = serializers.DateTimeField(read_only=True)
+    proof_photos = serializers.SerializerMethodField()
+
+    def get_proof_photos(self, obj):
+        """Proof photos across all of this job's days, newest first.
+
+        Reads only from prefetched relations (`work_days` -> `photos`), so the
+        caller controls the query count; see WorkerDetailSerializer.
+        """
+        photos = [
+            photo
+            for day in obj.work_days.all()
+            for photo in day.photos.all()
+        ]
+        # taken_at is client-supplied and optional; fall back to upload time so
+        # the ordering key is never None. id breaks ties deterministically.
+        photos.sort(
+            key=lambda p: (p.taken_at or p.uploaded_at, p.id), reverse=True,
+        )
+        return WorkerHistoryPhotoSerializer(
+            photos[:MAX_PROOF_PHOTOS_PER_JOB], many=True, context=self.context,
+        ).data
 
 
 class WorkerReviewSerializer(serializers.Serializer):
@@ -113,9 +172,15 @@ class WorkerDetailSerializer(WorkerProfileSerializer):
         qs = (
             Job.objects.filter(worker=obj, status=JobStatus.COMPLETED)
             .select_related("category")
+            # Proof photos are surfaced per job (see WorkerHistoryJobSerializer);
+            # prefetching days + photos keeps this at a constant 3 queries no
+            # matter how many past jobs or photos are involved.
+            .prefetch_related("work_days__photos")
             .order_by("-completed_at")[:5]
         )
-        return WorkerHistoryJobSerializer(qs, many=True).data
+        return WorkerHistoryJobSerializer(
+            qs, many=True, context=self.context,
+        ).data
 
     def get_recent_reviews(self, obj):
         from reviews.models import Review
