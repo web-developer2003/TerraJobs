@@ -1,4 +1,5 @@
 // mobile/test/screens/inbox_screen_test.dart
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cross_file/cross_file.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:handsman/core/api_client.dart';
+import 'package:handsman/core/realtime.dart';
 import 'package:handsman/core/token_store.dart';
 import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/models/user.dart';
@@ -285,4 +287,157 @@ void main() {
     expect(find.text("Internet aloqasi yo'q. Tarmoqni tekshiring."),
         findsOneWidget);
   });
+
+  // ── Task G2: live inbox ────────────────────────────────────────────────
+  group('realtime chat_message', () {
+    const oneConversation = '[{'
+        '"id":7,"job":42,"job_title":"Fix the sink","participants":[1,2],'
+        '"last_message_at":"2026-07-01T10:05:00Z","unread_count":0,'
+        '"last_message":{"id":3,"conversation":7,"sender":2,'
+        '"text":"Salom!","created_at":"2026-07-01T10:05:00Z"}}]';
+
+    const twoConversations = '[{'
+        '"id":7,"job":42,"job_title":"Fix the sink","participants":[1,2],'
+        '"last_message_at":"2026-07-01T10:05:00Z","unread_count":0,'
+        '"last_message":{"id":3,"conversation":7,"sender":2,'
+        '"text":"Salom!","created_at":"2026-07-01T10:05:00Z"}},{'
+        '"id":8,"job":43,"job_title":"Paint the wall","participants":[1,3],'
+        '"last_message_at":"2026-07-01T09:00:00Z","unread_count":0,'
+        '"last_message":{"id":4,"conversation":8,"sender":3,'
+        '"text":"Assalom","created_at":"2026-07-01T09:00:00Z"}}]';
+
+    /// Pumps the inbox with an externally-owned ChatUnreadProvider so the
+    /// test can push live frames through it.
+    Future<ChatUnreadProvider> pumpInbox(
+      WidgetTester tester,
+      StreamController<RealtimeEvent> events,
+      _CountingClient client,
+    ) async {
+      mockSecureStorage();
+      final api = ApiClient(FakeTokenStore(), client: client);
+      final chatUnread = ChatUnreadProvider(api)..bindRealtime(events.stream);
+      addTearDown(chatUnread.dispose);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(create: (_) => _FakeAuth(api)),
+          ChangeNotifierProvider<ChatUnreadProvider>.value(value: chatUnread),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('uz'),
+          home: const InboxScreen(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return chatUnread;
+    }
+
+    RealtimeEvent frame(int conversationId,
+            {int messageId = 99, String preview = 'Yangi xabar'}) =>
+        RealtimeEvent.fromJson({
+          'type': 'chat_message',
+          'conversation_id': conversationId,
+          'message_id': messageId,
+          'sender_id': 2,
+          'preview': preview,
+          'created_at': '2026-07-01T12:00:00Z',
+        });
+
+    testWidgets('updates the conversation in place: preview + unread badge',
+        (tester) async {
+      final events = StreamController<RealtimeEvent>.broadcast();
+      addTearDown(events.close);
+      final client = _CountingClient(oneConversation);
+      await pumpInbox(tester, events, client);
+      expect(find.text('Salom!'), findsOneWidget);
+      final listLoads = client.conversationListCalls;
+
+      events.add(frame(7));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Yangi xabar'), findsOneWidget,
+          reason: 'preview replaced in place');
+      expect(find.text('Salom!'), findsNothing);
+      expect(find.text('1'), findsOneWidget, reason: 'unread badge bumped');
+      expect(client.conversationListCalls, listLoads,
+          reason: 'a known conversation is updated locally, not refetched');
+    });
+
+    testWidgets('re-sorts: the updated conversation moves to the top',
+        (tester) async {
+      final events = StreamController<RealtimeEvent>.broadcast();
+      addTearDown(events.close);
+      final client = _CountingClient(twoConversations);
+      await pumpInbox(tester, events, client);
+
+      double yOf(String title) => tester.getTopLeft(find.text(title)).dy;
+      expect(yOf('Fix the sink'), lessThan(yOf('Paint the wall')));
+
+      events.add(frame(8));
+      await tester.pumpAndSettle();
+
+      expect(yOf('Paint the wall'), lessThan(yOf('Fix the sink')),
+          reason: 'the conversation with the new message floats to the top');
+    });
+
+    testWidgets('an unknown conversation triggers a refetch', (tester) async {
+      final events = StreamController<RealtimeEvent>.broadcast();
+      addTearDown(events.close);
+      final client = _CountingClient(oneConversation);
+      await pumpInbox(tester, events, client);
+      final listLoads = client.conversationListCalls;
+
+      events.add(frame(1234)); // not in the loaded list
+      await tester.pumpAndSettle();
+
+      expect(client.conversationListCalls, listLoads + 1);
+    });
+
+    testWidgets('the open conversation gains no unread badge', (tester) async {
+      final events = StreamController<RealtimeEvent>.broadcast();
+      addTearDown(events.close);
+      final client = _CountingClient(oneConversation);
+      final chatUnread = await pumpInbox(tester, events, client);
+      chatUnread.enterConversation(7); // its ChatScreen is on top
+
+      events.add(frame(7));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Yangi xabar'), findsOneWidget);
+      expect(find.text('1'), findsNothing,
+          reason: 'the user is reading that thread');
+    });
+  });
+}
+
+/// Serves a fixed conversation list and counts how often the LIST endpoint
+/// was hit, so tests can prove an in-place update did not refetch.
+class _CountingClient extends http.BaseClient {
+  _CountingClient(this.listBody);
+  final String listBody;
+  int conversationListCalls = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final path = request.url.path;
+    if (path.endsWith('/conversations/')) {
+      conversationListCalls++;
+      return _ok(listBody);
+    }
+    if (path.contains('unread-count')) return _ok('{"unread":1}');
+    return _ok('[]');
+  }
+
+  static http.StreamedResponse _ok(String body) => http.StreamedResponse(
+        Stream.value(utf8.encode(body)),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
 }

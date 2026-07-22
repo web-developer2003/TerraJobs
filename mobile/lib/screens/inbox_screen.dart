@@ -1,9 +1,12 @@
 // mobile/lib/screens/inbox_screen.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_client.dart';
 import '../core/error_text.dart';
+import '../core/realtime.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../models/chat.dart';
 import '../providers/auth_provider.dart';
@@ -16,7 +19,11 @@ import 'chat_screen.dart';
 /// Chat inbox: lists all conversations the current user is a participant in.
 ///
 /// Architecture: direct ApiClient call (no separate provider).
-/// Phase D will add realtime updates; NO unread badges or realtime here.
+/// Realtime (Task G2): every `chat_message` frame from the user socket —
+/// re-broadcast by [ChatUnreadProvider.chatMessages] — updates the matching
+/// tile IN PLACE (unread + preview + timestamp) and floats it to the top, so
+/// the list is live instead of waiting for a pull-to-refresh. A frame for a
+/// conversation that isn't in the loaded list triggers a refetch.
 ///
 /// API: GET /conversations/ → List<Conversation>
 /// Backend endpoint: chat/views.py ConversationListView
@@ -32,12 +39,63 @@ class _InboxScreenState extends State<InboxScreen> {
   bool _loading = true;
   String? _error;
   late final ApiClient _api;
+  late final ChatUnreadProvider _chatUnread;
+  StreamSubscription<RealtimeEvent>? _chatSub;
 
   @override
   void initState() {
     super.initState();
     _api = context.read<AuthProvider>().api;
+    _chatUnread = context.read<ChatUnreadProvider>();
+    _chatSub = _chatUnread.chatMessages.listen(_onChatMessage);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _chatSub?.cancel();
+    super.dispose();
+  }
+
+  /// Live `chat_message` frame → move the conversation to the top with a
+  /// fresh preview/timestamp and a bumped unread count. Unknown conversation
+  /// (brand-new thread, or one below the loaded page) → refetch the list.
+  void _onChatMessage(RealtimeEvent e) {
+    if (!mounted) return;
+    final convId = e.conversationId;
+    if (convId == null) return;
+    final list = _conversations;
+    if (list == null) return; // first load still in flight; it'll be fresh
+    final i = list.indexWhere((c) => c.id == convId);
+    if (i < 0) {
+      _load();
+      return;
+    }
+    final old = list[i];
+    // The thread the user is currently reading must not gain an unread badge
+    // (same rule the nav badge follows — see ChatUnreadProvider._onEvent).
+    final isOpen = _chatUnread.activeConversationId == convId;
+    final updated = old.copyWith(
+      unreadCount: isOpen ? old.unreadCount : old.unreadCount + 1,
+      lastMessageAt: e.createdAt ?? old.lastMessageAt,
+      lastMessage: (e.preview != null && e.messageId != null)
+          ? Message(
+              id: e.messageId!,
+              senderId: e.senderId ?? 0,
+              text: e.preview!,
+              createdAt: e.createdAt ?? '',
+            )
+          : old.lastMessage,
+    );
+    setState(() {
+      _conversations = [
+        updated,
+        ...[
+          for (var k = 0; k < list.length; k++)
+            if (k != i) list[k],
+        ],
+      ];
+    });
   }
 
   Future<void> _load() async {

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart' hide Category;
 
 import '../core/api_client.dart';
+import '../core/realtime.dart';
 import '../models/job.dart';
 import '../models/user.dart';
 
@@ -46,6 +49,66 @@ class JobsProvider extends ChangeNotifier {
   /// Legacy alias for the feed spinner (kept until screens migrate).
   bool get loading => _feedLoading;
 
+  // ── Realtime auto-refresh (Task G2) ─────────────────────────────────────
+  //
+  // Every list remembers the query it was last loaded with, so a live event
+  // can re-issue EXACTLY that query (same filters, same status chip) without
+  // the screens having to subscribe themselves. One subscription for the
+  // whole app replaces the per-tab listeners that used to fire 4 parallel
+  // fetches per event on the IndexedStack.
+  StreamSubscription<RealtimeEvent>? _rtSub;
+  Timer? _rtDebounce;
+  Map<String, dynamic>? _lastFeedQuery;
+  String? _lastMyJobsRole;
+  String? _lastActiveRole;
+  String? _lastActiveStatus;
+  bool _offersLoaded = false;
+
+  /// Whether a realtime subscription is live (test seam).
+  bool get isRealtimeBound => _rtSub != null;
+
+  /// Auto-refresh the loaded job lists when a relevant live event arrives
+  /// (offer received/accepted/declined/rescinded, day submitted/confirmed,
+  /// job completed, new rating, ...). Bursts are coalesced by [debounce] so
+  /// a flurry of events costs one round of fetches, and only lists that have
+  /// actually been loaded are re-fetched.
+  void bindRealtime(
+    Stream<RealtimeEvent> events, {
+    Duration debounce = const Duration(milliseconds: 400),
+  }) {
+    _rtSub?.cancel();
+    _rtSub = events.listen((e) {
+      if (!e.affectsJobLists) return;
+      _rtDebounce?.cancel();
+      _rtDebounce = Timer(debounce, refreshLoadedLists);
+    });
+  }
+
+  /// Re-run the last query of every list that has been loaded at least once.
+  Future<void> refreshLoadedLists() async {
+    await Future.wait<void>([
+      if (_lastFeedQuery != null) _reloadFeed(),
+      if (_lastMyJobsRole != null) loadMyJobs(_lastMyJobsRole!),
+      if (_lastActiveRole != null)
+        loadMyJobsActive(_lastActiveRole!, status: _lastActiveStatus),
+      if (_offersLoaded) loadOffers(),
+    ]);
+  }
+
+  Future<void> _reloadFeed() async {
+    _feedLoading = true;
+    _feedError = null;
+    notifyListeners();
+    try {
+      feed = _parseList(await api.get('/jobs/', query: _lastFeedQuery));
+    } on ApiException catch (e) {
+      _feedError = e.message;
+    } finally {
+      _feedLoading = false;
+      notifyListeners();
+    }
+  }
+
   /// PostJob (Task 8) made category REQUIRED, so a swallowed fetch failure
   /// used to leave the picker empty and submission permanently blocked.
   /// Mirrors the feed/myJobs loading+error pattern so callers (PostJobScreen)
@@ -76,33 +139,25 @@ class JobsProvider extends ChangeNotifier {
     int? days,
     String? search,
     String? ordering,
-  }) async {
-    _feedLoading = true;
-    _feedError = null;
-    notifyListeners();
-    try {
-      final data = await api.get('/jobs/', query: {
-        if (category != null) 'category': category,
-        if (city != null && city.isNotEmpty) 'city': city,
-        if (minPrice != null) 'min_price': minPrice,
-        if (maxPrice != null) 'max_price': maxPrice,
-        if (days != null) 'days': days,
-        if (search != null && search.isNotEmpty) 'search': search,
-        if (ordering != null && ordering.isNotEmpty) 'ordering': ordering,
-      });
-      feed = _parseList(data);
-    } on ApiException catch (e) {
-      _feedError = e.message;
-    } finally {
-      _feedLoading = false;
-      notifyListeners();
-    }
+  }) {
+    // Remembered so a realtime refresh re-issues the same filtered query.
+    _lastFeedQuery = {
+      if (category != null) 'category': category,
+      if (city != null && city.isNotEmpty) 'city': city,
+      if (minPrice != null) 'min_price': minPrice,
+      if (maxPrice != null) 'max_price': maxPrice,
+      if (days != null) 'days': days,
+      if (search != null && search.isNotEmpty) 'search': search,
+      if (ordering != null && ordering.isNotEmpty) 'ordering': ordering,
+    };
+    return _reloadFeed();
   }
 
   /// Offers made to the current worker (contract #4): jobs where they hold a
   /// `JobApplication` with status `OFFERED`. Populates [offers] + [offersCount]
   /// (the Offers-tab badge). Worker-only; the backend ignores it for hirers.
   Future<void> loadOffers() async {
+    _offersLoaded = true;
     _offersLoading = true;
     _offersError = null;
     notifyListeners();
@@ -118,6 +173,7 @@ class JobsProvider extends ChangeNotifier {
   }
 
   Future<void> loadMyJobs(String role) async {
+    _lastMyJobsRole = role;
     _myJobsLoading = true;
     _myJobsError = null;
     notifyListeners();
@@ -139,6 +195,8 @@ class JobsProvider extends ChangeNotifier {
   /// active-tab filter chips can narrow to a single status. Null/empty falls
   /// back to [activeStatuses] (today's "All active" behavior).
   Future<void> loadMyJobsActive(String role, {String? status}) async {
+    _lastActiveRole = role;
+    _lastActiveStatus = status;
     _myActiveJobsLoading = true;
     _myActiveJobsError = null;
     notifyListeners();
@@ -246,6 +304,13 @@ class JobsProvider extends ChangeNotifier {
 
   Future<void> confirmDay(int dayId) =>
       api.post('/job-days/$dayId/confirm/');
+
+  @override
+  void dispose() {
+    _rtDebounce?.cancel();
+    _rtSub?.cancel();
+    super.dispose();
+  }
 
   List<Job> _parseList(dynamic data) {
     final results = data is Map ? (data['results'] ?? []) : data;

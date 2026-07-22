@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/lifecycle.dart';
-import '../core/realtime.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../models/job.dart';
 import '../providers/auth_provider.dart';
@@ -37,8 +36,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
 
   // Workers: keep the Offers-tab badge live even before the tab is opened by
-  // loading offers on mount and refreshing on realtime notifications / resume.
-  StreamSubscription<RealtimeEvent>? _offersRtSub;
+  // loading offers on mount and on resume. Live refreshes are driven centrally
+  // by JobsProvider.bindRealtime (Task G2) — the per-tab listeners this screen
+  // used to hold fired four parallel fetches per event on the IndexedStack.
   StreamSubscription<void>? _offersResumeSub;
 
   @override
@@ -48,11 +48,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       if (context.read<AuthProvider>().user?.isWorker != true) return;
       context.read<JobsProvider>().loadOffers();
-      _offersRtSub = context.read<NotificationsProvider>().events.listen((e) {
-        if (mounted && e.isNotification) {
-          context.read<JobsProvider>().loadOffers();
-        }
-      });
       _offersResumeSub =
           context.read<AppLifecycleManager>().resumed.listen((_) {
         if (mounted) context.read<JobsProvider>().loadOffers();
@@ -62,7 +57,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _offersRtSub?.cancel();
     _offersResumeSub?.cancel();
     super.dispose();
   }
@@ -253,7 +247,6 @@ class _FeedTab extends StatefulWidget {
 }
 
 class _FeedTabState extends State<_FeedTab> {
-  StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
   bool _entered = false;
   FeedFilters _filters = FeedFilters.none;
@@ -266,9 +259,6 @@ class _FeedTabState extends State<_FeedTab> {
       // Categories power the filter sheet's chips (same source as post-job).
       context.read<JobsProvider>().loadCategories();
       _reload();
-      _rtSub = context.read<NotificationsProvider>().events.listen((e) {
-        if (mounted && e.isNotification) _reload();
-      });
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
         if (mounted) _reload();
       });
@@ -306,7 +296,6 @@ class _FeedTabState extends State<_FeedTab> {
 
   @override
   void dispose() {
-    _rtSub?.cancel();
     _resumeSub?.cancel();
     super.dispose();
   }
@@ -423,7 +412,6 @@ class _WorkerActiveTab extends StatefulWidget {
 }
 
 class _WorkerActiveTabState extends State<_WorkerActiveTab> {
-  StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
   bool _entered = false;
   String? _status; // null = All (default active csv)
@@ -434,9 +422,6 @@ class _WorkerActiveTabState extends State<_WorkerActiveTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _reload();
-      _rtSub = context.read<NotificationsProvider>().events.listen((e) {
-        if (mounted && e.isNotification) _reload();
-      });
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
         if (mounted) _reload();
       });
@@ -449,7 +434,6 @@ class _WorkerActiveTabState extends State<_WorkerActiveTab> {
 
   @override
   void dispose() {
-    _rtSub?.cancel();
     _resumeSub?.cancel();
     super.dispose();
   }
@@ -499,7 +483,6 @@ class _OffersTab extends StatefulWidget {
 }
 
 class _OffersTabState extends State<_OffersTab> {
-  StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
   bool _entered = false;
 
@@ -509,11 +492,6 @@ class _OffersTabState extends State<_OffersTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<JobsProvider>().loadOffers();
-      _rtSub = context.read<NotificationsProvider>().events.listen((e) {
-        if (mounted && e.isNotification) {
-          context.read<JobsProvider>().loadOffers();
-        }
-      });
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
         if (mounted) context.read<JobsProvider>().loadOffers();
       });
@@ -523,7 +501,6 @@ class _OffersTabState extends State<_OffersTab> {
 
   @override
   void dispose() {
-    _rtSub?.cancel();
     _resumeSub?.cancel();
     super.dispose();
   }
@@ -671,7 +648,6 @@ class _PostedJobsTab extends StatefulWidget {
 }
 
 class _PostedJobsTabState extends State<_PostedJobsTab> {
-  StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
   bool _entered = false;
 
@@ -681,11 +657,6 @@ class _PostedJobsTabState extends State<_PostedJobsTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<JobsProvider>().loadMyJobs('hirer');
-      _rtSub = context.read<NotificationsProvider>().events.listen((e) {
-        if (mounted && e.isNotification) {
-          context.read<JobsProvider>().loadMyJobs('hirer');
-        }
-      });
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
         if (mounted) context.read<JobsProvider>().loadMyJobs('hirer');
       });
@@ -695,7 +666,6 @@ class _PostedJobsTabState extends State<_PostedJobsTab> {
 
   @override
   void dispose() {
-    _rtSub?.cancel();
     _resumeSub?.cancel();
     super.dispose();
   }
@@ -732,7 +702,6 @@ class _HirerActiveTab extends StatefulWidget {
 }
 
 class _HirerActiveTabState extends State<_HirerActiveTab> {
-  StreamSubscription<RealtimeEvent>? _rtSub;
   StreamSubscription<void>? _resumeSub;
   bool _entered = false;
   String? _status; // null = All (default active csv)
@@ -743,9 +712,6 @@ class _HirerActiveTabState extends State<_HirerActiveTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _reload();
-      _rtSub = context.read<NotificationsProvider>().events.listen((e) {
-        if (mounted && e.isNotification) _reload();
-      });
       _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
         if (mounted) _reload();
       });
@@ -758,7 +724,6 @@ class _HirerActiveTabState extends State<_HirerActiveTab> {
 
   @override
   void dispose() {
-    _rtSub?.cancel();
     _resumeSub?.cancel();
     super.dispose();
   }

@@ -49,7 +49,12 @@ Future<void> main() async {
   final api = ApiClient(tokens);
   // App-lifetime singletons created eagerly so they can be cross-wired.
   final notifications = NotificationsProvider(api);
-  final chatUnread = ChatUnreadProvider(api);
+  // Task G2: both of these react to live frames on the user socket — the
+  // chat badge/inbox to `chat_message`, the job lists to job notifications —
+  // instead of waiting for a poll or a pull-to-refresh.
+  final chatUnread = ChatUnreadProvider(api)
+    ..bindRealtime(notifications.events);
+  final jobs = JobsProvider(api)..bindRealtime(notifications.events);
   final config = ConfigProvider(api);
   final auth = AuthProvider(api, tokens)
     ..beforeLogout = () async {
@@ -65,7 +70,7 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthProvider>.value(value: auth),
-        ChangeNotifierProvider(create: (_) => JobsProvider(api)),
+        ChangeNotifierProvider<JobsProvider>.value(value: jobs),
         ChangeNotifierProvider(create: (_) => WalletProvider(api)),
         ChangeNotifierProvider<NotificationsProvider>.value(
             value: notifications),

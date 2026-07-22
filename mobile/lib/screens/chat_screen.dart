@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,9 +7,11 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../core/api_client.dart';
 import '../core/config.dart';
+import '../core/realtime.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../models/chat.dart';
 import '../providers/auth_provider.dart';
+import '../providers/chat_unread_provider.dart';
 import '../ui/components/branded_loader.dart';
 import '../ui/tokens.dart';
 
@@ -54,6 +57,7 @@ class ChatScreen extends StatefulWidget {
     required this.jobId,
     this.withUserId,
     this.conversationId,
+    this.connector,
   });
   final int jobId;
   /// For hirers: the worker user-id they want to talk to. Required when there
@@ -65,6 +69,12 @@ class ChatScreen extends StatefulWidget {
   /// this conversation right away. `jobId` is still required (used for the
   /// app bar / other affordances) but is not sent to the server in this path.
   final int? conversationId;
+
+  /// Test seam: builds the conversation websocket. Defaults to a real
+  /// [WebSocketChannel.connect] — same shape as `ReconnectingSocket`'s
+  /// injectable connector, so widget tests can drive live frames.
+  final WebSocketConnector? connector;
+
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
@@ -73,10 +83,16 @@ class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final List<Message> _messages = [];
+  /// Every message id already on screen. The send paths and the socket can
+  /// now both deliver the SAME message (REST sends broadcast to the
+  /// conversation group too, Task G2), so appends are id-deduped.
+  final Set<int> _seenIds = {};
   int? _conversationId;
   int _meId = 0;
   WebSocketChannel? _channel;
+  StreamSubscription<dynamic>? _channelSub;
   late ApiClient _api;
+  ChatUnreadProvider? _chatUnread;
   String? _error;
 
   @override
@@ -85,7 +101,21 @@ class _ChatScreenState extends State<ChatScreen> {
     final auth = context.read<AuthProvider>();
     _api = auth.api;
     _meId = auth.user!.id;
+    // Optional: some widget tests pump ChatScreen without the nav-level
+    // badge provider. Missing it only costs the badge suppression below.
+    try {
+      _chatUnread = context.read<ChatUnreadProvider>();
+    } on Object {
+      _chatUnread = null;
+    }
     _init();
+  }
+
+  /// Append [m] unless it is already on screen. Returns whether it was added.
+  bool _appendMessage(Message m) {
+    if (!_seenIds.add(m.id)) return false;
+    _messages.add(m);
+    return true;
   }
 
   Future<void> _init() async {
@@ -108,10 +138,17 @@ class _ChatScreenState extends State<ChatScreen> {
       final results = data is Map ? (data['results'] ?? []) : data;
       if (mounted) {
         setState(() {
-          _messages
-            ..clear()
-            ..addAll((results as List).map((m) => Message.fromJson(m)));
+          _messages.clear();
+          _seenIds.clear();
+          for (final raw in results as List) {
+            _appendMessage(Message.fromJson(raw));
+          }
         });
+      }
+      // While this thread is on screen its incoming messages must not inflate
+      // the nav badge (the user is reading them).
+      if (_conversationId != null) {
+        _chatUnread?.enterConversation(_conversationId!);
       }
       _connectSocket();
       _jumpToBottom();
@@ -125,12 +162,51 @@ class _ChatScreenState extends State<ChatScreen> {
   void _connectSocket() {
     final token = _api.tokens.accessToken;
     final url = '${AppConfig.wsBase}/ws/chat/$_conversationId/?token=$token';
-    _channel = WebSocketChannel.connect(Uri.parse(url));
-    _channel!.stream.listen((event) {
-      final data = jsonDecode(event);
-      setState(() => _messages.add(Message.fromJson(data)));
-      _jumpToBottom();
-    }, onError: (_) {});
+    final uri = Uri.parse(url);
+    _channel = widget.connector != null
+        ? widget.connector!(uri)
+        : WebSocketChannel.connect(uri);
+    _channelSub = _channel!.stream.listen(_onSocketFrame, onError: (_) {});
+  }
+
+  /// The conversation socket carries two frame shapes now (Task G2):
+  ///  * a plain message `{"id","conversation","sender","text","created_at"}`
+  ///    — emitted for BOTH the websocket and the REST send path, which is
+  ///    why appends are id-deduped;
+  ///  * `{"type":"messages_read", "message_ids":[...], "read_at":...}` —
+  ///    the read receipt that flips the sender's ticks to ✓✓.
+  void _onSocketFrame(dynamic event) {
+    final decoded = jsonDecode(event as String);
+    if (decoded is! Map) return;
+    final data = Map<String, dynamic>.from(decoded);
+    final frame = RealtimeEvent.fromJson(data);
+    if (frame.isMessagesRead) {
+      _applyReadReceipt(frame);
+      return;
+    }
+    final m = Message.fromJson(data);
+    // Echo of a message already on screen (our own optimistic append, or a
+    // re-delivery) — drop it instead of showing a double bubble.
+    if (_seenIds.contains(m.id)) return;
+    setState(() => _appendMessage(m));
+    _jumpToBottom();
+  }
+
+  void _applyReadReceipt(RealtimeEvent frame) {
+    if (frame.messageIds.isEmpty) return;
+    // A reader only ever acknowledges someone else's messages, so this
+    // touches exactly the current user's outgoing bubbles.
+    final ids = frame.messageIds.toSet();
+    final readAt = frame.readAt ?? DateTime.now().toUtc().toIso8601String();
+    var changed = false;
+    for (var i = 0; i < _messages.length; i++) {
+      final m = _messages[i];
+      if (ids.contains(m.id) && !m.isRead) {
+        _messages[i] = m.copyWith(readAt: readAt);
+        changed = true;
+      }
+    }
+    if (changed && mounted) setState(() {});
   }
 
   Future<void> _send() async {
@@ -143,7 +219,7 @@ class _ChatScreenState extends State<ChatScreen> {
       // REST fallback if the socket is down.
       final m = await _api
           .post('/conversations/$_conversationId/messages/', body: {'text': text});
-      setState(() => _messages.add(Message.fromJson(m)));
+      setState(() => _appendMessage(Message.fromJson(m)));
       _jumpToBottom();
     }
   }
@@ -158,6 +234,10 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    if (_conversationId != null) {
+      _chatUnread?.leaveConversation(_conversationId!);
+    }
+    _channelSub?.cancel();
     _channel?.sink.close();
     _input.dispose();
     _scroll.dispose();
@@ -337,11 +417,31 @@ class _BubbleRow extends StatelessWidget {
                   Text(message.text,
                       style: theme.textTheme.bodyMedium
                           ?.copyWith(color: textColor)),
-                  if (timeStr.isNotEmpty) ...[
+                  if (timeStr.isNotEmpty || mine) ...[
                     const SizedBox(height: 3),
-                    Text(timeStr,
-                        style: theme.textTheme.labelSmall
-                            ?.copyWith(color: timeColor, fontSize: 10)),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (timeStr.isNotEmpty)
+                          Text(timeStr,
+                              style: theme.textTheme.labelSmall
+                                  ?.copyWith(color: timeColor, fontSize: 10)),
+                        // Telegram-style delivery ticks, own bubbles only:
+                        // ✓ sent, ✓✓ tinted once the other side read it.
+                        // The read tint is `success`, not `accent`: in the
+                        // light theme accent == primary == the bubble fill,
+                        // so an accent tick would be invisible there.
+                        if (mine) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                            message.isRead ? Icons.done_all : Icons.done,
+                            size: 13,
+                            color: message.isRead ? tok.success : timeColor,
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ],
               ),

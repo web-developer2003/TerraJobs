@@ -1,10 +1,13 @@
 // mobile/test/providers/jobs_provider_test.dart
 import 'dart:convert';
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:handsman/core/api_client.dart';
+import 'package:handsman/core/realtime.dart';
 import 'package:handsman/providers/jobs_provider.dart';
 
 import '../helpers/test_stubs.dart';
@@ -16,6 +19,9 @@ class _CapturingClient extends http.BaseClient {
   String? lastPath;
   Map<String, String> lastQuery = const {};
   Map<String, dynamic>? lastBody;
+  /// Every GET the provider issued, as `path?query` — lets the realtime
+  /// tests count fetches instead of only seeing the last one.
+  final List<Uri> gets = [];
 
   static const _job =
       '{"id":1,"title":"Fix sink","description":"","city":"Tashkent",'
@@ -29,6 +35,7 @@ class _CapturingClient extends http.BaseClient {
       lastBody = jsonDecode(request.body) as Map<String, dynamic>;
     }
     if (request.method == 'GET') {
+      gets.add(request.url);
       return http.StreamedResponse(Stream.value(utf8.encode('[$_job]')), 200);
     }
     return http.StreamedResponse(Stream.value(utf8.encode(_job)), 201);
@@ -127,5 +134,72 @@ void main() {
 
     expect(client.lastQuery['mine'], 'hirer');
     expect(client.lastQuery['status'], 'attached,in_progress,proof_uploaded');
+  });
+
+  // ── G2: realtime auto-refresh ──────────────────────────────────────────
+  group('bindRealtime (Task G2)', () {
+    RealtimeEvent note(String event) =>
+        RealtimeEvent.fromJson({'type': 'notification', 'event': event, 'job_id': 1});
+
+    test('a job notification re-fetches the loaded lists with their filters',
+        () async {
+      final events = StreamController<RealtimeEvent>.broadcast();
+      addTearDown(events.close);
+      // Only feed + offers have been loaded — myJobs/active must stay quiet.
+      await jobs.loadFeed(search: 'sink');
+      await jobs.loadOffers();
+      client.gets.clear();
+
+      jobs.bindRealtime(events.stream,
+          debounce: const Duration(milliseconds: 10));
+      expect(jobs.isRealtimeBound, isTrue);
+      events.add(note('offer_accepted'));
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(client.gets.length, 2, reason: 'feed + offers, nothing else');
+      final feedCall =
+          client.gets.firstWhere((u) => u.queryParameters.containsKey('search'));
+      expect(feedCall.queryParameters['search'], 'sink',
+          reason: 'the live refresh keeps the filters the user set');
+      expect(
+        client.gets.any((u) => u.queryParameters['offered_to_me'] == '1'),
+        isTrue,
+      );
+      expect(jobs.offers, hasLength(1));
+    });
+
+    test('a burst of events collapses into a single round of fetches',
+        () async {
+      final events = StreamController<RealtimeEvent>.broadcast();
+      addTearDown(events.close);
+      await jobs.loadMyJobs('hirer');
+      client.gets.clear();
+
+      jobs.bindRealtime(events.stream,
+          debounce: const Duration(milliseconds: 30));
+      for (final e in ['offer', 'attached', 'day_confirmed', 'job_completed']) {
+        events.add(note(e));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      expect(client.gets.length, 1, reason: 'debounced, not one fetch per event');
+      expect(client.gets.single.queryParameters['mine'], 'hirer');
+    });
+
+    test('chat frames never trigger a job refresh', () async {
+      final events = StreamController<RealtimeEvent>.broadcast();
+      addTearDown(events.close);
+      await jobs.loadMyJobsActive('worker');
+      client.gets.clear();
+
+      jobs.bindRealtime(events.stream,
+          debounce: const Duration(milliseconds: 10));
+      events.add(RealtimeEvent.fromJson(
+          {'type': 'chat_message', 'conversation_id': 1, 'message_id': 2}));
+      events.add(note('chat'));
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(client.gets, isEmpty);
+    });
   });
 }

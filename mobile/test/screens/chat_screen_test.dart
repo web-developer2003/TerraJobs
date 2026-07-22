@@ -11,6 +11,7 @@ import 'package:handsman/l10n/gen/app_localizations.dart';
 import 'package:handsman/models/chat.dart';
 import 'package:handsman/models/user.dart';
 import 'package:handsman/providers/auth_provider.dart';
+import 'package:handsman/providers/chat_unread_provider.dart';
 import 'package:handsman/screens/chat_screen.dart'
     show ChatScreen, BubbleRowForTest, DaySeparatorForTest, buildChatItems;
 import 'package:handsman/ui/app_theme.dart';
@@ -18,6 +19,7 @@ import 'package:handsman/ui/tokens.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import '../helpers/fake_socket.dart';
 import '../helpers/test_stubs.dart';
 
 // ── Fake HTTP client that throws an error on the conversation endpoint ──
@@ -383,4 +385,161 @@ void main() {
       expect(items[2], equals(m2));
     });
   });
+
+  // ── Task G2: live thread, echo dedupe and read receipts ─────────────────
+  group('live conversation socket', () {
+    /// History is empty; every other call succeeds with `{}` so the screen
+    /// reaches _connectSocket and the injected fake channel takes over.
+    Future<FakeWebSocketChannel> pumpLiveChat(WidgetTester tester) async {
+      mockSecureStorage();
+      final api = ApiClient(FakeTokenStore(), client: _EmptyHistoryClient());
+      final connector = FakeConnector();
+      final chatUnread = ChatUnreadProvider(api);
+      addTearDown(chatUnread.dispose);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(create: (_) => _FakeAuth(api)),
+          ChangeNotifierProvider<ChatUnreadProvider>.value(value: chatUnread),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('uz'),
+          home: ChatScreen(
+            jobId: 42,
+            conversationId: 99,
+            connector: connector.call,
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(connector.channels, hasLength(1),
+          reason: 'the conversation socket was opened');
+      return connector.channels.single;
+    }
+
+    Map<String, dynamic> messageFrame(int id, {int sender = 1}) => {
+          'id': id,
+          'conversation': 99,
+          'sender': sender,
+          'text': 'Salom',
+          'created_at': '2026-07-01T10:00:00Z',
+        };
+
+    // REGRESSION (G2): REST sends now broadcast to the conversation group as
+    // well, so the sender receives an echo of the message it already has on
+    // screen. Without id-dedupe that renders a second identical bubble.
+    testWidgets('an echoed message is deduped by id — exactly one bubble',
+        (tester) async {
+      final channel = await pumpLiveChat(tester);
+
+      await tester.enterText(find.byType(TextField), 'Salom');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pump();
+      expect(channel.sent, hasLength(1), reason: 'sent over the socket once');
+
+      // The server's broadcast of that very message…
+      channel.serverSends(messageFrame(10));
+      await tester.pumpAndSettle();
+      expect(find.text('Salom'), findsOneWidget);
+
+      // …and the second delivery of the same message (REST broadcast echo).
+      channel.serverSends(messageFrame(10));
+      await tester.pumpAndSettle();
+      expect(find.text('Salom'), findsOneWidget,
+          reason: 'the echo must not create a second bubble');
+
+      // A genuinely different message still appends.
+      channel.serverSends({...messageFrame(11), 'text': 'Ikkinchi'});
+      await tester.pumpAndSettle();
+      expect(find.text('Ikkinchi'), findsOneWidget);
+    });
+
+    testWidgets('a messages_read frame flips own bubbles to the read tick',
+        (tester) async {
+      final channel = await pumpLiveChat(tester);
+
+      channel.serverSends(messageFrame(10)); // sender == me (id 1)
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.done), findsOneWidget,
+          reason: 'single tick = sent');
+      expect(find.byIcon(Icons.done_all), findsNothing);
+
+      channel.serverSends({
+        'type': 'messages_read',
+        'conversation_id': 99,
+        'reader_id': 2,
+        'message_ids': [10],
+        'read_at': '2026-07-01T10:01:00Z',
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.done_all), findsOneWidget,
+          reason: 'double tick = read');
+      expect(find.byIcon(Icons.done), findsNothing);
+    });
+
+    testWidgets('incoming bubbles from the other side carry no ticks',
+        (tester) async {
+      final channel = await pumpLiveChat(tester);
+
+      channel.serverSends(messageFrame(12, sender: 2));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.done), findsNothing);
+      expect(find.byIcon(Icons.done_all), findsNothing);
+    });
+
+    testWidgets('the open thread is registered with the chat badge provider',
+        (tester) async {
+      mockSecureStorage();
+      final api = ApiClient(FakeTokenStore(), client: _EmptyHistoryClient());
+      final connector = FakeConnector();
+      final chatUnread = ChatUnreadProvider(api);
+      addTearDown(chatUnread.dispose);
+      final app = MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(create: (_) => _FakeAuth(api)),
+          ChangeNotifierProvider<ChatUnreadProvider>.value(value: chatUnread),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('uz'),
+          home: ChatScreen(
+              jobId: 42, conversationId: 99, connector: connector.call),
+        ),
+      );
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      expect(chatUnread.activeConversationId, 99);
+
+      // Leaving the screen releases it (so the badge counts again).
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(chatUnread.activeConversationId, isNull);
+    });
+  });
+}
+
+/// History endpoint returns an empty page; everything else 200s with `{}`.
+class _EmptyHistoryClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final body = request.url.path.endsWith('/messages/') ? '[]' : '{}';
+    return http.StreamedResponse(Stream.value(utf8.encode(body)), 200,
+        headers: {'content-type': 'application/json'});
+  }
 }

@@ -141,4 +141,75 @@ void main() {
       expect(e.latestId, 17);
     });
   });
+
+  group('RealtimeEvent.fromJson — chat frames (Task G2)', () {
+    test('chat_message frame parses the whole chat payload', () {
+      final e = RealtimeEvent.fromJson({
+        'type': 'chat_message',
+        'conversation_id': 7,
+        'message_id': 31,
+        'sender_id': 4,
+        'preview': 'Salom, ertaga kelaman',
+        'created_at': '2026-07-22T10:00:00Z',
+      });
+
+      expect(e.isChatMessage, isTrue);
+      expect(e.isNotification, isFalse);
+      expect(e.isSnapshot, isFalse);
+      expect(e.isMessagesRead, isFalse);
+      expect(e.conversationId, 7);
+      expect(e.messageId, 31);
+      expect(e.senderId, 4);
+      expect(e.preview, 'Salom, ertaga kelaman');
+      expect(e.createdAt, '2026-07-22T10:00:00Z');
+      // Not backed by a Notification row — must never drive the job lists.
+      expect(e.affectsJobLists, isFalse);
+    });
+
+    test('messages_read frame parses reader + message ids', () {
+      final e = RealtimeEvent.fromJson({
+        'type': 'messages_read',
+        'conversation_id': 7,
+        'reader_id': 9,
+        'message_ids': [11, 12, '13'],
+        'read_at': '2026-07-22T10:05:00Z',
+      });
+
+      expect(e.isMessagesRead, isTrue);
+      expect(e.conversationId, 7);
+      expect(e.readerId, 9);
+      expect(e.messageIds, [11, 12, 13]);
+      expect(e.readAt, '2026-07-22T10:05:00Z');
+    });
+
+    test('notification and snapshot frames still parse unchanged', () {
+      final note = RealtimeEvent.fromJson({
+        'type': 'notification',
+        'event': 'offer',
+        'job_id': 5,
+        'unread': 3,
+        'notification': {'id': 88, 'title': 'Taklif', 'body': 'Yangi taklif'},
+      });
+      expect(note.isNotification, isTrue);
+      expect(note.isChatMessage, isFalse);
+      expect(note.event, 'offer');
+      expect(note.jobId, 5);
+      expect(note.unread, 3);
+      expect(note.title, 'Taklif');
+      expect(note.body, 'Yangi taklif');
+      expect(note.affectsJobLists, isTrue);
+      expect(note.messageIds, isEmpty);
+
+      final snap =
+          RealtimeEvent.fromJson({'type': 'snapshot', 'unread': 1, 'latest_id': 9});
+      expect(snap.isSnapshot, isTrue);
+      expect(snap.isChatMessage, isFalse);
+      expect(snap.latestId, 9);
+    });
+
+    test('a chat notification event does not refresh the job lists', () {
+      final e = RealtimeEvent.fromJson({'type': 'notification', 'event': 'chat'});
+      expect(e.affectsJobLists, isFalse);
+    });
+  });
 }
