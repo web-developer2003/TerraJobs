@@ -82,7 +82,11 @@ class ApiClient {
     final parts = <({List<int> bytes, String name, MediaType type})>[];
     for (final f in files) {
       final bytes = await f.readAsBytes();
-      final mime = f.mimeType ?? 'application/octet-stream';
+      // image_picker frequently reports a null mimeType, which used to send
+      // application/octet-stream and get rejected by strict server-side
+      // checks. Fall back to the file extension so the part is labelled
+      // honestly (the server still validates the decoded bytes).
+      final mime = f.mimeType ?? _mimeFromName(f.name);
       final split = mime.split('/');
       parts.add((
         bytes: bytes,
@@ -254,4 +258,17 @@ class ApiClient {
     _authFailures.add(null);
     return false;
   }
+}
+
+/// Best-effort MIME from a filename extension, used when the picker gives us
+/// no mimeType. Keeps multipart parts honestly labelled instead of the
+/// catch-all application/octet-stream.
+String _mimeFromName(String name) {
+  final n = name.toLowerCase();
+  if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
+  if (n.endsWith('.png')) return 'image/png';
+  if (n.endsWith('.webp')) return 'image/webp';
+  if (n.endsWith('.heic') || n.endsWith('.heif')) return 'image/heic';
+  if (n.endsWith('.gif')) return 'image/gif';
+  return 'application/octet-stream';
 }

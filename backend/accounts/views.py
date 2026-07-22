@@ -63,7 +63,7 @@ class MyAvatarView(APIView):
     permission_classes = [IsAuthenticated]
 
     MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5 MB
-    ALLOWED_AVATAR_TYPES = {"image/jpeg", "image/png", "image/webp"}
+    ALLOWED_AVATAR_FORMATS = {"JPEG", "PNG", "WEBP"}
 
     def post(self, request, *args, **kwargs):
         image = request.FILES.get("image")
@@ -77,22 +77,26 @@ class MyAvatarView(APIView):
                 {"detail": "Image too large (max 5 MB)."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if image.content_type not in self.ALLOWED_AVATAR_TYPES:
-            return Response(
-                {"detail": "Unsupported image type; use JPEG, PNG, or WebP."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        # Confirm the bytes actually decode as a raster image — a spoofed
-        # content-type on an HTML/SVG/script payload is rejected here so nothing
-        # non-image is ever stored under the public media path.
+        # Decide from the DECODED bytes, never the client-declared content
+        # type: mobile pickers routinely upload as application/octet-stream
+        # (and a Content-Type header is attacker-controlled anyway). Pillow
+        # both proves it's a real raster image and tells us the true format,
+        # so an HTML/SVG/script payload can never be stored under media/.
         try:
             from PIL import Image
             image.seek(0)
-            Image.open(image).verify()
+            probe = Image.open(image)
+            fmt = (probe.format or "").upper()
+            probe.verify()
             image.seek(0)
         except Exception:
             return Response(
                 {"detail": "File is not a valid image."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if fmt not in self.ALLOWED_AVATAR_FORMATS:
+            return Response(
+                {"detail": "Unsupported image type; use JPEG, PNG, or WebP."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         user = request.user

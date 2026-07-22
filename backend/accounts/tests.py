@@ -187,6 +187,21 @@ class AvatarValidationTests(APITestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.avatar)
 
+    def test_real_image_sent_as_octet_stream_is_accepted(self):
+        """Regression: mobile pickers upload with no/opaque content type.
+
+        image_picker reports a null mimeType, so the multipart part arrives as
+        application/octet-stream. Validation must key off the DECODED bytes
+        (Pillow), not the client-declared type — otherwise every real
+        camera/gallery avatar upload is rejected.
+        """
+        f = SimpleUploadedFile(
+            "avatar", png_bytes(), content_type="application/octet-stream")
+        resp = self.client.post(self.url, {"image": f}, format="multipart")
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.avatar)
+
 
 class ChangePasswordTests(APITestCase):
     """Phase F, GB3: in-session change-password endpoint.
