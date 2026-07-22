@@ -1,9 +1,15 @@
+import uuid
+
 from django.utils import timezone
 from rest_framework import filters, generics, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.token_blacklist.models import (
+    BlacklistedToken,
+    OutstandingToken,
+)
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
@@ -63,7 +69,10 @@ class MyAvatarView(APIView):
     permission_classes = [IsAuthenticated]
 
     MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5 MB
-    ALLOWED_AVATAR_FORMATS = {"JPEG", "PNG", "WEBP"}
+    # Pillow format -> the extension we store it under. The keys ARE the
+    # allowlist, so the two can never drift apart.
+    AVATAR_FORMAT_EXTENSIONS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+    ALLOWED_AVATAR_FORMATS = frozenset(AVATAR_FORMAT_EXTENSIONS)
 
     def post(self, request, *args, **kwargs):
         image = request.FILES.get("image")
@@ -100,7 +109,20 @@ class MyAvatarView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         user = request.user
-        user.avatar = image
+        # NEVER reuse the client-supplied filename. Pillow proves the BYTES
+        # are a raster image, but the stored name is what the media server
+        # types the response on the way out: a PNG/HTML polyglot uploaded as
+        # "evil.html" would be served as text/html from our own origin, i.e.
+        # stored XSS against every session on that domain. Derive the whole
+        # name ourselves from the DETECTED format; the uuid also stops one
+        # upload from overwriting another.
+        safe_name = "avatar_{}_{}.{}".format(
+            user.pk, uuid.uuid4().hex,
+            self.AVATAR_FORMAT_EXTENSIONS[fmt],
+        )
+        # save=False: write the file + set the field, then persist just the
+        # one column (avoids clobbering concurrent writes to the user row).
+        user.avatar.save(safe_name, image, save=False)
         user.save(update_fields=["avatar"])
         return Response(UserSerializer(user, context={"request": request}).data)
 
@@ -116,9 +138,17 @@ class ChangePasswordView(APIView):
     """In-session password change for the authenticated user.
 
     Verifies the current password, validates the new one against
-    AUTH_PASSWORD_VALIDATORS, then updates the hash. Existing JWTs are
-    intentionally NOT invalidated -- the current access token keeps working,
-    so this is a friction-free change from inside the app.
+    AUTH_PASSWORD_VALIDATORS, then updates the hash.
+
+    Session handling: people change their password precisely because they
+    think someone else has it, so every OUTSTANDING refresh token for the
+    account is blacklisted -- otherwise a stolen refresh token would keep
+    minting access tokens for the full REFRESH_TOKEN_LIFETIME (30 days) after
+    the change, which defeats the point of changing it. To keep the caller's
+    own session seamless we then issue a FRESH pair and return it, so clients
+    must store `access`/`refresh` from this response. The access token the
+    request arrived with keeps working until it expires (JWTs are stateless);
+    that window is bounded by ACCESS_TOKEN_LIFETIME.
     """
 
     permission_classes = [IsAuthenticated]
@@ -136,7 +166,27 @@ class ChangePasswordView(APIView):
             )
         user.set_password(serializer.validated_data["new_password"])
         user.save(update_fields=["password"])
-        return Response({"detail": "Password changed."})
+        self._revoke_refresh_tokens(user)
+        # Minted AFTER the revocation sweep so it isn't blacklisted itself.
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            "detail": "Password changed.",
+            "access": str(refresh.access_token),
+            "refresh": str(refresh),
+        })
+
+    @staticmethod
+    def _revoke_refresh_tokens(user):
+        """Blacklist every unexpired refresh token issued to `user`.
+
+        Already-expired tokens are skipped: they are rejected on their `exp`
+        anyway, and blacklisting them only grows the table.
+        """
+        outstanding = OutstandingToken.objects.filter(
+            user=user, expires_at__gt=timezone.now(),
+        )
+        for token in outstanding:
+            BlacklistedToken.objects.get_or_create(token=token)
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):

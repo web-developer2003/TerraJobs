@@ -76,6 +76,12 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # third party
     "rest_framework",
+    # Bundled with simplejwt. Installing it makes every issued refresh token
+    # an OutstandingToken row, which is what lets us REVOKE a user's refresh
+    # tokens (see accounts.views.ChangePasswordView). Without it a stolen
+    # refresh token stays valid for the full REFRESH_TOKEN_LIFETIME (30 days)
+    # even after the victim changes their password.
+    "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "channels",
     # local apps

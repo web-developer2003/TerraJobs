@@ -1,6 +1,8 @@
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -207,8 +209,21 @@ class HirerProfileSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    """The `/api/me/` representation, also embedded in login/register replies.
+
+    Writable surface is deliberately tiny: `first_name`, `last_name` (profile
+    edit) and `phone` (change-phone flow). Everything else is server-owned.
+
+    `role` in particular MUST NOT be client-writable: it drives the IsWorker /
+    IsHirer permissions and which profile a user gets, so a writable role means
+    any account can promote itself into the other side of the marketplace with
+    a one-line PATCH. It is set once, at registration.
+    """
+
     worker_profile = WorkerProfileSerializer(read_only=True)
     hirer_profile = HirerProfileSerializer(read_only=True)
+    # Read-only by construction (SerializerMethodField); avatar bytes are only
+    # accepted through MyAvatarView, which validates and renames the upload.
     avatar = serializers.SerializerMethodField()
 
     class Meta:
@@ -217,10 +232,48 @@ class UserSerializer(serializers.ModelSerializer):
             "id", "phone", "role", "first_name", "last_name",
             "is_phone_verified", "avatar", "worker_profile", "hirer_profile",
         )
-        read_only_fields = ("is_phone_verified",)
+        # NB: `avatar` is intentionally absent -- it is a declared
+        # SerializerMethodField and therefore already read-only.
+        read_only_fields = ("id", "role", "is_phone_verified")
 
     def get_avatar(self, obj):
         return _avatar_url(obj, self.context)
+
+    def validate_phone(self, value):
+        """Reject a phone that is already spoken for -- as 400, never 500.
+
+        `phone` carries DRF's UniqueValidator for free, but `username` is a
+        SECOND unique column holding the same number. A row whose username
+        still points at a released number (legacy data, written before we kept
+        the two in sync) would collide on the UPDATE and surface as an
+        IntegrityError -> 500. Check both columns up front instead.
+        """
+        qs = User.objects.filter(Q(phone=value) | Q(username=value))
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Phone already registered.")
+        return value
+
+    def update(self, instance, validated_data):
+        """Keep `username` in lockstep with `phone`.
+
+        `username` is the USERNAME_FIELD `authenticate()` resolves, and it is
+        unique. Letting it keep the OLD number after a phone change means (a)
+        the old number still logs into the account and (b) the released number
+        can never be registered again. Both are written in one save().
+        """
+        phone = validated_data.get("phone")
+        if phone is not None and phone != instance.username:
+            validated_data["username"] = phone
+        try:
+            with transaction.atomic():
+                return super().update(instance, validated_data)
+        except IntegrityError:
+            # Lost a race with a concurrent registration/phone change.
+            raise serializers.ValidationError(
+                {"phone": ["Phone already registered."]}
+            )
 
 
 class RegisterSerializer(serializers.Serializer):
@@ -231,7 +284,10 @@ class RegisterSerializer(serializers.Serializer):
     last_name = serializers.CharField(required=False, allow_blank=True)
 
     def validate_phone(self, value):
-        if User.objects.filter(phone=value).exists():
+        # Both columns: `username` mirrors the phone and is unique too, so a
+        # stale username would otherwise blow up as an IntegrityError (500)
+        # instead of a clean field error.
+        if User.objects.filter(Q(phone=value) | Q(username=value)).exists():
             raise serializers.ValidationError("Phone already registered.")
         return value
 
