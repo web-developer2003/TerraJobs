@@ -1,5 +1,4 @@
 from django.db.models import Count, F, Q
-from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -103,10 +102,13 @@ class MessageListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         conversation = self.get_conversation()
-        # Mark unread messages from the other party as read.
-        Message.objects.filter(
-            conversation=conversation, read_at__isnull=True
-        ).exclude(sender=self.request.user).update(read_at=timezone.now())
+        # Mark unread messages from the other party as read, and tell the
+        # sender which ids just flipped (Phase G / G1 read receipts) over the
+        # conversation's websocket group. No-ops silently when there was
+        # nothing unread.
+        services.mark_conversation_read(
+            conversation=conversation, reader=self.request.user,
+        )
         return conversation.messages.all()
 
     def create(self, request, *args, **kwargs):

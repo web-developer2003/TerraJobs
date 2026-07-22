@@ -616,11 +616,14 @@ class DeviceUnregisterTests(APITestCase):
 
 class ChatPushVolumeTests(TestCase):
     """C11: a chat message dispatches a collapsing FCM push but writes NO
-    ``Notification`` row and triggers NO ``ws/user/`` broadcast — chat's
-    unread signal for a backgrounded conversation is (until the C16
-    read-model workstream lands) the OS push alone. Non-chat kinds are
-    untouched, guarded here by ``test_offer_notification_unchanged_row_
-    broadcast_and_push``.
+    ``Notification`` row and never goes through the notification-row
+    broadcast (``_broadcast_ws``). Non-chat kinds are untouched, guarded here
+    by ``test_offer_notification_unchanged_row_broadcast_and_push``.
+
+    Phase G / G1 adds a *row-less* ``ws/user/`` signal on a separate seam
+    (``_broadcast_chat_signal``, covered by ``ChatUserSocketSignalTests``);
+    ``_broadcast_ws`` — which requires a persisted Notification — must still
+    never be reached from the chat path, which is what the test below pins.
     """
 
     def setUp(self):
@@ -678,7 +681,7 @@ class ChatPushVolumeTests(TestCase):
             services.notify_new_message(msg)
         self.assertEqual(Notification.objects.count(), before)
 
-    def test_chat_messages_do_not_broadcast_ws_user(self):
+    def test_chat_messages_do_not_use_the_notification_row_broadcast(self):
         with patch.object(services, "_broadcast_ws") as mock_broadcast:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
                 msg = chat_services.post_message(
@@ -729,6 +732,135 @@ class ChatPushVolumeTests(TestCase):
         mock_broadcast.assert_called_once()
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(self.calls[0].data["type"], "offer")
+
+
+class _CapturingChannelLayer:
+    """Minimal channel-layer stand-in: records every ``group_send``.
+
+    Patched in via ``channels.layers.get_channel_layer`` (the broadcast
+    helpers import it lazily inside the function body), so a test can assert
+    exactly which groups were addressed and with what payload without needing
+    a live consumer.
+    """
+
+    def __init__(self):
+        self.sent = []
+
+    async def group_send(self, group, message):
+        self.sent.append((group, message))
+
+
+class ChatUserSocketSignalTests(TestCase):
+    """Phase G / G1: a chat message emits a lightweight ``chat_message`` frame
+    on every non-sender participant's ``user_<id>`` group — while still
+    creating NO ``Notification`` row (C11's rule stands).
+
+    Before G1, a chat message reached the recipient live only if their
+    ChatScreen (``ws/chat/<id>/``) happened to be open; anywhere else the
+    badge waited on a 30s poll.
+    """
+
+    def setUp(self):
+        category = Category.objects.create(name="Cleaning")
+        self.sender = User.objects.create_user(
+            username="hirer-gsig", phone="+998900000120", role=Role.HIRER,
+            password="x",
+        )
+        hirer = HirerProfile.objects.get(user=self.sender)
+        self.recipient = User.objects.create_user(
+            username="worker-gsig", phone="+998900000121", role=Role.WORKER,
+            password="x",
+        )
+        # A third participant proves the frame fans out to *every* non-sender.
+        self.other_recipient = User.objects.create_user(
+            username="worker2-gsig", phone="+998900000122", role=Role.WORKER,
+            password="x",
+        )
+        self.job = job_services.post_job(
+            hirer=hirer, category=category, title="Clean flat",
+            city="Tashkent", days=2,
+        )
+        self.convo = Conversation.objects.create(job=self.job)
+        self.convo.participants.add(
+            self.sender, self.recipient, self.other_recipient,
+        )
+
+    def _send_chat_message(self, text):
+        layer = _CapturingChannelLayer()
+        with patch("channels.layers.get_channel_layer", return_value=layer):
+            with self.captureOnCommitCallbacks(execute=True):
+                message = chat_services.post_message(
+                    conversation=self.convo, sender=self.sender, text=text,
+                )
+                services.notify_new_message(message)
+        return message, layer
+
+    def test_frame_goes_to_every_participant_except_the_sender(self):
+        _, layer = self._send_chat_message("Salom")
+
+        groups = sorted(group for group, _ in layer.sent)
+        self.assertEqual(groups, sorted([
+            f"user_{self.recipient.id}", f"user_{self.other_recipient.id}",
+        ]))
+        self.assertNotIn(f"user_{self.sender.id}", groups)
+
+    def test_frame_shape_and_no_notification_row(self):
+        before = Notification.objects.count()
+        message, layer = self._send_chat_message("Salom dunyo")
+
+        # C11 still holds: chat never writes a row.
+        self.assertEqual(Notification.objects.count(), before)
+
+        group, envelope = layer.sent[0]
+        # Rides the existing relay type the UserConsumer already forwards.
+        self.assertEqual(envelope["type"], "notify.event")
+        self.assertEqual(envelope["payload"], {
+            "type": "chat_message",
+            "conversation_id": self.convo.id,
+            "message_id": message.id,
+            "sender_id": self.sender.id,
+            "preview": "Salom dunyo",
+            "created_at": message.created_at.isoformat(),
+        })
+
+    def test_preview_is_truncated(self):
+        long_text = "a" * 300
+        message, layer = self._send_chat_message(long_text)
+
+        payload = layer.sent[0][1]["payload"]
+        self.assertEqual(len(payload["preview"]), 80)
+        self.assertEqual(payload["preview"], long_text[:80])
+        # The stored message is untouched — only the wire preview is clipped.
+        self.assertEqual(message.text, long_text)
+
+
+class ChatSignalRelayTests(TestCase):
+    """The ``UserConsumer`` must forward the new ``chat_message`` frame
+    verbatim — it's additive, and the consumer relays any ``notify.event``
+    payload without inspecting its ``type``."""
+
+    async def test_chat_signal_reaches_an_open_user_socket(self):
+        user = await database_sync_to_async(User.objects.create_user)(
+            username="gsig-relay", phone="+998900000123",
+            role=Role.WORKER, password="x")
+        token = await database_sync_to_async(
+            lambda: str(AccessToken.for_user(user)))()
+
+        comm = WebsocketCommunicator(application, f"/ws/user/?token={token}")
+        connected, _ = await comm.connect()
+        self.assertTrue(connected)
+        await comm.receive_json_from()  # discard the connect-time snapshot
+
+        payload = {
+            "type": "chat_message", "conversation_id": 7, "message_id": 42,
+            "sender_id": 3, "preview": "Salom", "created_at": "2026-07-22T00:00:00+00:00",
+        }
+        await database_sync_to_async(services._broadcast_chat_signal)(
+            [user.id], payload,
+        )
+
+        self.assertEqual(await comm.receive_json_from(timeout=2), payload)
+        await comm.disconnect()
 
 
 class UserConsumerSnapshotTests(TestCase):

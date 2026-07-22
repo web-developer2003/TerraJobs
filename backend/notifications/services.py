@@ -367,6 +367,39 @@ def _broadcast_ws(notification):
         logger.exception("Failed to broadcast notification over websocket")
 
 
+def _broadcast_chat_signal(user_ids, payload):
+    """Fan a lightweight chat signal out to each recipient's ``user_<id>``
+    group (Phase G / G1).
+
+    Mirrors ``_broadcast_ws``'s channel-layer style and best-effort contract,
+    but deliberately does NOT touch ``Notification``: C11's rule stands — a
+    chat message never writes a row. This frame exists purely so the client's
+    unread state (inbox badge, conversation list) updates the instant a
+    message arrives, even when the recipient is nowhere near the ChatScreen's
+    ``ws/chat/<id>/`` socket.
+
+    It rides the same ``notify.event`` channel-layer type the ``UserConsumer``
+    already relays verbatim, so no consumer change is needed and unknown
+    payload ``type``s are simply forwarded to the client (which tolerates
+    them).
+    """
+    try:
+        from asgiref.sync import async_to_sync
+        from channels.layers import get_channel_layer
+
+        channel_layer = get_channel_layer()
+        if channel_layer is None:
+            return
+
+        for user_id in user_ids:
+            async_to_sync(channel_layer.group_send)(
+                f"user_{user_id}",
+                {"type": "notify.event", "payload": payload},
+            )
+    except Exception:  # pragma: no cover - realtime is non-critical
+        logger.exception("Failed to broadcast chat signal over websocket")
+
+
 def push(user, title, body, data=None):
     """Persist an in-app notification and fan it out to the user's devices.
 
@@ -423,18 +456,18 @@ def push(user, title, body, data=None):
 
 # --- event helpers ------------------------------------------------------
 def _push_chat_message(participant, conversation, text):
-    """One participant's push for one chat message.
+    """One participant's FCM push for one chat message.
 
-    Chat is push-only (see ``notify_new_message``): no ``Notification`` row,
-    no ``ws/user/`` broadcast — just a collapsing FCM push. Split out from
-    ``notify_new_message``'s loop so ``tokens``/``fcm_data`` are fresh
-    locals per call, avoiding the classic late-binding closure-over-loop-
-    variable bug that would arise from building the ``on_commit`` lambda
+    Chat writes no ``Notification`` row (C11) — this is the OS-push leg only.
+    Split out from ``notify_new_message``'s loop so ``tokens``/``fcm_data``
+    are fresh locals per call, avoiding the classic late-binding closure-over-
+    loop-variable bug that would arise from building the ``on_commit`` lambda
     directly inside a ``for participant in ...`` loop.
     """
-    # Chat is push-only (no Notification row / no WS broadcast), so a muted
-    # "chat" category means this participant simply gets nothing for this
-    # message (Phase F / GB2).
+    # The per-category mute gates the OS push ONLY. The in-app ``ws/user/``
+    # chat signal (see ``_broadcast_chat_signal``) is sent regardless, because
+    # it drives unread state rather than an OS notification (Phase F / GB2 +
+    # Phase G / G1).
     if not _push_allowed(participant, "chat"):
         return
     tokens = _active_tokens(participant)
@@ -464,18 +497,43 @@ def _push_chat_message(participant, conversation, text):
 
 
 def notify_new_message(message):
-    """Push-only for chat: no ``Notification`` row, no ``ws/user/``
-    broadcast (locked contract #5 — see plan header). Every other event
-    kind still goes through ``push()`` and keeps all three delivery
-    channels; this function is the one deliberate divergence.
+    """Row-less realtime for chat: no ``Notification`` row (C11's locked
+    contract #5 stands), but two live legs per recipient —
 
-    The chat message itself is still delivered live to an open chat screen
-    by ``ChatConsumer``'s per-conversation group (``chat_<conversation_id>``,
-    ``chat/consumers.py``) — that path is untouched and unaffected by this
-    function; it does not call into ``notifications`` at all.
+      1. A lightweight ``chat_message`` frame on the recipient's ``ws/user/``
+         group (Phase G / G1), so their unread badge / inbox updates the
+         instant a message lands, wherever they are in the app. Always sent:
+         a muted "chat" category gates the OS push only, never this in-app
+         signal.
+      2. A collapsing FCM push (``_push_chat_message``), honouring the mute.
+
+    Every other event kind still goes through ``push()`` and keeps all three
+    delivery channels including the persisted row; chat remains the one
+    deliberate divergence (no row).
+
+    Both send paths funnel through here — the REST ``POST /messages/``
+    (``chat.views.MessageListCreateView.create``) and the websocket
+    (``chat.consumers.ChatConsumer._save_message``) — so both emit the frame.
+
+    The message body itself is still delivered live to an already-open chat
+    screen by ``ChatConsumer``'s per-conversation group
+    (``chat_<conversation_id>``); that path is untouched here.
     """
     convo = message.conversation
-    for participant in convo.participants.exclude(id=message.sender_id):
+    recipients = list(convo.participants.exclude(id=message.sender_id))
+    recipient_ids = [participant.id for participant in recipients]
+    signal = {
+        "type": "chat_message",
+        "conversation_id": convo.id,
+        "message_id": message.id,
+        "sender_id": message.sender_id,
+        "preview": message.text[:80],
+        "created_at": message.created_at.isoformat(),
+    }
+    # Deferred to commit (like every other broadcast in this module) so the
+    # client's follow-up unread fetch can never outrun the row it's counting.
+    transaction.on_commit(lambda: _broadcast_chat_signal(recipient_ids, signal))
+    for participant in recipients:
         _push_chat_message(participant, convo, message.text[:120])
 
 

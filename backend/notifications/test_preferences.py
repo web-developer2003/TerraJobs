@@ -40,6 +40,16 @@ class _FakeBatchResponse:
         self.responses = responses
 
 
+class _CapturingChannelLayer:
+    """Records ``group_send`` calls (mirrors notifications.tests)."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def group_send(self, group, message):
+        self.sent.append((group, message))
+
+
 class NotificationSettingsEndpointTests(APITestCase):
     """GET/PATCH /api/me/notification-settings/ (locked contract #5)."""
 
@@ -222,10 +232,44 @@ class FcmMuteGateTests(TestCase):
             services.notify_new_message(msg)
         self._drain(callbacks)
         self.assertEqual(self.calls, [])
-        # Chat is push-only: still no Notification row either way.
+        # Chat is row-less: still no Notification row either way.
         self.assertFalse(
             Notification.objects.filter(user=self.worker_user).exists()
         )
+
+    def test_muted_chat_still_gets_the_in_app_ws_signal(self):
+        """The mute gate is FCM-only and must not be over-applied.
+
+        A muted "chat" category suppresses the OS push, but the Phase G / G1
+        ``chat_message`` frame on ``ws/user/`` still goes out: it drives the
+        in-app unread badge, not an OS notification. Muting chat notifications
+        must not silently break the unread count.
+        """
+        NotificationPreference.objects.create(
+            user=self.worker_user, chat=False,
+        )
+        convo = Conversation.objects.create(job=self.job)
+        convo.participants.add(self.hirer.user, self.worker_user)
+
+        layer = _CapturingChannelLayer()
+        with patch("channels.layers.get_channel_layer", return_value=layer):
+            with self.captureOnCommitCallbacks(execute=True):
+                msg = chat_services.post_message(
+                    conversation=convo, sender=self.hirer.user, text="hi",
+                )
+                services.notify_new_message(msg)
+        services._FCM_EXECUTOR.shutdown(wait=True, cancel_futures=False)
+        services._FCM_EXECUTOR = ThreadPoolExecutor(max_workers=4)
+
+        self.assertEqual(self.calls, [])  # OS push suppressed...
+        # ...but the in-app signal still reached the muted recipient.
+        self.assertEqual(
+            [group for group, _ in layer.sent], [f"user_{self.worker_user.id}"],
+        )
+        payload = layer.sent[0][1]["payload"]
+        self.assertEqual(payload["type"], "chat_message")
+        self.assertEqual(payload["message_id"], msg.id)
+        self.assertEqual(payload["conversation_id"], convo.id)
 
     def test_unmuted_chat_still_sends_fcm(self):
         # chat left at default True.

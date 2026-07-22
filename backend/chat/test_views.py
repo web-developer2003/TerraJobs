@@ -1,4 +1,5 @@
 import asyncio
+from unittest.mock import patch
 
 from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
@@ -15,6 +16,17 @@ from chat import services as chat_services
 from chat.models import Conversation, Message
 
 User = get_user_model()
+
+
+class _CapturingChannelLayer:
+    """Records ``group_send`` calls so a test can assert on the exact frames
+    broadcast without standing up a consumer."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def group_send(self, group, message):
+        self.sent.append((group, message))
 
 
 class ConversationUnreadTests(APITestCase):
@@ -90,6 +102,71 @@ class ConversationUnreadTests(APITestCase):
         self.assertEqual(resp.data, {"unread": 0})
 
 
+class RestReadReceiptBroadcastTests(APITestCase):
+    """Phase G / G1: the REST mark-read side effect (GET the messages
+    endpoint) must tell the SENDER, over the conversation group, exactly which
+    message ids it just flipped."""
+
+    def setUp(self):
+        category = Category.objects.create(name="Cleaning")
+        self.hirer_user = User.objects.create_user(
+            username="rr-hirer", phone="+998900000130", role=Role.HIRER,
+            password="x")
+        hirer = HirerProfile.objects.get(user=self.hirer_user)
+        self.worker_user = User.objects.create_user(
+            username="rr-worker", phone="+998900000131", role=Role.WORKER,
+            password="x")
+        self.job = job_services.post_job(
+            hirer=hirer, category=category, title="Clean flat",
+            city="Tashkent", days=1)
+        self.conversation = Conversation.objects.create(job=self.job)
+        self.conversation.participants.add(self.hirer_user, self.worker_user)
+        self.first = chat_services.post_message(
+            conversation=self.conversation, sender=self.worker_user, text="hi")
+        self.second = chat_services.post_message(
+            conversation=self.conversation, sender=self.worker_user, text="hi2")
+        self.url = reverse("messages", args=[self.conversation.id])
+
+    def _get_messages(self, user):
+        layer = _CapturingChannelLayer()
+        self.client.force_authenticate(user)
+        with patch("channels.layers.get_channel_layer", return_value=layer):
+            with self.captureOnCommitCallbacks(execute=True):
+                resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        return layer
+
+    def test_rest_get_broadcasts_the_ids_it_flipped(self):
+        layer = self._get_messages(self.hirer_user)
+
+        self.assertEqual(len(layer.sent), 1)
+        group, envelope = layer.sent[0]
+        self.assertEqual(group, f"chat_{self.conversation.id}")
+        self.assertEqual(envelope["type"], "messages.read")
+        payload = envelope["payload"]
+        self.assertEqual(payload["type"], "messages_read")
+        self.assertEqual(payload["conversation_id"], self.conversation.id)
+        self.assertEqual(payload["reader_id"], self.hirer_user.id)
+        self.assertEqual(
+            sorted(payload["message_ids"]), sorted([self.first.id, self.second.id]),
+        )
+        self.assertTrue(payload["read_at"])
+
+    def test_second_get_broadcasts_nothing(self):
+        """Nothing left unread -> no receipt at all (no re-marking, no loop)."""
+        self._get_messages(self.hirer_user)
+        layer = self._get_messages(self.hirer_user)
+        self.assertEqual(layer.sent, [])
+
+    def test_sender_reading_their_own_messages_broadcasts_nothing(self):
+        """A sender never "reads" their own messages, so their GET flips
+        nothing and emits no receipt."""
+        layer = self._get_messages(self.worker_user)
+        self.assertEqual(layer.sent, [])
+        self.first.refresh_from_db()
+        self.assertIsNone(self.first.read_at)
+
+
 class ChatConsumerReadReceiptTests(TestCase):
     """C16 fix: a message delivered over the conversation websocket to a
     recipient (whose ChatScreen is therefore open) is marked read server-side,
@@ -160,6 +237,53 @@ class ChatConsumerReadReceiptTests(TestCase):
                 .count()
             )
         self.assertEqual(await _worker_unread(), 0)
+
+        await hirer_comm.disconnect()
+        await worker_comm.disconnect()
+
+    async def test_ws_mark_read_broadcasts_a_receipt_to_the_sender(self):
+        """Phase G / G1: when the recipient's open socket marks a message read,
+        a ``messages_read`` frame naming that id reaches the SENDER over the
+        conversation group (Telegram-style receipt)."""
+        def _setup():
+            category = Category.objects.create(name="Cleaning")
+            hirer_user = User.objects.create_user(
+                username="wsrr-h", phone="+998900000132", role=Role.HIRER,
+                password="x")
+            hirer = HirerProfile.objects.get(user=hirer_user)
+            worker_user = User.objects.create_user(
+                username="wsrr-w", phone="+998900000133", role=Role.WORKER,
+                password="x")
+            job = job_services.post_job(
+                hirer=hirer, category=category, title="Clean", city="Tashkent",
+                days=1)
+            conv = Conversation.objects.create(job=job)
+            conv.participants.add(hirer_user, worker_user)
+            return hirer_user, worker_user, conv
+
+        hirer_user, worker_user, conv = await database_sync_to_async(_setup)()
+
+        hirer_comm = await self._connect(hirer_user, conv.id)
+        worker_comm = await self._connect(worker_user, conv.id)
+
+        await worker_comm.send_json_to({"text": "Salom"})
+        sent = await worker_comm.receive_json_from()   # the message echo
+        await hirer_comm.receive_json_from()           # the hirer's copy
+
+        # The hirer's socket marked it read -> a receipt lands on the sender's
+        # socket naming exactly that message id.
+        receipt = await worker_comm.receive_json_from(timeout=2)
+        self.assertEqual(receipt["type"], "messages_read")
+        self.assertEqual(receipt["conversation_id"], conv.id)
+        self.assertEqual(receipt["reader_id"], hirer_user.id)
+        self.assertEqual(receipt["message_ids"], [sent["id"]])
+        self.assertTrue(receipt["read_at"])
+
+        # The receipt is a pure relay: seeing it must not trigger another
+        # mark-read / receipt (no ping-pong around the group).
+        await hirer_comm.receive_json_from(timeout=2)  # hirer's copy of it
+        self.assertTrue(await worker_comm.receive_nothing(timeout=0.3))
+        self.assertTrue(await hirer_comm.receive_nothing(timeout=0.3))
 
         await hirer_comm.disconnect()
         await worker_comm.disconnect()
