@@ -140,7 +140,7 @@ class _FeedFilterSheetState extends State<FeedFilterSheet> {
 
     return Container(
       decoration: BoxDecoration(
-        color: t.surfaceStrong,
+        color: t.surfaceSheet,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         border: Border.all(color: t.border),
       ),

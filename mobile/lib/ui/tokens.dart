@@ -19,6 +19,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.pageGradient,
     required this.surface,
     required this.surfaceStrong,
+    required this.surfaceSheet,
     required this.border,
     required this.primary,
     required this.accent,
@@ -43,6 +44,13 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// Stronger glass fill for static hero surfaces, banners, nav pill.
   final Color surfaceStrong;
 
+  /// OPAQUE fill for modal surfaces (bottom sheets, dialogs). [surface] and
+  /// [surfaceStrong] are translucent glass meant to sit on the solid page
+  /// background; a modal floats over arbitrary content, so reusing them makes
+  /// dark-mode sheets ~88% see-through and unreadable. Always use this for a
+  /// sheet/dialog body.
+  final Color surfaceSheet;
+
   final Color border;
   final Color primary;
   final Color accent;
@@ -59,6 +67,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     pageGradient: null,
     surface: Color(0xD9FFFFFF), // white @ 85%
     surfaceStrong: Color(0xEBFFFFFF), // white @ 92%
+    surfaceSheet: Color(0xFFFFFFFF), // opaque — modal sheets/dialogs
     border: Color(0xFFE3E8EF),
     primary: Color(0xFF2D7FF9),
     accent: Color(0xFF2D7FF9),
@@ -82,6 +91,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
     ),
     surface: Color(0x12FFFFFF), // white @ 7%
     surfaceStrong: Color(0x1FFFFFFF), // white @ 12%
+    // Opaque lifted midnight-purple — modal sheets/dialogs. Roughly
+    // surfaceStrong composited over pageBackground, nudged toward the aurora.
+    surfaceSheet: Color(0xFF1D1839),
     border: Color(0x24FFFFFF), // white @ 14%
     primary: Color(0xFF7C5CFF),
     accent: Color(0xFF4FD1FF),
@@ -128,6 +140,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     Object? pageGradient = _unsetGradient,
     Color? surface,
     Color? surfaceStrong,
+    Color? surfaceSheet,
     Color? border,
     Color? primary,
     Color? accent,
@@ -146,6 +159,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
           : pageGradient as Gradient?,
       surface: surface ?? this.surface,
       surfaceStrong: surfaceStrong ?? this.surfaceStrong,
+      surfaceSheet: surfaceSheet ?? this.surfaceSheet,
       border: border ?? this.border,
       primary: primary ?? this.primary,
       accent: accent ?? this.accent,
@@ -167,6 +181,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
       pageGradient: Gradient.lerp(pageGradient, other.pageGradient, t),
       surface: Color.lerp(surface, other.surface, t)!,
       surfaceStrong: Color.lerp(surfaceStrong, other.surfaceStrong, t)!,
+      surfaceSheet: Color.lerp(surfaceSheet, other.surfaceSheet, t)!,
       border: Color.lerp(border, other.border, t)!,
       primary: Color.lerp(primary, other.primary, t)!,
       accent: Color.lerp(accent, other.accent, t)!,

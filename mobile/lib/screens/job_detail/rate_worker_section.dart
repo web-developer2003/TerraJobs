@@ -173,7 +173,7 @@ class _RateWorkerSheetState extends State<_RateWorkerSheet> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         decoration: BoxDecoration(
-          color: t.surfaceStrong,
+          color: t.surfaceSheet,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(

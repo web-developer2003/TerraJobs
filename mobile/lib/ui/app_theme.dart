@@ -92,6 +92,20 @@ class AppTheme {
         foregroundColor: t.textPrimary,
         titleTextStyle: text(size: 18, weight: 700, color: t.textPrimary),
       ),
+      // Modals float over arbitrary content, so they must be OPAQUE — the
+      // translucent glass tokens (surface/surfaceStrong) are only readable on
+      // top of the solid page background. Sheets that draw their own container
+      // still pass backgroundColor: Colors.transparent explicitly.
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: t.surfaceSheet,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: t.surfaceSheet,
+        showDragHandle: true,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: t.surfaceSheet,
+        surfaceTintColor: Colors.transparent,
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(52),
