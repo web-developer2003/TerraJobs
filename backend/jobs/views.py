@@ -42,19 +42,48 @@ def _worker_profile_or_403(request):
 
 _TRUTHY = {"1", "true", "yes", "on"}
 
+# Largest integer any supported backend will accept in an id column. `int()`
+# happily parses bigger values, but handing one to the DB raises OverflowError
+# ("Python int too large to convert to SQLite INTEGER") -> 500.
+_PK_MAX = 2 ** 63 - 1
 
-def _parse_int(value):
+# Widest magnitude the estimated_budget column can hold
+# (max_digits=12, decimal_places=2 -> 10 integer digits).
+_BUDGET_MAX = Decimal("9999999999.99")
+
+
+def _parse_int(value, *, minimum=None, maximum=None):
+    """Parse an int, returning None for anything unusable or out of bounds."""
     try:
-        return int(value)
+        parsed = int(value)
     except (TypeError, ValueError):
         return None
+    if minimum is not None and parsed < minimum:
+        return None
+    if maximum is not None and parsed > maximum:
+        return None
+    return parsed
 
 
 def _parse_decimal(value):
     try:
-        return Decimal(str(value))
+        parsed = Decimal(str(value))
     except (TypeError, ValueError, InvalidOperation):
         return None
+    # NaN / sNaN / +-Infinity parse cleanly here but are rejected further down
+    # by DecimalField.to_python with an unhandled ValidationError -> 500.
+    if not parsed.is_finite():
+        return None
+    # Finite-but-absurd bounds (1e30, 1e999999) are clamped rather than
+    # dropped: dropping would flip a "budget >= 1e30" filter into "no filter"
+    # and return everything, and passing them through explodes with
+    # decimal.InvalidOperation when the backend quantizes the value to the
+    # column's precision (every backend except sqlite).
+    if parsed > _BUDGET_MAX:
+        return _BUDGET_MAX
+    if parsed < -_BUDGET_MAX:
+        return -_BUDGET_MAX
+    return parsed
 
 
 def _is_truthy(value):
@@ -101,6 +130,11 @@ class JobViewSet(viewsets.ModelViewSet):
         # application. Ignored for non-workers (falls through to normal feed).
         if _is_truthy(params.get("offered_to_me")) and user.is_worker:
             return qs.filter(
+                # Only offers the worker can still act on: accept_offer ->
+                # attach_worker refuses anything that is not POSTED, and
+                # cancelling a job leaves its OFFERED applications behind, so
+                # without this the tab lists dead offers.
+                status=JobStatus.POSTED,
                 applications__worker__user=user,
                 applications__status=JobApplication.Status.OFFERED,
             ).distinct()
@@ -121,8 +155,12 @@ class JobViewSet(viewsets.ModelViewSet):
         # Default feed: open postings, newest first, with optional filters.
         if self.action == "list":
             qs = qs.filter(status=JobStatus.POSTED)
-            if params.get("category"):
-                qs = qs.filter(category_id=params["category"])
+            # Same defensive parsing as the other feed filters: a non-numeric
+            # (or absurd) category id must be ignored, not 500.
+            category = _parse_int(
+                params.get("category"), minimum=1, maximum=_PK_MAX)
+            if category is not None:
+                qs = qs.filter(category_id=category)
             if params.get("city"):
                 qs = qs.filter(city__iexact=params["city"])
 

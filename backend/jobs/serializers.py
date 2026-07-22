@@ -155,3 +155,15 @@ class JobCreateSerializer(serializers.ModelSerializer):
         if value < 1:
             raise serializers.ValidationError("A job must be at least one day.")
         return value
+
+    def validate_estimated_budget(self, value):
+        """Budget is money the hirer expects to pay — never negative.
+
+        Zero stays legal (a hirer may genuinely mean "free / favour"), and the
+        upper bound is already enforced by the model field's
+        max_digits=12/decimal_places=2, which DRF mirrors onto this field.
+        """
+        if value is not None and value < 0:
+            raise serializers.ValidationError(
+                "Estimated budget cannot be negative.")
+        return value

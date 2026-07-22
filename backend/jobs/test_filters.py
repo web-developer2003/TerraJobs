@@ -69,6 +69,42 @@ class EstimatedBudgetFieldTests(APITestCase):
         self.assertIsNone(job.estimated_budget)
         self.assertIsNone(resp.json()["estimated_budget"])
 
+    def _post(self, **extra):
+        self.client.force_authenticate(self.hirer_user)
+        payload = {
+            "title": "Budget check",
+            "category_id": self.category.pk,
+            "city": "Tashkent",
+            "days": 1,
+        }
+        payload.update(extra)
+        return self.client.post(self.list_url, payload, format="json")
+
+    def test_negative_estimated_budget_is_rejected(self):
+        resp = self._post(estimated_budget="-1")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("estimated_budget", resp.json())
+        self.assertFalse(Job.objects.filter(title="Budget check").exists())
+
+    def test_zero_estimated_budget_is_accepted(self):
+        resp = self._post(estimated_budget="0")
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(
+            Job.objects.get(pk=resp.json()["id"]).estimated_budget, D("0.00"))
+
+    def test_normal_estimated_budget_is_accepted(self):
+        resp = self._post(estimated_budget="250000.50")
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(
+            Job.objects.get(pk=resp.json()["id"]).estimated_budget,
+            D("250000.50"))
+
+    def test_absurdly_large_estimated_budget_is_rejected(self):
+        # max_digits=12 / decimal_places=2 -> at most 10 integer digits.
+        resp = self._post(estimated_budget="99999999999999999")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("estimated_budget", resp.json())
+
     def test_post_job_service_defaults_budget_to_none(self):
         job = job_services.post_job(
             hirer=self.hirer, category=self.category, title="No budget",
@@ -191,6 +227,54 @@ class FeedFilterTests(APITestCase):
         # Bad bounds ignored -> all POSTED jobs (incl. null-budget) returned.
         self.assertIn(self.no_budget.pk, _ids(resp))
 
+    def test_non_finite_price_params_are_ignored_not_500(self):
+        # Decimal() parses these happily; the DB layer does not.
+        for param, value in [
+            ("min_price", "nan"), ("min_price", "Infinity"),
+            ("min_price", "snan"), ("max_price", "-inf"),
+            ("max_price", "NaN"), ("max_price", "-Infinity"),
+        ]:
+            with self.subTest(param=param, value=value):
+                resp = self.client.get(self.list_url, {param: value})
+                self.assertEqual(resp.status_code, 200)
+                # Filter ignored entirely -> even null-budget rows survive.
+                self.assertIn(self.no_budget.pk, _ids(resp))
+
+    def test_absurd_price_bounds_are_clamped_not_500(self):
+        # Beyond anything estimated_budget can hold; must not blow up and must
+        # keep the filter's meaning.
+        resp = self.client.get(self.list_url, {"min_price": "1e999999"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(_ids(resp), [])
+        resp = self.client.get(self.list_url, {"max_price": "1e30"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            set(_ids(resp)), {self.cheap.pk, self.mid.pk, self.pricey.pk})
+
+    def test_bad_category_param_is_ignored_not_500(self):
+        for value in ["abc", "1.5", "", "9999999999999999999999", "-3"]:
+            with self.subTest(value=value):
+                resp = self.client.get(self.list_url, {"category": value})
+                self.assertEqual(resp.status_code, 200)
+                # Unparseable -> filter skipped -> the whole open feed.
+                self.assertIn(self.no_budget.pk, _ids(resp))
+
+    def test_valid_category_still_filters(self):
+        other = self._job("Other cat", days=1, budget=D("200000"),
+                          category=self.other_category)
+        resp = self.client.get(self.list_url, {"category": self.other_category.pk})
+        self.assertEqual(set(_ids(resp)), {other.pk})
+
+    def test_hostile_city_and_search_params_do_not_500(self):
+        for param, value in [
+            ("city", "'; DROP TABLE jobs_job;--"), ("city", "%"),
+            ("search", "'; DROP TABLE jobs_job;--"), ("search", "%_"),
+            ("status", "posted"), ("status", ",,,"),
+        ]:
+            with self.subTest(param=param, value=value):
+                resp = self.client.get(self.list_url, {param: value})
+                self.assertEqual(resp.status_code, 200)
+
 
 class MineStatusFilterTests(APITestCase):
     def setUp(self):
@@ -305,6 +389,31 @@ class OfferedToMeTests(APITestCase):
             job=self.others_offer, worker=self.other_worker,
             status=JobApplication.Status.OFFERED)
 
+        # --- stale offers: the OFFERED row survives, the job does not ---
+        # cancel_job never touches the applications, so a cancelled job keeps
+        # an OFFERED row the worker can no longer accept.
+        self.cancelled = self._job("Cancelled after the offer")
+        JobApplication.objects.create(
+            job=self.cancelled, worker=self.worker,
+            status=JobApplication.Status.OFFERED)
+        Job.objects.filter(pk=self.cancelled.pk).update(
+            status=JobStatus.CANCELLED)
+
+        # Job taken by somebody else while our offer was still open.
+        self.taken = self._job("Attached to somebody else")
+        JobApplication.objects.create(
+            job=self.taken, worker=self.worker,
+            status=JobApplication.Status.OFFERED)
+        Job.objects.filter(pk=self.taken.pk).update(
+            status=JobStatus.ATTACHED, worker=self.other_worker)
+
+        self.finished = self._job("Already completed")
+        JobApplication.objects.create(
+            job=self.finished, worker=self.worker,
+            status=JobApplication.Status.OFFERED)
+        Job.objects.filter(pk=self.finished.pk).update(
+            status=JobStatus.COMPLETED, worker=self.other_worker)
+
     def _job(self, title):
         return job_services.post_job(
             hirer=self.hirer, category=self.category, title=title,
@@ -315,7 +424,28 @@ class OfferedToMeTests(APITestCase):
         self.client.force_authenticate(self.worker_user)
         resp = self.client.get(self.list_url, {"offered_to_me": "1"})
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(set(_ids(resp)), {self.offered.pk})
+        ids = _ids(resp)
+        self.assertEqual(set(ids), {self.offered.pk})
+        # scoped to me...
+        self.assertNotIn(self.others_offer.pk, ids)
+        # ...to an *open* offer (not a bare application)...
+        self.assertNotIn(self.applied.pk, ids)
+        # ...and to a job that is still acceptable. A stale OFFERED row on a
+        # cancelled / taken / finished job must not surface in the tab.
+        self.assertNotIn(self.cancelled.pk, ids)
+        self.assertNotIn(self.taken.pk, ids)
+        self.assertNotIn(self.finished.pk, ids)
+
+    def test_stale_offers_shown_by_the_tab_would_be_unacceptable(self):
+        """The tab's exclusions match what accept_offer actually allows."""
+        self.client.force_authenticate(self.worker_user)
+        for job in (self.cancelled, self.taken, self.finished):
+            with self.subTest(job=job.title):
+                resp = self.client.post(
+                    reverse("job-accept-offer", args=[job.pk]), {},
+                    format="json")
+                self.assertGreaterEqual(resp.status_code, 400)
+                self.assertLess(resp.status_code, 500)
 
     def test_offered_to_me_truthy_values(self):
         self.client.force_authenticate(self.worker_user)
