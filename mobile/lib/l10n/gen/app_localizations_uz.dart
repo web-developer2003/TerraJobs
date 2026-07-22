@@ -852,6 +852,82 @@ class AppLocalizationsUz extends AppLocalizations {
   String get settingsFooter => 'Sozlamalar qurilmada saqlanadi.';
 
   @override
+  String get settingsNotifications => 'Bildirishnomalar';
+
+  @override
+  String get notifChat => 'Chat xabarlari';
+
+  @override
+  String get notifOffers => 'Ish takliflari';
+
+  @override
+  String get notifJobStatus => 'Ish holati yangilanishlari';
+
+  @override
+  String get notifSettingsError =>
+      'Bildirishnoma sozlamalarini yuklab bo\'lmadi';
+
+  @override
+  String get notifSettingsSaveError => 'Sozlamani saqlab bo\'lmadi';
+
+  @override
+  String get notifSettingsFooter =>
+      'O\'chirilgan turdagi bildirishnomalar ilova ichida baribir ko\'rinadi.';
+
+  @override
+  String get profileChangePassword => 'Parolni o\'zgartirish';
+
+  @override
+  String get currentPassword => 'Joriy parol';
+
+  @override
+  String get newPassword => 'Yangi parol';
+
+  @override
+  String get confirmPassword => 'Yangi parolni tasdiqlang';
+
+  @override
+  String get passwordChanged => 'Parol o\'zgartirildi';
+
+  @override
+  String get passwordMismatch => 'Parollar mos kelmadi';
+
+  @override
+  String get passwordTooShort =>
+      'Parol kamida 8 ta belgidan iborat bo\'lishi kerak';
+
+  @override
+  String get passwordWrongCurrent => 'Joriy parol noto\'g\'ri';
+
+  @override
+  String get passwordTooWeak => 'Bu parol juda oddiy. Kuchliroq parol tanlang.';
+
+  @override
+  String get profileChangePhone => 'Telefon raqamini o\'zgartirish';
+
+  @override
+  String get newPhone => 'Yangi telefon raqami';
+
+  @override
+  String get phoneChanged => 'Telefon raqami o\'zgartirildi';
+
+  @override
+  String get phoneInUse => 'Bu telefon raqami allaqachon band';
+
+  @override
+  String get phoneInvalid => 'Telefon raqamini to\'liq kiriting';
+
+  @override
+  String get forgotPassword => 'Parolni unutdingizmi?';
+
+  @override
+  String get forgotPasswordSmsSoon =>
+      'Parolni tiklash uchun SMS orqali tasdiqlash kerak, lekin u hali yoqilmagan. Hozircha parolni tiklash uchun Handsman jamoasiga murojaat qiling.';
+
+  @override
+  String get commonOk => 'Yaxshi';
+
+  @override
   String get notificationsTitle => 'Bildirishnomalar';
 
   @override

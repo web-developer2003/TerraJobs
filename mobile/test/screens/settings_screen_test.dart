@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:handsman/l10n/gen/app_localizations.dart';
+import 'package:handsman/providers/auth_provider.dart';
 import 'package:handsman/providers/locale_provider.dart';
 import 'package:handsman/providers/theme_provider.dart';
 import 'package:handsman/screens/settings_screen.dart';
@@ -68,6 +69,11 @@ Widget _wrap({FakeThemeProvider? theme, FakeLocaleProvider? locale}) {
           value: theme ?? FakeThemeProvider()),
       ChangeNotifierProvider<LocaleProvider>.value(
           value: locale ?? FakeLocaleProvider()),
+      // The Notifications section reads the session ApiClient off AuthProvider
+      // (Phase F #6). The stub client answers /me/notification-settings/ with
+      // all-true defaults.
+      ChangeNotifierProvider<AuthProvider>(
+          create: (_) => AuthProvider(fakeApiClient(), FakeTokenStore())),
     ],
     child: MaterialApp(
       theme: AppTheme.light(),

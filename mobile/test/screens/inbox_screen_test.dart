@@ -65,6 +65,9 @@ class _FakeAuth extends ChangeNotifier implements AuthProvider {
   @override Future<void> updateMe({String? firstName, String? lastName}) async {}
   @override Future<void> uploadAvatar(XFile image) async {}
   @override Future<void> removeAvatar() async {}
+  @override Future<void> changePassword(
+      {required String currentPassword, required String newPassword}) async {}
+  @override Future<void> updatePhone({required String phone}) async {}
   @override Future<void> logout() async {}
 }
 

@@ -847,6 +847,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsFooter => 'Preferences are saved on this device.';
 
   @override
+  String get settingsNotifications => 'Notifications';
+
+  @override
+  String get notifChat => 'Chat messages';
+
+  @override
+  String get notifOffers => 'Job offers';
+
+  @override
+  String get notifJobStatus => 'Job status updates';
+
+  @override
+  String get notifSettingsError => 'Could not load notification settings';
+
+  @override
+  String get notifSettingsSaveError => 'Could not save the setting';
+
+  @override
+  String get notifSettingsFooter =>
+      'Muted categories still appear in your in-app notifications.';
+
+  @override
+  String get profileChangePassword => 'Change password';
+
+  @override
+  String get currentPassword => 'Current password';
+
+  @override
+  String get newPassword => 'New password';
+
+  @override
+  String get confirmPassword => 'Confirm new password';
+
+  @override
+  String get passwordChanged => 'Password changed';
+
+  @override
+  String get passwordMismatch => 'The passwords do not match';
+
+  @override
+  String get passwordTooShort => 'The password must be at least 8 characters';
+
+  @override
+  String get passwordWrongCurrent => 'The current password is incorrect';
+
+  @override
+  String get passwordTooWeak =>
+      'This password is too simple. Pick a stronger one.';
+
+  @override
+  String get profileChangePhone => 'Change phone number';
+
+  @override
+  String get newPhone => 'New phone number';
+
+  @override
+  String get phoneChanged => 'Phone number changed';
+
+  @override
+  String get phoneInUse => 'This phone number is already in use';
+
+  @override
+  String get phoneInvalid => 'Enter a full phone number';
+
+  @override
+  String get forgotPassword => 'Forgot password?';
+
+  @override
+  String get forgotPasswordSmsSoon =>
+      'Password reset needs SMS verification, which is not enabled yet. Please ask the Handsman team to reset your password for now.';
+
+  @override
+  String get commonOk => 'OK';
+
+  @override
   String get notificationsTitle => 'Notifications';
 
   @override

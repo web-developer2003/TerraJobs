@@ -112,6 +112,27 @@ class _LoginScreenState extends State<LoginScreen>
     }
   }
 
+  /// Password reset needs SMS verification, which is not wired yet. This
+  /// dialog states that plainly — it never claims a reset was sent and never
+  /// touches the network.
+  void _showForgotPassword(BuildContext context, AppLocalizations t) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(20))),
+        title: Text(t.forgotPassword),
+        content: Text(t.forgotPasswordSmsSoon),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(t.commonOk),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -201,7 +222,20 @@ class _LoginScreenState extends State<LoginScreen>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
+                    // Honestly gated: there is no reset flow until an SMS
+                    // provider is wired (plan contract #7). No OTP is sent,
+                    // no request is made — the dialog says exactly that.
+                    TextButton(
+                      onPressed: () => _showForgotPassword(context, t),
+                      child: Text(
+                        t.forgotPassword,
+                        style: AppTheme.text(
+                            size: 14,
+                            weight: 500,
+                            color: tokens.textSecondary),
+                      ),
+                    ),
                     TextButton(
                       onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(

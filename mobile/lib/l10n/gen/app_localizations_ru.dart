@@ -858,6 +858,81 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsFooter => 'Настройки сохраняются на этом устройстве.';
 
   @override
+  String get settingsNotifications => 'Уведомления';
+
+  @override
+  String get notifChat => 'Сообщения в чате';
+
+  @override
+  String get notifOffers => 'Предложения работы';
+
+  @override
+  String get notifJobStatus => 'Обновления статуса работы';
+
+  @override
+  String get notifSettingsError => 'Не удалось загрузить настройки уведомлений';
+
+  @override
+  String get notifSettingsSaveError => 'Не удалось сохранить настройку';
+
+  @override
+  String get notifSettingsFooter =>
+      'Отключённые категории всё равно видны в уведомлениях внутри приложения.';
+
+  @override
+  String get profileChangePassword => 'Сменить пароль';
+
+  @override
+  String get currentPassword => 'Текущий пароль';
+
+  @override
+  String get newPassword => 'Новый пароль';
+
+  @override
+  String get confirmPassword => 'Подтвердите новый пароль';
+
+  @override
+  String get passwordChanged => 'Пароль изменён';
+
+  @override
+  String get passwordMismatch => 'Пароли не совпадают';
+
+  @override
+  String get passwordTooShort => 'Пароль должен содержать не менее 8 символов';
+
+  @override
+  String get passwordWrongCurrent => 'Текущий пароль неверен';
+
+  @override
+  String get passwordTooWeak =>
+      'Этот пароль слишком простой. Выберите более надёжный.';
+
+  @override
+  String get profileChangePhone => 'Сменить номер телефона';
+
+  @override
+  String get newPhone => 'Новый номер телефона';
+
+  @override
+  String get phoneChanged => 'Номер телефона изменён';
+
+  @override
+  String get phoneInUse => 'Этот номер телефона уже используется';
+
+  @override
+  String get phoneInvalid => 'Введите номер телефона полностью';
+
+  @override
+  String get forgotPassword => 'Забыли пароль?';
+
+  @override
+  String get forgotPasswordSmsSoon =>
+      'Для восстановления пароля нужна проверка по SMS, а она пока не подключена. Сейчас обратитесь в команду Handsman, чтобы сбросить пароль.';
+
+  @override
+  String get commonOk => 'ОК';
+
+  @override
   String get notificationsTitle => 'Уведомления';
 
   @override

@@ -137,6 +137,14 @@ Widget _wrap(FakeAuthProvider auth, {Locale locale = const Locale('uz')}) {
   );
 }
 
+/// The profile list grew past one viewport in Phase F (change phone / change
+/// password entries), so the log-out button at the bottom has to be scrolled
+/// into the lazily-built sliver before it can be found or tapped.
+Future<void> _scrollToLogOut(WidgetTester tester) async {
+  await tester.drag(find.byType(ListView), const Offset(0, -400));
+  await tester.pump();
+}
+
 void main() {
   setUp(() {
     AppBanners.resetForTest();
@@ -204,6 +212,7 @@ void main() {
     await tester.pump();
 
     final loc = AppLocalizations.of(tester.element(find.byType(ProfileScreen)));
+    await _scrollToLogOut(tester);
     await tester.tap(find.text(loc.profileLogOut));
     await tester.pump();
 
@@ -223,6 +232,7 @@ void main() {
     await tester.pump();
 
     final loc = AppLocalizations.of(tester.element(find.byType(ProfileScreen)));
+    await _scrollToLogOut(tester);
     await tester.tap(find.text(loc.profileLogOut));
     await tester.pump();
     // profileLogOutConfirmAction may share copy with profileLogOut in some
@@ -328,6 +338,7 @@ void main() {
       final loc =
           AppLocalizations.of(tester.element(find.byType(ProfileScreen)));
       expect(find.text(loc.profileTitle), findsOneWidget);
+      await _scrollToLogOut(tester);
       expect(find.text(loc.profileLogOut), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

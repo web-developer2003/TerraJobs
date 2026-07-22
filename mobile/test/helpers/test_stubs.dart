@@ -30,7 +30,11 @@ class _StubHttpClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     // Wallet endpoint expects a Map object; list endpoints expect an array.
     final path = request.url.path;
-    final jsonBody = path.endsWith('/wallet/') ? '{}' : '[]';
+    final jsonBody = path.endsWith('/notification-settings/')
+        ? '{"chat":true,"offers":true,"job_status":true}'
+        : path.endsWith('/wallet/')
+            ? '{}'
+            : '[]';
     final body = utf8.encode(jsonBody);
     return http.StreamedResponse(Stream.value(body), 200);
   }

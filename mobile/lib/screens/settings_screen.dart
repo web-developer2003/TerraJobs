@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api_exception.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../providers/auth_provider.dart';
 import '../providers/locale_provider.dart';
+import '../providers/notification_settings_provider.dart';
 import '../providers/theme_provider.dart';
+import '../ui/components/app_banner.dart';
 import '../ui/motion.dart';
 import '../ui/tokens.dart';
 
@@ -48,6 +52,10 @@ class SettingsScreen extends StatelessWidget {
               _Opt('en', t.settingsLangEn, Icons.translate_outlined),
             ],
           ),
+          const SizedBox(height: 8),
+          // ── Notifications (Phase F #6) ───────────────────────────────
+          _SectionHeader(label: t.settingsNotifications),
+          const NotificationSettingsSection(),
           const SizedBox(height: 24),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -84,6 +92,141 @@ class _SectionHeader extends StatelessWidget {
           letterSpacing: 0.8,
           color: tok.primary,
         ),
+      ),
+    );
+  }
+}
+
+/// Per-category push switches (contract #5).
+///
+/// Owns a **screen-scoped** [NotificationSettingsProvider] built from the
+/// session's ApiClient — nothing is registered app-globally, so the GET only
+/// ever fires when this section is on screen. Toggles are optimistic and
+/// revert (with a banner) if the PATCH fails.
+class NotificationSettingsSection extends StatefulWidget {
+  const NotificationSettingsSection({super.key});
+
+  @override
+  State<NotificationSettingsSection> createState() =>
+      _NotificationSettingsSectionState();
+}
+
+class _NotificationSettingsSectionState
+    extends State<NotificationSettingsSection> {
+  late final NotificationSettingsProvider _prefs;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefs = NotificationSettingsProvider(context.read<AuthProvider>().api);
+    _prefs.load();
+  }
+
+  @override
+  void dispose() {
+    _prefs.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle(String key, bool value) async {
+    final t = AppLocalizations.of(context);
+    try {
+      await _prefs.setKey(key, value);
+    } on NetworkException {
+      AppBanners.show(title: t.loginNetworkError);
+    } on ApiTimeoutException {
+      AppBanners.show(title: t.loginTimeoutError);
+    } catch (_) {
+      AppBanners.show(title: t.notifSettingsSaveError);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final tok = AppTokens.of(context);
+    final theme = Theme.of(context);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: tok.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tok.border),
+      ),
+      child: ListenableBuilder(
+        listenable: _prefs,
+        builder: (context, _) {
+          if (_prefs.loading) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            );
+          }
+          if (_prefs.error != null) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(t.notifSettingsError,
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: tok.textSecondary)),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _prefs.load,
+                    child: Text(t.commonRetry),
+                  ),
+                ],
+              ),
+            );
+          }
+          // The tiles need a Material *below* the decorated container so
+          // their ink/overlay is painted where it is visible.
+          return Material(
+            type: MaterialType.transparency,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  value: _prefs.chat,
+                  title: Text(t.notifChat),
+                  secondary: Icon(Icons.chat_bubble_outline,
+                      size: 20, color: tok.textSecondary),
+                  onChanged: (v) => _toggle('chat', v),
+                ),
+                SwitchListTile(
+                  value: _prefs.offers,
+                  title: Text(t.notifOffers),
+                  secondary: Icon(Icons.local_offer_outlined,
+                      size: 20, color: tok.textSecondary),
+                  onChanged: (v) => _toggle('offers', v),
+                ),
+                SwitchListTile(
+                  value: _prefs.jobStatus,
+                  title: Text(t.notifJobStatus),
+                  secondary: Icon(Icons.work_history_outlined,
+                      size: 20, color: tok.textSecondary),
+                  onChanged: (v) => _toggle('job_status', v),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Text(
+                    t.notifSettingsFooter,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: tok.textMuted),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

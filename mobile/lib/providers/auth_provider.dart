@@ -7,6 +7,17 @@ import '../core/api_client.dart';
 import '../core/token_store.dart';
 import '../models/user.dart';
 
+/// The requested phone number already belongs to another account.
+///
+/// ApiException is a sealed hierarchy owned by api_exception.dart, so this
+/// domain-level failure is a plain Exception rather than a subtype of it.
+class PhoneInUseException implements Exception {
+  const PhoneInUseException();
+
+  @override
+  String toString() => 'PhoneInUseException: phone already in use';
+}
+
 class AuthProvider extends ChangeNotifier {
   AuthProvider(this.api, this.tokens) {
     _authFailSub = api.authFailures.listen((_) => _onSessionDead());
@@ -92,6 +103,50 @@ class AuthProvider extends ChangeNotifier {
     final data = await api.patch('/me/', body: body);
     if (data is Map<String, dynamic>) user = AppUser.fromJson(data);
     notifyListeners();
+  }
+
+  /// Change the current user's password from inside the session
+  /// (contract #6). The backend does NOT invalidate the existing JWTs, so no
+  /// re-login is needed. Errors propagate untouched — the UI maps the 400s
+  /// (wrong current password / weak new password) to localized copy.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await api.post('/me/change-password/', body: {
+      'current_password': currentPassword,
+      'new_password': newPassword,
+    });
+  }
+
+  /// Change the current user's phone number (contract #7). `phone` is unique
+  /// server-side, so a collision comes back as a DRF 400 on the `phone`
+  /// field — that one case is remapped to [PhoneInUseException] so the UI can
+  /// show a specific message without parsing English server strings.
+  Future<void> updatePhone({required String phone}) async {
+    try {
+      final data = await api.patch('/me/', body: {'phone': phone});
+      final current = user;
+      if (data is Map<String, dynamic>) {
+        user = AppUser.fromJson(data);
+      } else if (current != null) {
+        // Defensive: a 204-style response still has to move the UI forward.
+        user = AppUser(
+          id: current.id,
+          phone: phone,
+          role: current.role,
+          firstName: current.firstName,
+          lastName: current.lastName,
+          avatarUrl: current.avatarUrl,
+          workerProfile: current.workerProfile,
+          hirerProfile: current.hirerProfile,
+        );
+      }
+      notifyListeners();
+    } on ValidationException catch (e) {
+      if (e.fieldErrors.containsKey('phone')) throw const PhoneInUseException();
+      rethrow;
+    }
   }
 
   /// Upload a new profile avatar (multipart, field name `image`). The backend

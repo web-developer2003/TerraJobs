@@ -223,4 +223,131 @@ void main() {
       expect(auth.user!.avatarUrl, isNull);
     });
   });
+
+  // ── Phase F, Task GM-B: change password + change phone ─────────────────
+  group('changePassword (POST /me/change-password/)', () {
+    test('posts current_password + new_password to the right endpoint',
+        () async {
+      http.Request? seen;
+      final tokens = FakeTokenStore()..accessToken = 'a';
+      final api = ApiClient(tokens, client: MockClient((request) async {
+        seen = request;
+        return http.Response(jsonEncode({'detail': 'Password changed.'}), 200);
+      }));
+      final auth = AuthProvider(api, tokens)..user = _user();
+
+      await auth.changePassword(
+          currentPassword: 'old-pass-1', newPassword: 'new-pass-2');
+
+      expect(seen!.method, 'POST');
+      expect(seen!.url.path, '/api/me/change-password/');
+      expect(jsonDecode(seen!.body), {
+        'current_password': 'old-pass-1',
+        'new_password': 'new-pass-2',
+      });
+    });
+
+    test('a wrong current password surfaces the 400 detail to the UI',
+        () async {
+      final tokens = FakeTokenStore()..accessToken = 'a';
+      final api = ApiClient(tokens, client: MockClient((_) async {
+        return http.Response(
+            jsonEncode({'detail': 'Current password is incorrect.'}), 400);
+      }));
+      final auth = AuthProvider(api, tokens)..user = _user();
+
+      await expectLater(
+        auth.changePassword(currentPassword: 'wrong', newPassword: 'whatever1'),
+        throwsA(isA<ApiRequestException>()
+            .having((e) => e.statusCode, 'statusCode', 400)),
+      );
+    });
+
+    test('a weak new password surfaces the field error', () async {
+      final tokens = FakeTokenStore()..accessToken = 'a';
+      final api = ApiClient(tokens, client: MockClient((_) async {
+        return http.Response(
+          jsonEncode({
+            'new_password': ['This password is too common.']
+          }),
+          400,
+        );
+      }));
+      final auth = AuthProvider(api, tokens)..user = _user();
+
+      await expectLater(
+        auth.changePassword(currentPassword: 'old', newPassword: 'password'),
+        throwsA(isA<ValidationException>().having(
+            (e) => e.fieldErrors.keys, 'fieldErrors', contains('new_password'))),
+      );
+    });
+  });
+
+  group('updatePhone (PATCH /me/)', () {
+    test('PATCHes /me/ with the phone and adopts the returned user', () async {
+      http.Request? seen;
+      final tokens = FakeTokenStore()..accessToken = 'a';
+      final api = ApiClient(tokens, client: MockClient((request) async {
+        seen = request;
+        return http.Response(
+          jsonEncode({
+            'id': 1,
+            'phone': '+998911112233',
+            'role': 'worker',
+            'first_name': 'T',
+          }),
+          200,
+        );
+      }));
+      final auth = AuthProvider(api, tokens)..user = _user();
+      var notified = false;
+      auth.addListener(() => notified = true);
+
+      await auth.updatePhone(phone: '+998911112233');
+
+      expect(seen!.method, 'PATCH');
+      expect(seen!.url.path, '/api/me/');
+      expect(jsonDecode(seen!.body), {'phone': '+998911112233'});
+      expect(auth.user!.phone, '+998911112233');
+      expect(notified, isTrue);
+    });
+
+    test('a unique collision on `phone` becomes PhoneInUseException', () async {
+      final tokens = FakeTokenStore()..accessToken = 'a';
+      final api = ApiClient(tokens, client: MockClient((_) async {
+        return http.Response(
+          jsonEncode({
+            'phone': ['user with this phone already exists.']
+          }),
+          400,
+        );
+      }));
+      final auth = AuthProvider(api, tokens)..user = _user();
+
+      await expectLater(
+        auth.updatePhone(phone: '+998911112233'),
+        throwsA(isA<PhoneInUseException>()),
+      );
+      // The in-memory user is untouched by a rejected change.
+      expect(auth.user!.phone, '+998900000000');
+    });
+
+    test('a non-phone validation error propagates unchanged', () async {
+      final tokens = FakeTokenStore()..accessToken = 'a';
+      final api = ApiClient(tokens, client: MockClient((_) async {
+        return http.Response(
+          jsonEncode({
+            'non_field_errors': ['nope']
+          }),
+          400,
+        );
+      }));
+      final auth = AuthProvider(api, tokens)..user = _user();
+
+      await expectLater(
+        auth.updatePhone(phone: '+998911112233'),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+  });
 }

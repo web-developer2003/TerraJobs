@@ -1655,6 +1655,150 @@ abstract class AppLocalizations {
   /// **'Preferences are saved on this device.'**
   String get settingsFooter;
 
+  /// Settings section header for per-category push preferences (Phase F #6).
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get settingsNotifications;
+
+  /// No description provided for @notifChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat messages'**
+  String get notifChat;
+
+  /// No description provided for @notifOffers.
+  ///
+  /// In en, this message translates to:
+  /// **'Job offers'**
+  String get notifOffers;
+
+  /// No description provided for @notifJobStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Job status updates'**
+  String get notifJobStatus;
+
+  /// Shown when GET /me/notification-settings/ fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load notification settings'**
+  String get notifSettingsError;
+
+  /// Shown when a PATCH of one category fails and the switch reverts.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the setting'**
+  String get notifSettingsSaveError;
+
+  /// No description provided for @notifSettingsFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Muted categories still appear in your in-app notifications.'**
+  String get notifSettingsFooter;
+
+  /// No description provided for @profileChangePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get profileChangePassword;
+
+  /// No description provided for @currentPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get currentPassword;
+
+  /// No description provided for @newPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get newPassword;
+
+  /// No description provided for @confirmPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm new password'**
+  String get confirmPassword;
+
+  /// No description provided for @passwordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed'**
+  String get passwordChanged;
+
+  /// No description provided for @passwordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The passwords do not match'**
+  String get passwordMismatch;
+
+  /// No description provided for @passwordTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'The password must be at least 8 characters'**
+  String get passwordTooShort;
+
+  /// No description provided for @passwordWrongCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'The current password is incorrect'**
+  String get passwordWrongCurrent;
+
+  /// Backend AUTH_PASSWORD_VALIDATORS rejected the new password.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is too simple. Pick a stronger one.'**
+  String get passwordTooWeak;
+
+  /// No description provided for @profileChangePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Change phone number'**
+  String get profileChangePhone;
+
+  /// No description provided for @newPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'New phone number'**
+  String get newPhone;
+
+  /// No description provided for @phoneChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number changed'**
+  String get phoneChanged;
+
+  /// No description provided for @phoneInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone number is already in use'**
+  String get phoneInUse;
+
+  /// No description provided for @phoneInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a full phone number'**
+  String get phoneInvalid;
+
+  /// No description provided for @forgotPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPassword;
+
+  /// Honest gate: no reset flow exists until an SMS provider is wired (contract #7).
+  ///
+  /// In en, this message translates to:
+  /// **'Password reset needs SMS verification, which is not enabled yet. Please ask the Handsman team to reset your password for now.'**
+  String get forgotPasswordSmsSoon;
+
+  /// Generic acknowledge button label.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get commonOk;
+
   /// No description provided for @notificationsTitle.
   ///
   /// In en, this message translates to:
