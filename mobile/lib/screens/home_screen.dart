@@ -483,26 +483,21 @@ class _OffersTab extends StatefulWidget {
 }
 
 class _OffersTabState extends State<_OffersTab> {
-  StreamSubscription<void>? _resumeSub;
   bool _entered = false;
 
+  // NOTE: this tab does NOT fetch offers or subscribe to `resumed`.
+  // [_HomeScreenState] owns both — it has to, because the Offers badge must be
+  // live before the tab is ever opened — and this tab is built eagerly by the
+  // IndexedStack, so owning them here too meant every mount and every resume
+  // fired the same request twice. Pull-to-refresh and the retry button below
+  // still refetch on demand.
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<JobsProvider>().loadOffers();
-      _resumeSub = context.read<AppLifecycleManager>().resumed.listen((_) {
-        if (mounted) context.read<JobsProvider>().loadOffers();
-      });
       setState(() => _entered = true);
     });
-  }
-
-  @override
-  void dispose() {
-    _resumeSub?.cancel();
-    super.dispose();
   }
 
   @override

@@ -94,6 +94,15 @@ class _ChatScreenState extends State<ChatScreen> {
   late ApiClient _api;
   ChatUnreadProvider? _chatUnread;
   String? _error;
+  /// The conversation actually registered with [ChatUnreadProvider], so
+  /// [dispose] releases exactly what [_init] pinned — never a stale id and
+  /// never nothing (which used to leave `activeConversationId` stuck on a
+  /// dead State, silently suppressing that thread's unread badge).
+  int? _enteredConversationId;
+  /// Set the moment [dispose] runs. `mounted` is the primary guard, but the
+  /// async continuations below can also be scheduled from a completed future
+  /// after the element is gone, so the socket paths check this too.
+  bool _disposed = false;
 
   @override
   void initState() {
@@ -135,19 +144,27 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       // 2. Load history.
       final data = await _api.get('/conversations/$_conversationId/messages/');
+      // The user can back out at any point during the two awaits above. Once
+      // that happens dispose() has already run and can no longer undo
+      // anything this continuation does, so it must stop here: otherwise it
+      // pinned `activeConversationId` on a dead State (suppressing that
+      // conversation's badge until it was reopened) and opened a websocket
+      // nothing would ever close — an orphan socket that keeps the user in
+      // the `chat_<id>` group, so the server marks incoming messages read and
+      // emits false ✓✓ receipts to the sender.
+      if (!mounted || _disposed) return;
       final results = data is Map ? (data['results'] ?? []) : data;
-      if (mounted) {
-        setState(() {
-          _messages.clear();
-          _seenIds.clear();
-          for (final raw in results as List) {
-            _appendMessage(Message.fromJson(raw));
-          }
-        });
-      }
+      setState(() {
+        _messages.clear();
+        _seenIds.clear();
+        for (final raw in results as List) {
+          _appendMessage(Message.fromJson(raw));
+        }
+      });
       // While this thread is on screen its incoming messages must not inflate
       // the nav badge (the user is reading them).
       if (_conversationId != null) {
+        _enteredConversationId = _conversationId;
         _chatUnread?.enterConversation(_conversationId!);
       }
       _connectSocket();
@@ -160,6 +177,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _connectSocket() {
+    if (_disposed || !mounted) return;
     final token = _api.tokens.accessToken;
     final url = '${AppConfig.wsBase}/ws/chat/$_conversationId/?token=$token';
     final uri = Uri.parse(url);
@@ -176,6 +194,9 @@ class _ChatScreenState extends State<ChatScreen> {
   ///  * `{"type":"messages_read", "message_ids":[...], "read_at":...}` —
   ///    the read receipt that flips the sender's ticks to ✓✓.
   void _onSocketFrame(dynamic event) {
+    // A frame can still be delivered between dispose() and the subscription
+    // cancel landing — setState() after unmount throws.
+    if (_disposed || !mounted) return;
     final decoded = jsonDecode(event as String);
     if (decoded is! Map) return;
     final data = Map<String, dynamic>.from(decoded);
@@ -219,6 +240,7 @@ class _ChatScreenState extends State<ChatScreen> {
       // REST fallback if the socket is down.
       final m = await _api
           .post('/conversations/$_conversationId/messages/', body: {'text': text});
+      if (!mounted || _disposed) return;
       setState(() => _appendMessage(Message.fromJson(m)));
       _jumpToBottom();
     }
@@ -234,8 +256,15 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
-    if (_conversationId != null) {
-      _chatUnread?.leaveConversation(_conversationId!);
+    _disposed = true;
+    // Release only what _init actually pinned. `_conversationId` alone is not
+    // a safe proxy: it can be set while the history GET is still in flight
+    // (nothing entered yet), and it can be null when the resolve is still
+    // pending (in which case there is nothing to leave).
+    final entered = _enteredConversationId;
+    if (entered != null) {
+      _enteredConversationId = null;
+      _chatUnread?.leaveConversation(entered);
     }
     _channelSub?.cancel();
     _channel?.sink.close();

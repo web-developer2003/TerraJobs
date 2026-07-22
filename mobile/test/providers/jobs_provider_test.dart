@@ -136,6 +136,66 @@ void main() {
     expect(client.lastQuery['status'], 'attached,in_progress,proof_uploaded');
   });
 
+  // ── Offer accept/decline must not drop the active-tab status chip ───────
+  //
+  // _refreshWorkerOfferLists() used to call loadMyJobsActive('worker') with no
+  // status: it re-fetched ALL active statuses (wrong rows on screen) and — far
+  // worse — loadMyJobsActive stores whatever it was called with, so the
+  // remembered `status` was clobbered and every LATER realtime refresh dropped
+  // the user's chip too.
+  group('accept/decline offer refresh', () {
+    test('acceptOffer re-issues the remembered active status', () async {
+      await jobs.loadMyJobsActive('worker', status: 'in_progress');
+      client.gets.clear();
+
+      await jobs.acceptOffer(1);
+
+      final active =
+          client.gets.where((u) => u.queryParameters.containsKey('mine'));
+      expect(active, hasLength(1));
+      expect(active.single.queryParameters['status'], 'in_progress',
+          reason: "the user's status chip survives accepting an offer");
+      expect(
+        client.gets.any((u) => u.queryParameters['offered_to_me'] == '1'),
+        isTrue,
+        reason: 'the offers list is refreshed too',
+      );
+    });
+
+    test('declineOffer re-issues the remembered active status', () async {
+      await jobs.loadMyJobsActive('worker', status: 'attached');
+      client.gets.clear();
+
+      await jobs.declineOffer(1);
+
+      final active =
+          client.gets.where((u) => u.queryParameters.containsKey('mine'));
+      expect(active, hasLength(1));
+      expect(active.single.queryParameters['status'], 'attached');
+    });
+
+    test('a realtime refresh AFTER a decline still carries the status',
+        () async {
+      final events = StreamController<RealtimeEvent>.broadcast();
+      addTearDown(events.close);
+      await jobs.loadMyJobsActive('worker', status: 'proof_uploaded');
+      await jobs.declineOffer(1);
+      client.gets.clear();
+
+      jobs.bindRealtime(events.stream,
+          debounce: const Duration(milliseconds: 10));
+      events.add(RealtimeEvent.fromJson(
+          {'type': 'notification', 'event': 'day_confirmed', 'job_id': 1}));
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      final active =
+          client.gets.where((u) => u.queryParameters.containsKey('mine'));
+      expect(active, isNotEmpty);
+      expect(active.first.queryParameters['status'], 'proof_uploaded',
+          reason: 'the decline must not have clobbered the remembered status');
+    });
+  });
+
   // ── G2: realtime auto-refresh ──────────────────────────────────────────
   group('bindRealtime (Task G2)', () {
     RealtimeEvent note(String event) =>

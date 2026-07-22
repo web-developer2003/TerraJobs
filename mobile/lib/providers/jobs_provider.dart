@@ -280,7 +280,15 @@ class JobsProvider extends ChangeNotifier {
   }
 
   Future<void> _refreshWorkerOfferLists() async {
-    await Future.wait([loadOffers(), loadMyJobsActive('worker')]);
+    // Re-issue the REMEMBERED status, exactly like every other refresh path
+    // (refreshLoadedLists). Passing nothing here didn't just show the wrong
+    // rows once — loadMyJobsActive also stores the status it was called with,
+    // so a bare call clobbered `_lastActiveStatus` and every later realtime
+    // refresh silently dropped the user's chip too.
+    await Future.wait([
+      loadOffers(),
+      loadMyJobsActive('worker', status: _lastActiveStatus),
+    ]);
   }
 
   // --- Worker history (used by hirers reviewing applicants) ---------

@@ -247,6 +247,31 @@ void main() {
       });
     });
 
+    test('stores the fresh token pair the server returns', () async {
+      // The server blacklists every outstanding refresh token on a password
+      // change and returns a new pair. Dropping it would leave this device
+      // holding a revoked token and silently log the user out within an hour.
+      final tokens = FakeTokenStore()
+        ..accessToken = 'old-access'
+        ..refreshToken = 'old-refresh';
+      final api = ApiClient(tokens, client: MockClient((request) async {
+        return http.Response(
+            jsonEncode({
+              'detail': 'Password changed.',
+              'access': 'fresh-access',
+              'refresh': 'fresh-refresh',
+            }),
+            200);
+      }));
+      final auth = AuthProvider(api, tokens)..user = _user();
+
+      await auth.changePassword(
+          currentPassword: 'old-pass-1', newPassword: 'new-pass-2');
+
+      expect(tokens.accessToken, 'fresh-access');
+      expect(tokens.refreshToken, 'fresh-refresh');
+    });
+
     test('a wrong current password surfaces the 400 detail to the UI',
         () async {
       final tokens = FakeTokenStore()..accessToken = 'a';

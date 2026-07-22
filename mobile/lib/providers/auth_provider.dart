@@ -113,10 +113,20 @@ class AuthProvider extends ChangeNotifier {
     required String currentPassword,
     required String newPassword,
   }) async {
-    await api.post('/me/change-password/', body: {
+    final data = await api.post('/me/change-password/', body: {
       'current_password': currentPassword,
       'new_password': newPassword,
     });
+    // The server revokes every outstanding refresh token on a password change
+    // (so a stolen one can't outlive it) and hands back a fresh pair for the
+    // caller. Storing it is NOT optional: keeping the old refresh token would
+    // silently log this device out as soon as the access token expires.
+    if (data is Map && data['access'] != null && data['refresh'] != null) {
+      await tokens.save(
+        access: '${data['access']}',
+        refresh: '${data['refresh']}',
+      );
+    }
   }
 
   /// Change the current user's phone number (contract #7). `phone` is unique

@@ -532,13 +532,141 @@ void main() {
       expect(chatUnread.activeConversationId, isNull);
     });
   });
+
+  // ── Lifecycle race: backing out while _init is still awaiting ────────────
+  //
+  // _init awaits the conversation resolve + the history GET, then pinned the
+  // thread on ChatUnreadProvider and opened the websocket unconditionally.
+  // If the user popped the route during those awaits, dispose() had already
+  // run — and could not undo either, because _conversationId/_channel were
+  // still null. The result was a permanently pinned activeConversationId
+  // (that conversation's unread badge and inbox increment stayed suppressed
+  // until it was reopened) plus an orphan socket nobody closes, which keeps
+  // the user in the `chat_<id>` group so the server keeps marking incoming
+  // messages read and emitting false ✓✓ receipts to the sender.
+  group('unmount during _init', () {
+    Widget app({
+      required ApiClient api,
+      required ChatUnreadProvider chatUnread,
+      required Widget home,
+    }) =>
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>(create: (_) => _FakeAuth(api)),
+            ChangeNotifierProvider<ChatUnreadProvider>.value(value: chatUnread),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('uz'),
+            home: home,
+          ),
+        );
+
+    testWidgets(
+        'backing out mid-load opens no socket, pins no conversation and '
+        'throws no setState-after-dispose', (tester) async {
+      mockSecureStorage();
+      final api = ApiClient(FakeTokenStore(),
+          client: _SlowHistoryClient(const Duration(milliseconds: 200)));
+      final connector = FakeConnector();
+      final chatUnread = ChatUnreadProvider(api);
+      addTearDown(chatUnread.dispose);
+
+      await tester.pumpWidget(app(
+        api: api,
+        chatUnread: chatUnread,
+        home: ChatScreen(
+            jobId: 42, conversationId: 99, connector: connector.call),
+      ));
+      // One frame: _init has issued the history GET and is awaiting it.
+      await tester.pump();
+      expect(connector.channels, isEmpty,
+          reason: 'the socket only opens after the history lands');
+
+      // The user backs out before the response arrives.
+      await tester.pumpWidget(app(
+          api: api, chatUnread: chatUnread, home: const SizedBox.shrink()));
+      await tester.pump();
+
+      // …and now the in-flight GET completes, resuming the continuation.
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+
+      expect(connector.channels, isEmpty,
+          reason: 'no orphan websocket is opened after dispose');
+      expect(chatUnread.activeConversationId, isNull,
+          reason: 'a dead State must not keep the thread pinned');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a socket frame racing dispose does not throw', (tester) async {
+      mockSecureStorage();
+      final api = ApiClient(FakeTokenStore(), client: _EmptyHistoryClient());
+      final connector = FakeConnector();
+      final chatUnread = ChatUnreadProvider(api);
+      addTearDown(chatUnread.dispose);
+
+      await tester.pumpWidget(app(
+        api: api,
+        chatUnread: chatUnread,
+        home: ChatScreen(
+            jobId: 42, conversationId: 99, connector: connector.call),
+      ));
+      await tester.pumpAndSettle();
+      final channel = connector.channels.single;
+
+      // Frame in flight at the exact moment the route is popped.
+      channel.serverSends({
+        'id': 7,
+        'conversation': 99,
+        'sender': 2,
+        'text': 'Salom',
+        'created_at': '2026-07-01T10:00:00Z',
+      });
+      await tester.pumpWidget(app(
+          api: api, chatUnread: chatUnread, home: const SizedBox.shrink()));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(chatUnread.activeConversationId, isNull);
+    });
+  });
 }
 
 /// History endpoint returns an empty page; everything else 200s with `{}`.
+///
+/// The page is the real DRF envelope (`{"count":…,"results":[…]}`), not a bare
+/// array — a bare array is a shape the server never sends, and stubbing it
+/// leaves _init's envelope-unwrapping branch untested.
+const String _emptyPage = '{"count":0,"next":null,"previous":null,"results":[]}';
+
 class _EmptyHistoryClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    final body = request.url.path.endsWith('/messages/') ? '[]' : '{}';
+    final body = request.url.path.endsWith('/messages/') ? _emptyPage : '{}';
+    return http.StreamedResponse(Stream.value(utf8.encode(body)), 200,
+        headers: {'content-type': 'application/json'});
+  }
+}
+
+/// Same responses as [_EmptyHistoryClient], but every request takes [delay] —
+/// long enough for a test to unmount the screen while the history GET is
+/// still in flight.
+class _SlowHistoryClient extends http.BaseClient {
+  _SlowHistoryClient(this.delay);
+  final Duration delay;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    await Future<void>.delayed(delay);
+    final body = request.url.path.endsWith('/messages/') ? _emptyPage : '{}';
     return http.StreamedResponse(Stream.value(utf8.encode(body)), 200,
         headers: {'content-type': 'application/json'});
   }

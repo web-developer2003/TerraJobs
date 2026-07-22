@@ -68,7 +68,11 @@ class _InboxScreenState extends State<InboxScreen> {
     if (list == null) return; // first load still in flight; it'll be fresh
     final i = list.indexWhere((c) => c.id == convId);
     if (i < 0) {
-      _load();
+      // Brand-new thread (or one below the loaded page): refetch, but in the
+      // BACKGROUND. A plain _load() flipped `_loading` and swapped the whole
+      // visible inbox for a skeleton — a full-screen flash every time a
+      // message arrived for an unlisted conversation.
+      _load(silent: true);
       return;
     }
     final old = list[i];
@@ -98,11 +102,17 @@ class _InboxScreenState extends State<InboxScreen> {
     });
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  /// Loads the conversation list. [silent] keeps the currently rendered list
+  /// on screen for the duration (no skeleton, and a transient failure does not
+  /// replace the tiles with an error state) — used for background refreshes
+  /// triggered by live events.
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final data = await _api.get('/conversations/');
       final list = data is List ? data : (data['results'] ?? []) as List;
@@ -122,12 +132,15 @@ class _InboxScreenState extends State<InboxScreen> {
       // Conversation.fromJson cast failure, which isn't an ApiException —
       // without this generic catch it escaped _load entirely and the
       // screen was stuck showing a misleading empty state forever).
-      if (mounted) {
+      // A background refresh that fails must not tear down a list the user is
+      // looking at; the next event or pull-to-refresh will try again.
+      final keepList = silent && (_conversations?.isNotEmpty ?? false);
+      if (mounted && !keepList) {
         final loc = AppLocalizations.of(context);
         setState(() => _error = describeApiError(e, loc));
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && _loading) setState(() => _loading = false);
     }
   }
 
@@ -162,7 +175,9 @@ class _InboxScreenState extends State<InboxScreen> {
   }
 
   Widget _buildBody(BuildContext context, AppLocalizations t) {
-    if (_loading) {
+    // Skeleton only when there is nothing to show yet — a refresh over an
+    // already-populated inbox keeps the tiles in place.
+    if (_loading && (_conversations?.isEmpty ?? true)) {
       return const SkeletonList(itemCount: 6, itemHeight: 72);
     }
     if (_error != null) {

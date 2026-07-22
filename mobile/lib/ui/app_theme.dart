@@ -96,11 +96,17 @@ class AppTheme {
       // translucent glass tokens (surface/surfaceStrong) are only readable on
       // top of the solid page background. Sheets that draw their own container
       // still pass backgroundColor: Colors.transparent explicitly.
+      //
+      // Deliberately NO `showDragHandle: true` here: a global default adds the
+      // framework handle (plus a 48px top inset) to EVERY modal: it
+      // double-stacks with the filter sheet's own hand-drawn grab handle and
+      // leaves a handle floating over the bare scrim on the sheets that pass
+      // `backgroundColor: Colors.transparent` and draw their own container.
+      // Sheets that want a handle draw or request it themselves.
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: t.surfaceSheet,
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: t.surfaceSheet,
-        showDragHandle: true,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: t.surfaceSheet,
