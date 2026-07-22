@@ -94,6 +94,44 @@ def messages_read_frame(*, conversation_id, reader_id, message_ids, read_at):
     }
 
 
+def broadcast_message(message):
+    """Best-effort fan-out of a new message to its conversation group.
+
+    The websocket send path group_sends from inside the consumer, but a
+    message posted over REST used to reach nobody on that group — so a
+    recipient sitting in an open chat screen saw nothing until they reloaded.
+    Both send paths must broadcast or "realtime chat" is only half real.
+
+    The frame mirrors the consumer's ``chat.message`` payload exactly so the
+    client has one shape to parse. Clients must dedupe by ``id``: the sender
+    is in the group too and will receive an echo of the message it just
+    optimistically appended. Never raises — realtime is non-critical and the
+    row is already committed.
+    """
+    try:
+        from asgiref.sync import async_to_sync
+        from channels.layers import get_channel_layer
+
+        channel_layer = get_channel_layer()
+        if channel_layer is None:
+            return
+        async_to_sync(channel_layer.group_send)(
+            f"chat_{message.conversation_id}",
+            {
+                "type": "chat.message",
+                "message": {
+                    "id": message.id,
+                    "conversation": message.conversation_id,
+                    "sender": message.sender_id,
+                    "text": message.text,
+                    "created_at": message.created_at.isoformat(),
+                },
+            },
+        )
+    except Exception:  # pragma: no cover - realtime is non-critical
+        logger.exception("Failed to broadcast message over websocket")
+
+
 def broadcast_messages_read(frame):
     """Best-effort fan-out of a read receipt to the conversation group.
 

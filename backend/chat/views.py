@@ -120,6 +120,11 @@ class MessageListCreateView(generics.ListCreateAPIView):
         message = services.post_message(
             conversation=conversation, sender=request.user, text=text
         )
+        # Fan out to anyone with this conversation open. Without this a
+        # REST-sent message only reached the recipient's *user* socket (badge
+        # + inbox), never their open chat screen, so the thread looked frozen
+        # until reload. The websocket send path broadcasts from the consumer.
+        services.broadcast_message(message)
         # Phase 4: push to the other participant via websocket + FCM.
         from notifications.services import notify_new_message
         notify_new_message(message)

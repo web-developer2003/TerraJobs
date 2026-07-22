@@ -136,6 +136,34 @@ class RestReadReceiptBroadcastTests(APITestCase):
         self.assertEqual(resp.status_code, 200)
         return layer
 
+    def test_rest_send_broadcasts_the_message_to_the_conversation_group(self):
+        """A REST-sent message must reach an open chat screen.
+
+        Only the websocket send path used to group_send, so a message posted
+        over REST left the recipient's open thread frozen until reload — the
+        exact "not updating right after sending from the other side" report.
+        """
+        layer = _CapturingChannelLayer()
+        self.client.force_authenticate(self.hirer_user)
+        with patch("channels.layers.get_channel_layer", return_value=layer):
+            with self.captureOnCommitCallbacks(execute=True):
+                resp = self.client.post(self.url, {"text": "over rest"})
+        self.assertEqual(resp.status_code, 201, resp.data)
+
+        chat_frames = [
+            (g, e) for g, e in layer.sent
+            if e.get("type") == "chat.message"
+        ]
+        self.assertEqual(len(chat_frames), 1, layer.sent)
+        group, envelope = chat_frames[0]
+        self.assertEqual(group, f"chat_{self.conversation.id}")
+        payload = envelope["message"]
+        self.assertEqual(payload["text"], "over rest")
+        self.assertEqual(payload["sender"], self.hirer_user.id)
+        self.assertEqual(payload["conversation"], self.conversation.id)
+        self.assertIn("id", payload)
+        self.assertIn("created_at", payload)
+
     def test_rest_get_broadcasts_the_ids_it_flipped(self):
         layer = self._get_messages(self.hirer_user)
 
