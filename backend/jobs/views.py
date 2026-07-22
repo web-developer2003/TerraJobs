@@ -1,5 +1,8 @@
+import io
+import uuid
 from decimal import Decimal, InvalidOperation
 
+from django.core.files.base import ContentFile
 from django.db.models import Q
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -88,6 +91,56 @@ def _parse_decimal(value):
 
 def _is_truthy(value):
     return value is not None and str(value).strip().lower() in _TRUTHY
+
+
+# Proof photos we accept, mapped to the extension we store them under.
+_PROOF_FORMATS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+_MAX_PROOF_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+def _sanitized_image(uploaded, *, owner_id):
+    """Re-encode an upload with ALL metadata dropped, under a safe filename.
+
+    Two reasons this is not optional:
+
+    * Proof photos are surfaced on a worker's public profile so a prospective
+      hirer can judge past work. `WorkerHistoryPhotoSerializer` strips the
+      latitude/longitude columns — but the JPEG bytes themselves still carried
+      GPS EXIF, leaking exactly the location the serializer claims to hide.
+      Re-encoding a freshly decoded image without passing `exif=`/`pnginfo=`
+      drops every metadata block, GPS included.
+    * The client-supplied filename is never trusted: a genuine image named
+      ``evil.html`` would otherwise be written under MEDIA_ROOT and served as
+      ``text/html`` from the API origin — stored XSS. The stored name is
+      derived from the format Pillow actually detected.
+
+    Returns a Django file ready to assign to an ImageField, or None when the
+    payload is not a decodable raster in an allowed format (caller rejects).
+    """
+    from PIL import Image
+
+    if uploaded.size > _MAX_PROOF_BYTES:
+        return None
+    try:
+        uploaded.seek(0)
+        img = Image.open(uploaded)
+        fmt = (img.format or "").upper()
+        if fmt not in _PROOF_FORMATS:
+            return None
+        img.load()  # decode now: also proves the bytes are a real image
+    except Exception:
+        return None
+
+    out = io.BytesIO()
+    save_kwargs = {}
+    if fmt == "JPEG":
+        if img.mode not in ("RGB", "L"):
+            img = img.convert("RGB")
+        save_kwargs = {"quality": 88, "optimize": True}
+    img.save(out, format=fmt, **save_kwargs)
+    out.seek(0)
+    name = f"proof_{owner_id}_{uuid.uuid4().hex}.{_PROOF_FORMATS[fmt]}"
+    return ContentFile(out.read(), name=name)
 
 
 class JobViewSet(viewsets.ModelViewSet):
@@ -381,9 +434,21 @@ class UploadProofView(APIView):
                 {"detail": "Proof photo required."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # Sanitize every file BEFORE writing any of them, so a bad photo in a
+        # multi-file upload can't leave a half-recorded day behind.
+        sanitized = []
         for f in images:
+            safe = _sanitized_image(f, owner_id=request.user.id)
+            if safe is None:
+                return Response(
+                    {"detail": "Proof must be a JPEG, PNG or WebP image "
+                               "under 10 MB."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            sanitized.append(safe)
+        for safe in sanitized:
             JobPhoto.objects.create(
-                job_day=day, image=f, uploaded_by=request.user,
+                job_day=day, image=safe, uploaded_by=request.user,
                 caption=request.data.get("caption", ""),
             )
         day = services.mark_proof_uploaded(

@@ -240,3 +240,87 @@ class ProofPhotoVisibilityTests(APITestCase):
         resp = self.client.get(self.detail_url)
         self.assertEqual(resp.status_code, 200)  # the job itself is viewable...
         self.assertEqual(self._photos_in(resp), [])  # ...but not the proof
+
+
+@override_settings(MEDIA_ROOT=_PROOF_MEDIA)
+class ProofPhotoSanitizationTests(APITestCase):
+    """Block-review finding: the serializer stripped the lat/long COLUMNS, but
+    the stored JPEG still carried its original GPS EXIF — so surfacing proof
+    photos on a worker's public profile leaked exactly the location we claim to
+    hide. Uploads are now re-encoded (all metadata dropped) and stored under a
+    server-derived filename (a valid image named `evil.html` must never be
+    served as text/html from the API origin)."""
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(_PROOF_MEDIA, ignore_errors=True)
+
+    def setUp(self):
+        category = Category.objects.create(name="Cleaning")
+        hirer_user = User.objects.create_user(
+            username="sanhirer", phone="+998900000160", role=Role.HIRER,
+            password="x")
+        hirer = HirerProfile.objects.get(user=hirer_user)
+        self.worker_user = User.objects.create_user(
+            username="sanworker", phone="+998900000161", role=Role.WORKER,
+            password="x")
+        worker = WorkerProfile.objects.get(user=self.worker_user)
+        worker.daily_rate = Decimal("150000")
+        worker.save()
+        self.worker_user.myid.mark_verified(pinfl="12345678901266")
+        from wallet import services as wallet_services
+        wallet_services.top_up(self.worker_user.wallet, Decimal("60000"))
+        job = job_services.post_job(
+            hirer=hirer, category=category, title="Clean flat",
+            city="Tashkent", days=1)
+        job_services.apply_to_job(job=job, worker_profile=worker)
+        job = job_services.attach_worker(job=job, worker_profile=worker)
+        self.day = job.work_days.get(day_index=1)
+        self.url = reverse("job-day-upload-proof", args=[self.day.pk])
+        self.client.force_authenticate(self.worker_user)
+
+    def _geotagged_jpeg(self):
+        """A real JPEG carrying EXIF we can look for after the round trip."""
+        import io as _io
+        from PIL import Image
+        exif = Image.Exif()
+        exif[0x0110] = "SPY-CAM-9000"          # Model
+        exif[0x8825] = {1: "N", 2: (41.0, 18.0, 0.0)}  # GPSInfo
+        buf = _io.BytesIO()
+        Image.new("RGB", (8, 8), (10, 20, 30)).save(
+            buf, format="JPEG", exif=exif.tobytes())
+        return buf.getvalue()
+
+    def test_exif_is_stripped_from_stored_proof_photos(self):
+        upload = SimpleUploadedFile(
+            "geo.jpg", self._geotagged_jpeg(), content_type="image/jpeg")
+        resp = self.client.post(self.url, {"images": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 200, resp.data)
+
+        from PIL import Image
+        photo = JobPhoto.objects.get(job_day=self.day)
+        with Image.open(photo.image.path) as stored:
+            exif = stored.getexif()
+        self.assertNotIn(0x0110, exif, "camera model survived re-encoding")
+        self.assertNotIn(0x8825, exif, "GPS EXIF survived re-encoding")
+
+    def test_stored_filename_comes_from_the_detected_format(self):
+        upload = SimpleUploadedFile(
+            "evil.html", self._geotagged_jpeg(), content_type="text/html")
+        resp = self.client.post(self.url, {"images": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 200, resp.data)
+
+        photo = JobPhoto.objects.get(job_day=self.day)
+        self.assertTrue(photo.image.name.endswith(".jpg"), photo.image.name)
+        self.assertNotIn("evil", photo.image.name)
+        self.assertNotIn(".html", photo.image.name)
+
+    def test_non_image_proof_is_rejected(self):
+        bad = SimpleUploadedFile(
+            "notreally.jpg", b"<html>nope</html>", content_type="image/jpeg")
+        resp = self.client.post(self.url, {"images": bad}, format="multipart")
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(JobPhoto.objects.filter(job_day=self.day).exists())
+        self.day.refresh_from_db()
+        self.assertIsNone(self.day.proof_uploaded_at)
