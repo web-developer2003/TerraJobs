@@ -63,21 +63,39 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Register an account. It is created INACTIVE and a 6-digit code is emailed;
+  /// no tokens are issued until [verifyEmail] confirms the code.
   Future<void> register({
     required String phone,
+    required String email,
     required String password,
     required String role,
     String firstName = '',
   }) async {
-    final data = await api.post('/auth/register/', body: {
+    await api.post('/auth/register/', body: {
       'phone': phone,
+      'email': email,
       'password': password,
       'role': role,
       'first_name': firstName,
     });
+  }
+
+  /// Confirm the emailed code -> activates the account, stores tokens, logs in.
+  Future<void> verifyEmail({
+    required String phone,
+    required String code,
+  }) async {
+    final data = await api.post('/auth/verify-email/',
+        body: {'phone': phone, 'code': code});
     await tokens.save(access: data['access'], refresh: data['refresh']);
     user = AppUser.fromJson(data['user']);
     notifyListeners();
+  }
+
+  /// Ask the backend to re-send the verification code (60s cooldown server-side).
+  Future<void> resendCode(String phone) async {
+    await api.post('/auth/resend-code/', body: {'phone': phone});
   }
 
   Future<void> refreshUser() async {

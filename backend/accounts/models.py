@@ -14,6 +14,8 @@ actual myID OAuth/SDK call happens in Phase 2 (the API layer); here we model
 the verification *record* and its status so the rest of the system can depend
 on it. `MyIDVerification.status == VERIFIED` is the gate.
 """
+from datetime import timedelta
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
@@ -33,6 +35,7 @@ class User(AbstractUser):
     phone = models.CharField(max_length=20, unique=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.HIRER)
     is_phone_verified = models.BooleanField(default=False)
+    is_email_verified = models.BooleanField(default=False)
     # Profile photo, shown to hirers browsing workers and vice versa.
     avatar = models.ImageField(upload_to="avatars/%Y/%m/", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -49,6 +52,36 @@ class User(AbstractUser):
 
     def __str__(self) -> str:
         return f"{self.get_full_name() or self.username} ({self.role})"
+
+
+class EmailVerification(models.Model):
+    """A pending 6-digit email confirmation code for a not-yet-active account.
+
+    One row per user (created at registration, refreshed on resend). The account
+    stays `is_active=False` until the code is confirmed.
+    """
+
+    CODE_TTL = timedelta(minutes=10)
+    RESEND_COOLDOWN = timedelta(seconds=60)
+    MAX_ATTEMPTS = 5
+
+    user = models.OneToOneField(
+        User, on_delete=models.CASCADE, related_name="email_verification"
+    )
+    code = models.CharField(max_length=6)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    last_sent_at = models.DateTimeField(default=timezone.now)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    def is_expired(self) -> bool:
+        return timezone.now() >= self.expires_at
+
+    def can_resend(self) -> bool:
+        return timezone.now() - self.last_sent_at >= self.RESEND_COOLDOWN
+
+    def __str__(self) -> str:
+        return f"EmailVerification({self.user.phone})"
 
 
 class Category(models.Model):

@@ -59,8 +59,10 @@ class _FakeAuth extends ChangeNotifier implements AuthProvider {
   @override TokenStore get tokens => FakeTokenStore();
   @override Future<void> bootstrap() async {}
   @override Future<void> login(_, __) async {}
-  @override Future<void> register({required phone, required password,
-      required role, firstName = ''}) async {}
+  @override Future<void> register({required phone, required email,
+      required password, required role, firstName = ''}) async {}
+  @override Future<void> verifyEmail({required phone, required code}) async {}
+  @override Future<void> resendCode(phone) async {}
   @override Future<void> refreshUser() async {}
   @override Future<void> updateWorkerProfile(_) async {}
   @override Future<void> verifyMyId() async {}

@@ -11,6 +11,7 @@ import '../ui/components/app_button.dart';
 import '../ui/components/app_text_field.dart';
 import '../ui/components/glass_card.dart';
 import '../ui/tokens.dart';
+import 'email_verification_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -22,6 +23,7 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
+  final _email = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
@@ -30,6 +32,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   // Per-field server errors
   String? _nameServerError;
+  String? _emailServerError;
   String? _phoneServerError;
   String? _passwordServerError;
 
@@ -42,6 +45,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _email.dispose();
     _phone.dispose();
     _password.dispose();
     _confirm.dispose();
@@ -51,23 +55,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _submit() async {
     setState(() {
       _nameServerError = null;
+      _emailServerError = null;
       _phoneServerError = null;
       _passwordServerError = null;
     });
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final phone = e164FromMasked(_phone.text.trim());
+    final email = _email.text.trim();
     setState(() => _busy = true);
     try {
       await context.read<AuthProvider>().register(
-            phone: e164FromMasked(_phone.text.trim()),
+            phone: phone,
+            email: email,
             password: _password.text,
             role: _role,
             firstName: _name.text.trim(),
           );
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => EmailVerificationScreen(phone: phone, email: email),
+        ));
+      }
     } on ValidationException catch (e) {
       setState(() {
         _nameServerError = e.fieldErrors['first_name']?.join(' ');
+        _emailServerError = e.fieldErrors['email']?.join(' ');
         _phoneServerError = e.fieldErrors['phone']?.join(' ') ??
             e.fieldErrors['non_field_errors']?.join(' ');
         _passwordServerError = e.fieldErrors['password']?.join(' ');
@@ -152,6 +165,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         if (_nameServerError != null) return _nameServerError;
                         if (v == null || v.trim().isEmpty) {
                           return t.registerNameValidatorEmpty;
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      controller: _email,
+                      label: t.registerEmailLabel,
+                      keyboardType: TextInputType.emailAddress,
+                      validator: (v) {
+                        if (_emailServerError != null) return _emailServerError;
+                        final val = (v ?? '').trim();
+                        if (val.isEmpty) {
+                          return t.registerEmailValidatorEmpty;
+                        }
+                        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                            .hasMatch(val)) {
+                          return t.registerEmailValidatorInvalid;
                         }
                         return null;
                       },

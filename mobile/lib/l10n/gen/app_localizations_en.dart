@@ -256,6 +256,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get registerButton => 'Create account';
 
   @override
+  String get registerEmailLabel => 'Email';
+
+  @override
+  String get registerEmailValidatorEmpty => 'Enter your email';
+
+  @override
+  String get registerEmailValidatorInvalid => 'Enter a valid email';
+
+  @override
+  String get verifyTitle => 'Verify email';
+
+  @override
+  String verifySubtitle(String email) {
+    return 'Enter the 6-digit code sent to $email';
+  }
+
+  @override
+  String get verifyCodeLabel => 'Verification code';
+
+  @override
+  String get verifyButton => 'Verify';
+
+  @override
+  String get verifyResend => 'Resend code';
+
+  @override
+  String verifyResendIn(int seconds) {
+    return 'Resend in ${seconds}s';
+  }
+
+  @override
+  String get verifyErrorInvalid => 'Invalid or expired code';
+
+  @override
   String get registerWorkerNote =>
       'As a worker you will top up your commission wallet before taking jobs.';
 

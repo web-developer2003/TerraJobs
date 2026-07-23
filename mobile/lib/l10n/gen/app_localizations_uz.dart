@@ -253,6 +253,40 @@ class AppLocalizationsUz extends AppLocalizations {
   String get registerButton => 'Hisob yaratish';
 
   @override
+  String get registerEmailLabel => 'Email';
+
+  @override
+  String get registerEmailValidatorEmpty => 'Emailingizni kiriting';
+
+  @override
+  String get registerEmailValidatorInvalid => 'To\'g\'ri email kiriting';
+
+  @override
+  String get verifyTitle => 'Email tasdiqlash';
+
+  @override
+  String verifySubtitle(String email) {
+    return '$email manziliga yuborilgan 6 xonali kodni kiriting';
+  }
+
+  @override
+  String get verifyCodeLabel => 'Tasdiqlash kodi';
+
+  @override
+  String get verifyButton => 'Tasdiqlash';
+
+  @override
+  String get verifyResend => 'Kodni qayta yuborish';
+
+  @override
+  String verifyResendIn(int seconds) {
+    return '${seconds}s dan keyin qayta yuborish';
+  }
+
+  @override
+  String get verifyErrorInvalid => 'Kod noto\'g\'ri yoki muddati o\'tgan';
+
+  @override
   String get registerWorkerNote =>
       'Ishchi sifatida siz ishni qabul qilishdan oldin komissiya hamyonini to\'ldirasiz.';
 

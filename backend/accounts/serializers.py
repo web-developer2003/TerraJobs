@@ -7,6 +7,7 @@ from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .email_verification import issue_code
 from .models import (
     Category,
     HirerProfile,
@@ -278,26 +279,47 @@ class UserSerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=20)
+    email = serializers.EmailField()
     password = serializers.CharField(write_only=True, min_length=6)
     role = serializers.ChoiceField(choices=[Role.WORKER, Role.HIRER])
     first_name = serializers.CharField(required=False, allow_blank=True)
     last_name = serializers.CharField(required=False, allow_blank=True)
 
-    def validate_phone(self, value):
-        # Both columns: `username` mirrors the phone and is unique too, so a
-        # stale username would otherwise blow up as an IntegrityError (500)
-        # instead of a clean field error.
-        if User.objects.filter(Q(phone=value) | Q(username=value)).exists():
-            raise serializers.ValidationError("Phone already registered.")
-        return value
+    def validate(self, attrs):
+        phone = attrs["phone"]
+        email = attrs["email"]
+        # `username` mirrors phone (both unique). An *active* account owning the
+        # phone is a hard error; an inactive, unverified one (an abandoned
+        # registration) is reused below instead of colliding.
+        existing = User.objects.filter(Q(phone=phone) | Q(username=phone)).first()
+        if existing is not None and existing.is_active:
+            raise serializers.ValidationError({"phone": "Phone already registered."})
+        # Email must be unique across every *other* account.
+        if User.objects.filter(email__iexact=email).exclude(phone=phone).exists():
+            raise serializers.ValidationError({"email": "Email already registered."})
+        attrs["_existing"] = existing
+        return attrs
 
     def create(self, validated_data):
+        existing = validated_data.pop("_existing", None)
         password = validated_data.pop("password")
         phone = validated_data["phone"]
-        # We log in by phone; username mirrors phone to satisfy AbstractUser.
-        user = User(username=phone, **validated_data)
-        user.set_password(password)
-        user.save()  # post_save signal provisions profile + wallet
+        if existing is not None:
+            # Abandoned, unverified registration -> refresh it in place.
+            for field in ("email", "role", "first_name", "last_name"):
+                if field in validated_data:
+                    setattr(existing, field, validated_data[field])
+            existing.set_password(password)
+            existing.is_active = False
+            existing.save()
+            user = existing
+        else:
+            # We log in by phone; username mirrors phone to satisfy AbstractUser.
+            # Account stays inactive until the emailed code is confirmed.
+            user = User(username=phone, is_active=False, **validated_data)
+            user.set_password(password)
+            user.save()  # post_save signal provisions profile + wallet
+        issue_code(user)
         return user
 
 

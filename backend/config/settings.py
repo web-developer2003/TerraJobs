@@ -246,3 +246,32 @@ HANDSMAN = {
     # overdue for proof upload by more than this many hours.
     "PROOF_OVERDUE_BLOCK_HOURS": 24,
 }
+
+# --- Production: TLS proxy, CSRF/CORS, email --------------------------------
+# All env-driven; defaults keep local dev behaviour unchanged.
+
+# Behind nginx terminating TLS -> trust the forwarded scheme so Django builds
+# https:// URLs and the admin/CSRF works over HTTPS.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
+
+# Domains allowed to submit forms (admin login, DRF) when DEBUG is off.
+CSRF_TRUSTED_ORIGINS = [o for o in env("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+
+# Optional explicit CORS allow-list (native mobile apps don't need CORS; a web
+# frontend does). Comma-separated origins in CORS_ALLOWED_ORIGINS.
+_cors_origins = [o for o in env("CORS_ALLOWED_ORIGINS", "").split(",") if o]
+if _cors_origins:
+    CORS_ALLOWED_ORIGINS = _cors_origins
+
+# --- Email (transactional "no-reply") --------------------------------------
+# Defaults target a local mail server (Postfix) reachable from the container.
+EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(env("EMAIL_PORT", "25"))
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", False)
+EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "10"))
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "no-reply@api-handsman.devarkdev.uz")
+SERVER_EMAIL = DEFAULT_FROM_EMAIL

@@ -13,7 +13,8 @@ from rest_framework_simplejwt.token_blacklist.models import (
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import Category, Role, User, WorkerProfile
+from .email_verification import issue_code
+from .models import Category, EmailVerification, Role, User, WorkerProfile
 from .permissions import IsWorker
 from .serializers import (
     CategorySerializer,
@@ -38,6 +39,59 @@ class RegisterView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        # No tokens yet: the account is inactive until the emailed code is
+        # confirmed at /auth/verify-email/.
+        return Response(
+            {"detail": "Verification code sent", "phone": user.phone},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class VerifyEmailView(APIView):
+    """Confirm the emailed code -> activate the account and return JWT tokens."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        phone = request.data.get("phone")
+        code = request.data.get("code")
+        if not phone or not code:
+            return Response(
+                {"detail": "phone and code are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        ev = (
+            EmailVerification.objects.select_related("user")
+            .filter(user__phone=phone)
+            .first()
+        )
+        if ev is None:
+            return Response(
+                {"detail": "No pending verification for this phone."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if ev.attempts >= EmailVerification.MAX_ATTEMPTS:
+            return Response(
+                {"detail": "Too many attempts. Request a new code."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if ev.is_expired():
+            return Response(
+                {"detail": "Code expired. Request a new code."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if code != ev.code:
+            ev.attempts += 1
+            ev.save(update_fields=["attempts"])
+            return Response(
+                {"detail": "Invalid code."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user = ev.user
+        user.is_active = True
+        user.is_email_verified = True
+        user.save(update_fields=["is_active", "is_email_verified"])
+        ev.delete()
         refresh = RefreshToken.for_user(user)
         return Response(
             {
@@ -45,7 +99,41 @@ class RegisterView(generics.CreateAPIView):
                 "access": str(refresh.access_token),
                 "user": UserSerializer(user).data,
             },
-            status=status.HTTP_201_CREATED,
+            status=status.HTTP_200_OK,
+        )
+
+
+class ResendCodeView(APIView):
+    """Re-issue a verification code (60s cooldown between sends)."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        phone = request.data.get("phone")
+        if not phone:
+            return Response(
+                {"detail": "phone is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        ev = (
+            EmailVerification.objects.select_related("user")
+            .filter(user__phone=phone)
+            .first()
+        )
+        if ev is None:
+            return Response(
+                {"detail": "No pending verification for this phone."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not ev.can_resend():
+            return Response(
+                {"detail": "Please wait before requesting another code."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        issue_code(ev.user)
+        return Response(
+            {"detail": "Verification code re-sent."},
+            status=status.HTTP_200_OK,
         )
 
 

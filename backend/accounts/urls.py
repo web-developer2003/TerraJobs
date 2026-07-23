@@ -11,6 +11,8 @@ from .views import (
     MyWorkerProfileView,
     PhoneTokenObtainPairView,
     RegisterView,
+    ResendCodeView,
+    VerifyEmailView,
     WorkerViewSet,
 )
 
@@ -20,6 +22,8 @@ router.register("workers", WorkerViewSet, basename="worker")
 
 urlpatterns = [
     path("auth/register/", RegisterView.as_view(), name="register"),
+    path("auth/verify-email/", VerifyEmailView.as_view(), name="verify-email"),
+    path("auth/resend-code/", ResendCodeView.as_view(), name="resend-code"),
     path("auth/login/", PhoneTokenObtainPairView.as_view(), name="login"),
     path("auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("me/", MeView.as_view(), name="me"),

@@ -705,18 +705,25 @@ class MePhoneChangeTests(APITestCase):
         self.assertEqual(self._login(self.NEW).status_code, 200)
 
     def test_released_phone_can_be_registered_by_a_new_account(self):
+        from accounts.models import EmailVerification
+
         self._change_phone(self.NEW)
         self.client.force_authenticate(None)
         resp = self.client.post(
             reverse("register"),
-            {"phone": self.OLD, "password": "brand-new-pass",
-             "role": Role.WORKER},
+            {"phone": self.OLD, "email": "newcomer@example.com",
+             "password": "brand-new-pass", "role": Role.WORKER},
         )
         self.assertEqual(resp.status_code, 201, resp.data)
         newcomer = User.objects.get(phone=self.OLD)
         self.assertEqual(newcomer.username, self.OLD)
         self.assertNotEqual(newcomer.pk, self.user.pk)
-        # ...and it logs in as itself, not as the original account.
+        # Confirm the emailed code to activate, then it logs in as itself.
+        code = EmailVerification.objects.get(user=newcomer).code
+        verify = self.client.post(
+            reverse("verify-email"), {"phone": self.OLD, "code": code},
+        )
+        self.assertEqual(verify.status_code, 200, verify.data)
         login = self._login(self.OLD, "brand-new-pass")
         self.assertEqual(login.status_code, 200, login.data)
         self.assertEqual(login.data["user"]["id"], newcomer.pk)
@@ -754,8 +761,8 @@ class MePhoneChangeTests(APITestCase):
         self.client.force_authenticate(None)
         resp = self.client.post(
             reverse("register"),
-            {"phone": "+998900000505", "password": "another-pass",
-             "role": Role.WORKER},
+            {"phone": "+998900000505", "email": "stale@example.com",
+             "password": "another-pass", "role": Role.WORKER},
         )
         self.assertEqual(resp.status_code, 400, resp.data)
 

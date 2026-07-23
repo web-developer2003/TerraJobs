@@ -259,6 +259,40 @@ class AppLocalizationsRu extends AppLocalizations {
   String get registerButton => 'Создать аккаунт';
 
   @override
+  String get registerEmailLabel => 'Email';
+
+  @override
+  String get registerEmailValidatorEmpty => 'Введите email';
+
+  @override
+  String get registerEmailValidatorInvalid => 'Введите корректный email';
+
+  @override
+  String get verifyTitle => 'Подтверждение email';
+
+  @override
+  String verifySubtitle(String email) {
+    return 'Введите 6-значный код, отправленный на $email';
+  }
+
+  @override
+  String get verifyCodeLabel => 'Код подтверждения';
+
+  @override
+  String get verifyButton => 'Подтвердить';
+
+  @override
+  String get verifyResend => 'Отправить код повторно';
+
+  @override
+  String verifyResendIn(int seconds) {
+    return 'Повтор через $secondsс';
+  }
+
+  @override
+  String get verifyErrorInvalid => 'Неверный или просроченный код';
+
+  @override
   String get registerWorkerNote =>
       'Как работник вы пополните комиссионный кошелёк перед принятием заказов.';
 

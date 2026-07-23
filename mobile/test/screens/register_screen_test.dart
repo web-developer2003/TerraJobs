@@ -22,6 +22,7 @@ import '../helpers/test_stubs.dart';
 
 typedef RegisterFn = Future<void> Function({
   required String phone,
+  required String email,
   required String password,
   required String role,
   String firstName,
@@ -34,6 +35,7 @@ class FakeRegisterProvider extends AuthProvider {
 
   RegisterFn stub = ({
     required String phone,
+    required String email,
     required String password,
     required String role,
     String firstName = '',
@@ -41,22 +43,26 @@ class FakeRegisterProvider extends AuthProvider {
 
   String? lastRole;
   String? lastPhone;
+  String? lastEmail;
   String? lastPassword;
   String? lastFirstName;
 
   @override
   Future<void> register({
     required String phone,
+    required String email,
     required String password,
     required String role,
     String firstName = '',
   }) {
     lastRole = role;
     lastPhone = phone;
+    lastEmail = email;
     lastPassword = password;
     lastFirstName = firstName;
     return stub(
       phone: phone,
+      email: email,
       password: password,
       role: role,
       firstName: firstName,
@@ -127,6 +133,8 @@ void main() {
     await tester.enterText(
         find.widgetWithText(AppTextField, 'Full name'), 'Ali');
     await tester.enterText(
+        find.widgetWithText(AppTextField, 'Email'), 'user@example.com');
+    await tester.enterText(
         find.widgetWithText(AppTextField, 'Phone'), '+998 90 123 45 67');
     await tester.enterText(
         find.widgetWithText(AppTextField, 'Password'), 'abc123');
@@ -134,6 +142,9 @@ void main() {
         find.widgetWithText(AppTextField, 'Confirm password'), 'wrongpass');
     await tester.pump();
 
+    await tester.ensureVisible(
+        find.widgetWithText(AppButton, 'Create account'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(AppButton, 'Create account'));
     await tester.pump();
 
@@ -143,6 +154,7 @@ void main() {
   testWidgets('shows ValidationException field errors inline', (tester) async {
     auth.stub = ({
       required String phone,
+      required String email,
       required String password,
       required String role,
       String firstName = '',
@@ -160,6 +172,8 @@ void main() {
     await tester.enterText(
         find.widgetWithText(AppTextField, 'Full name'), 'Ali');
     await tester.enterText(
+        find.widgetWithText(AppTextField, 'Email'), 'user@example.com');
+    await tester.enterText(
         find.widgetWithText(AppTextField, 'Phone'), '+998 90 123 45 67');
     await tester.enterText(
         find.widgetWithText(AppTextField, 'Password'), 'abc123');
@@ -167,6 +181,9 @@ void main() {
         find.widgetWithText(AppTextField, 'Confirm password'), 'abc123');
     await tester.pump();
 
+    await tester.ensureVisible(
+        find.widgetWithText(AppButton, 'Create account'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(AppButton, 'Create account'));
     await tester.pump();
     await tester.pump();
@@ -178,6 +195,7 @@ void main() {
       (tester) async {
     auth.stub = ({
       required String phone,
+      required String email,
       required String password,
       required String role,
       String firstName = '',
@@ -193,6 +211,8 @@ void main() {
     await tester.enterText(
         find.widgetWithText(AppTextField, 'Full name'), 'Bob');
     await tester.enterText(
+        find.widgetWithText(AppTextField, 'Email'), 'user@example.com');
+    await tester.enterText(
         find.widgetWithText(AppTextField, 'Phone'), '+998 90 123 45 67');
     await tester.enterText(
         find.widgetWithText(AppTextField, 'Password'), 'pass1234');
@@ -200,13 +220,21 @@ void main() {
         find.widgetWithText(AppTextField, 'Confirm password'), 'pass1234');
     await tester.pump();
 
+    await tester.ensureVisible(
+        find.widgetWithText(AppButton, 'Create account'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(AppButton, 'Create account'));
     await tester.pump();
     await tester.pump();
 
     expect(auth.lastRole, equals('hirer'));
+    expect(auth.lastEmail, equals('user@example.com'));
     expect(auth.lastPassword, equals('pass1234'));
     expect(auth.lastFirstName, equals('Bob'));
     expect(auth.lastPhone, contains('+998'));
+
+    // The success path pushed the verification screen, which starts a cooldown
+    // Timer; dispose the tree so no pending timer leaks into the next test.
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }
