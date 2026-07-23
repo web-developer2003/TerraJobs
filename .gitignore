@@ -62,3 +62,7 @@ mobile/android/key.properties
 *.log
 .fuse_hidden*
 screenshots/
+
+# Firebase service-account key (secret — never commit)
+backend/secrets/*.json
+secrets/*.json
