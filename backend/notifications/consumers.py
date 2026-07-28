@@ -12,6 +12,7 @@ anything. Heartbeat pings from the client are accepted and ignored.
 """
 import json
 
+from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 
 
@@ -24,8 +25,20 @@ class UserConsumer(AsyncWebsocketConsumer):
         self.group_name = f"user_{self.user.id}"
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
-        # Tell the client it's live (handy for the UI to flip an indicator).
-        await self.send(text_data=json.dumps({"type": "connected"}))
+        # Tell the client where it stands: unread count + newest notification
+        # id, so a reconnecting client can decide whether it's caught up or
+        # needs to fetch a delta (Task C14's since_id endpoint) without a
+        # blind full reload.
+        await self.send(text_data=json.dumps(await self._snapshot()))
+
+    @database_sync_to_async
+    def _snapshot(self):
+        from .models import Notification
+
+        qs = Notification.objects.filter(user=self.user)
+        unread = qs.filter(read_at__isnull=True).count()
+        latest_id = qs.order_by("-id").values_list("id", flat=True).first()
+        return {"type": "snapshot", "unread": unread, "latest_id": latest_id}
 
     async def disconnect(self, code):
         if hasattr(self, "group_name"):

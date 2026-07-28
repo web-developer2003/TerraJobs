@@ -55,16 +55,18 @@ cp .env.example .env
 python manage.py migrate
 python manage.py seed_demo
 python manage.py createsuperuser
-python manage.py runserver
+python manage.py runserver 0.0.0.0:8000
 ```
 
 Mobile (with the backend running):
 ```bash
 cd mobile
-flutter create .      # scaffold native android/ ios/ around lib/
 flutter pub get
 flutter run
 ```
+(Do not run `flutter create .` — it would regenerate and revert the committed
+platform config. Physical-device setup: see
+[GETTING_STARTED.md](GETTING_STARTED.md) and [docs/IPHONE_TESTING.md](docs/IPHONE_TESTING.md).)
 
 See `backend/README.md` and `mobile/README.md` for details and tests.
 

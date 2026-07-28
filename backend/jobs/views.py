@@ -1,13 +1,20 @@
+import io
+import uuid
+from decimal import Decimal, InvalidOperation
+
+from django.core.files.base import ContentFile
+from django.db.models import Q
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsHirer, IsWorker
+from siteconfig.models import AppSettings
 
 from . import services
-from .exceptions import JobError
 from .models import Job, JobApplication, JobDay, JobPhoto, JobStatus
 from .serializers import (
     JobApplicationSerializer,
@@ -19,8 +26,135 @@ from .serializers import (
 )
 
 
+def _worker_profile_or_403(request):
+    """Fetch the worker profile, raising PermissionDenied if not found.
+
+    Defense-in-depth: guards against users whose role was changed to 'worker'
+    after account creation, who would have no WorkerProfile row.
+    """
+    from accounts.models import WorkerProfile
+    try:
+        return WorkerProfile.objects.get(user=request.user)
+    except WorkerProfile.DoesNotExist:
+        raise PermissionDenied("Worker profile not found.")
+
+
+# --- feed-filter parsing helpers --------------------------------------------
+# All parsers are defensive: a bad/blank value yields None so the caller simply
+# skips that filter (never a 500 from a malformed query param).
+
+_TRUTHY = {"1", "true", "yes", "on"}
+
+# Largest integer any supported backend will accept in an id column. `int()`
+# happily parses bigger values, but handing one to the DB raises OverflowError
+# ("Python int too large to convert to SQLite INTEGER") -> 500.
+_PK_MAX = 2 ** 63 - 1
+
+# Widest magnitude the estimated_budget column can hold
+# (max_digits=12, decimal_places=2 -> 10 integer digits).
+_BUDGET_MAX = Decimal("9999999999.99")
+
+
+def _parse_int(value, *, minimum=None, maximum=None):
+    """Parse an int, returning None for anything unusable or out of bounds."""
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return None
+    if minimum is not None and parsed < minimum:
+        return None
+    if maximum is not None and parsed > maximum:
+        return None
+    return parsed
+
+
+def _parse_decimal(value):
+    try:
+        parsed = Decimal(str(value))
+    except (TypeError, ValueError, InvalidOperation):
+        return None
+    # NaN / sNaN / +-Infinity parse cleanly here but are rejected further down
+    # by DecimalField.to_python with an unhandled ValidationError -> 500.
+    if not parsed.is_finite():
+        return None
+    # Finite-but-absurd bounds (1e30, 1e999999) are clamped rather than
+    # dropped: dropping would flip a "budget >= 1e30" filter into "no filter"
+    # and return everything, and passing them through explodes with
+    # decimal.InvalidOperation when the backend quantizes the value to the
+    # column's precision (every backend except sqlite).
+    if parsed > _BUDGET_MAX:
+        return _BUDGET_MAX
+    if parsed < -_BUDGET_MAX:
+        return -_BUDGET_MAX
+    return parsed
+
+
+def _is_truthy(value):
+    return value is not None and str(value).strip().lower() in _TRUTHY
+
+
+# Proof photos we accept, mapped to the extension we store them under.
+_PROOF_FORMATS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+_MAX_PROOF_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+def _sanitized_image(uploaded, *, owner_id):
+    """Re-encode an upload with ALL metadata dropped, under a safe filename.
+
+    Two reasons this is not optional:
+
+    * Proof photos are surfaced on a worker's public profile so a prospective
+      hirer can judge past work. `WorkerHistoryPhotoSerializer` strips the
+      latitude/longitude columns — but the JPEG bytes themselves still carried
+      GPS EXIF, leaking exactly the location the serializer claims to hide.
+      Re-encoding a freshly decoded image without passing `exif=`/`pnginfo=`
+      drops every metadata block, GPS included.
+    * The client-supplied filename is never trusted: a genuine image named
+      ``evil.html`` would otherwise be written under MEDIA_ROOT and served as
+      ``text/html`` from the API origin — stored XSS. The stored name is
+      derived from the format Pillow actually detected.
+
+    Returns a Django file ready to assign to an ImageField, or None when the
+    payload is not a decodable raster in an allowed format (caller rejects).
+    """
+    from PIL import Image
+
+    if uploaded.size > _MAX_PROOF_BYTES:
+        return None
+    try:
+        uploaded.seek(0)
+        img = Image.open(uploaded)
+        fmt = (img.format or "").upper()
+        if fmt not in _PROOF_FORMATS:
+            return None
+        img.load()  # decode now: also proves the bytes are a real image
+    except Exception:
+        return None
+
+    out = io.BytesIO()
+    save_kwargs = {}
+    if fmt == "JPEG":
+        if img.mode not in ("RGB", "L"):
+            img = img.convert("RGB")
+        save_kwargs = {"quality": 88, "optimize": True}
+    img.save(out, format=fmt, **save_kwargs)
+    out.seek(0)
+    name = f"proof_{owner_id}_{uuid.uuid4().hex}.{_PROOF_FORMATS[fmt]}"
+    return ContentFile(out.read(), name=name)
+
+
 class JobViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
+    # Jobs change state only through the explicit lifecycle actions below
+    # (apply/offer/accept/start/cancel/...). Generic PATCH/PUT/DELETE would
+    # bypass the money flow, so they are disabled outright — 405 for
+    # everyone, including the owner. The @action endpoints all use POST,
+    # which stays allowed.
+    http_method_names = ["get", "post", "head", "options"]
+
+    # JobError (and the wallet domain errors) raised by the service layer are
+    # translated to 4xx JSON by config.exception_handler — no per-action
+    # try/except needed here.
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -29,31 +163,113 @@ class JobViewSet(viewsets.ModelViewSet):
             return JobListSerializer
         return JobDetailSerializer
 
+    # Allow-listed feed orderings. User-supplied `ordering` is matched against
+    # this set exactly — never fed raw into order_by. Default (unset / unknown)
+    # falls back to the model Meta ordering (-created_at).
+    ORDERING_ALLOWLIST = frozenset({
+        "-created_at", "created_at",
+        "estimated_budget", "-estimated_budget",
+        "days", "-days",
+    })
+
     def get_queryset(self):
         qs = Job.objects.select_related(
             "category", "hirer__user", "worker__user"
         ).prefetch_related("work_days", "applications")
         params = self.request.query_params
+        user = self.request.user
+
+        # Offers tab (worker-only): jobs where this worker has an open OFFERED
+        # application. Ignored for non-workers (falls through to normal feed).
+        if _is_truthy(params.get("offered_to_me")) and user.is_worker:
+            return qs.filter(
+                # Only offers the worker can still act on: accept_offer ->
+                # attach_worker refuses anything that is not POSTED, and
+                # cancelling a job leaves its OFFERED applications behind, so
+                # without this the tab lists dead offers.
+                status=JobStatus.POSTED,
+                applications__worker__user=user,
+                applications__status=JobApplication.Status.OFFERED,
+            ).distinct()
 
         mine = params.get("mine")
-        if mine == "hirer":
-            return qs.filter(hirer__user=self.request.user)
-        if mine == "worker":
-            return qs.filter(worker__user=self.request.user)
+        if mine in ("hirer", "worker"):
+            if mine == "hirer":
+                qs = qs.filter(hirer__user=user)
+            else:
+                qs = qs.filter(worker__user=user)
+            # Honor an optional ?status=<csv> so active/history tabs can scope
+            # to specific lifecycle states (absent/empty = all of the user's).
+            statuses = self._parse_statuses(params.get("status"))
+            if statuses:
+                qs = qs.filter(status__in=statuses)
+            return qs
 
         # Default feed: open postings, newest first, with optional filters.
         if self.action == "list":
             qs = qs.filter(status=JobStatus.POSTED)
-            if params.get("category"):
-                qs = qs.filter(category_id=params["category"])
+            # Same defensive parsing as the other feed filters: a non-numeric
+            # (or absurd) category id must be ignored, not 500.
+            category = _parse_int(
+                params.get("category"), minimum=1, maximum=_PK_MAX)
+            if category is not None:
+                qs = qs.filter(category_id=category)
             if params.get("city"):
                 qs = qs.filter(city__iexact=params["city"])
+
+            # Price bounds on estimated_budget. NULL-budget rows compare as
+            # NULL (never true), so they are naturally EXCLUDED whenever a
+            # bound is supplied — exactly the contracted behavior.
+            min_price = _parse_decimal(params.get("min_price"))
+            if min_price is not None:
+                qs = qs.filter(estimated_budget__gte=min_price)
+            max_price = _parse_decimal(params.get("max_price"))
+            if max_price is not None:
+                qs = qs.filter(estimated_budget__lte=max_price)
+
+            days = _parse_int(params.get("days"))
+            if days is not None:
+                qs = qs.filter(days=days)
+
+            search = params.get("search")
+            if search:
+                qs = qs.filter(
+                    Q(title__icontains=search)
+                    | Q(description__icontains=search)
+                )
+
+            ordering = params.get("ordering")
+            if ordering in self.ORDERING_ALLOWLIST:
+                qs = qs.order_by(ordering)
         return qs
 
+    @staticmethod
+    def _parse_statuses(raw):
+        """Parse a comma-separated `status` param into valid JobStatus values.
+
+        Unknown tokens are dropped; an empty/blank param yields an empty list
+        (caller then applies no status filter).
+        """
+        if not raw:
+            return []
+        valid = set(JobStatus.values)
+        return [s for s in (t.strip() for t in raw.split(",")) if s in valid]
+
     def perform_create(self, serializer):
-        if not self.request.user.is_hirer:
-            raise JobError("Only hirers can post jobs.")
-        serializer.save(hirer=self.request.user.hirer_profile)
+        # Route through the service layer so business side effects (the
+        # hirer's jobs_posted counter) actually run. The non-hirer case is
+        # already rejected with 403 in create() below.
+        # Fetch a fresh profile from the DB to avoid stale cached values on
+        # the request.user object (which can carry the pre-request snapshot).
+        from accounts.models import HirerProfile
+        try:
+            hirer = HirerProfile.objects.get(user=self.request.user)
+        except HirerProfile.DoesNotExist:
+            raise PermissionDenied("Only hirers can post jobs.")
+        serializer.instance = services.post_job(
+            hirer=hirer,
+            **serializer.validated_data,
+        )
 
     def create(self, request, *args, **kwargs):
         if not request.user.is_hirer:
@@ -65,13 +281,11 @@ class JobViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], permission_classes=[IsWorker])
     def apply(self, request, pk=None):
         job = self.get_object()
-        try:
-            application = services.apply_to_job(
-                job=job, worker_profile=request.user.worker_profile,
-                message=request.data.get("message", ""),
-            )
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        worker_profile = _worker_profile_or_403(request)
+        application = services.apply_to_job(
+            job=job, worker_profile=worker_profile,
+            message=request.data.get("message", ""),
+        )
         return Response(JobApplicationSerializer(application).data,
                         status=status.HTTP_201_CREATED)
 
@@ -98,15 +312,13 @@ class JobViewSet(viewsets.ModelViewSet):
         from accounts.models import WorkerProfile
         try:
             worker = WorkerProfile.objects.get(pk=worker_id)
-            job = services.attach_worker(
-                job=job, worker_profile=worker,
-                scheduled_start_date=request.data.get("scheduled_start_date"),
-            )
         except WorkerProfile.DoesNotExist:
             return Response({"detail": "Worker not found."},
                             status=status.HTTP_404_NOT_FOUND)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        job = services.attach_worker(
+            job=job, worker_profile=worker,
+            scheduled_start_date=request.data.get("scheduled_start_date"),
+        )
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsHirer], url_path="offer")
@@ -119,12 +331,10 @@ class JobViewSet(viewsets.ModelViewSet):
         from accounts.models import WorkerProfile
         try:
             worker = WorkerProfile.objects.get(pk=worker_id)
-            application = services.offer_to_worker(job=job, worker_profile=worker)
         except WorkerProfile.DoesNotExist:
             return Response({"detail": "Worker not found."},
                             status=status.HTTP_404_NOT_FOUND)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        application = services.offer_to_worker(job=job, worker_profile=worker)
         return Response(JobApplicationSerializer(application).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsHirer],
@@ -138,14 +348,12 @@ class JobViewSet(viewsets.ModelViewSet):
         from accounts.models import WorkerProfile
         try:
             worker = WorkerProfile.objects.get(pk=worker_id)
-            application = services.decline_offer(
-                job=job, worker_profile=worker, by_hirer=True,
-            )
         except WorkerProfile.DoesNotExist:
             return Response({"detail": "Worker not found."},
                             status=status.HTTP_404_NOT_FOUND)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        application = services.decline_offer(
+            job=job, worker_profile=worker, by_hirer=True,
+        )
         return Response(JobApplicationSerializer(application).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsWorker],
@@ -153,13 +361,11 @@ class JobViewSet(viewsets.ModelViewSet):
     def accept_offer(self, request, pk=None):
         """Worker accepts a hirer's open offer."""
         job = self.get_object()
-        try:
-            job = services.accept_offer(
-                job=job, worker_profile=request.user.worker_profile,
-                scheduled_start_date=request.data.get("scheduled_start_date"),
-            )
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        worker_profile = _worker_profile_or_403(request)
+        job = services.accept_offer(
+            job=job, worker_profile=worker_profile,
+            scheduled_start_date=request.data.get("scheduled_start_date"),
+        )
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsWorker],
@@ -167,12 +373,10 @@ class JobViewSet(viewsets.ModelViewSet):
     def decline_offer(self, request, pk=None):
         """Worker declines a hirer's open offer; job stays open for others."""
         job = self.get_object()
-        try:
-            application = services.decline_offer(
-                job=job, worker_profile=request.user.worker_profile,
-            )
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        worker_profile = _worker_profile_or_403(request)
+        application = services.decline_offer(
+            job=job, worker_profile=worker_profile,
+        )
         return Response(JobApplicationSerializer(application).data)
 
     @action(detail=True, methods=["post"])
@@ -183,10 +387,7 @@ class JobViewSet(viewsets.ModelViewSet):
             job.worker.user_id if job.worker_id else None,
         ):
             return Response(status=status.HTTP_403_FORBIDDEN)
-        try:
-            job = services.start_job(job=job)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        job = services.start_job(job=job)
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
     @action(detail=True, methods=["post"])
@@ -197,13 +398,10 @@ class JobViewSet(viewsets.ModelViewSet):
             allowed.add(job.worker.user_id)
         if request.user.id not in allowed:
             return Response(status=status.HTTP_403_FORBIDDEN)
-        try:
-            job = services.cancel_job(
-                job=job, by_user=request.user,
-                reason=request.data.get("reason", ""),
-            )
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        job = services.cancel_job(
+            job=job, by_user=request.user,
+            reason=request.data.get("reason", ""),
+        )
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
 
@@ -227,22 +425,45 @@ class UploadProofView(APIView):
             return Response(status=status.HTTP_403_FORBIDDEN)
 
         images = request.FILES.getlist("images")
+        # Proof is server-enforced (LOCKED contract #6): an empty upload is a
+        # second photo-less completion path, so gate it exactly like
+        # MarkDayDoneView — otherwise a worker completes a day with zero proof
+        # (and starts the auto-confirm/commission clock) despite proof_required.
+        if AppSettings.load().proof_required and not images:
+            return Response(
+                {"detail": "Proof photo required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        # Sanitize every file BEFORE writing any of them, so a bad photo in a
+        # multi-file upload can't leave a half-recorded day behind.
+        sanitized = []
         for f in images:
+            safe = _sanitized_image(f, owner_id=request.user.id)
+            if safe is None:
+                return Response(
+                    {"detail": "Proof must be a JPEG, PNG or WebP image "
+                               "under 10 MB."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            sanitized.append(safe)
+        for safe in sanitized:
             JobPhoto.objects.create(
-                job_day=day, image=f, uploaded_by=request.user,
+                job_day=day, image=safe, uploaded_by=request.user,
                 caption=request.data.get("caption", ""),
             )
-        try:
-            day = services.mark_proof_uploaded(
-                job_day=day, with_proof=bool(images),
-            )
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        day = services.mark_proof_uploaded(
+            job_day=day, with_proof=bool(images),
+        )
         return Response(JobDaySerializer(day).data)
 
 
 class MarkDayDoneView(APIView):
-    """Worker marks one day done *without* a photo (proof is optional)."""
+    """Worker marks one day done *without* a photo.
+
+    Photo-less completion is only allowed when the admin-configurable
+    AppSettings.proof_required is False; otherwise workers must go through
+    UploadProofView instead.
+    """
 
     permission_classes = [IsWorker]
 
@@ -253,10 +474,14 @@ class MarkDayDoneView(APIView):
             return Response(status=status.HTTP_404_NOT_FOUND)
         if not day.job.worker_id or day.job.worker.user_id != request.user.id:
             return Response(status=status.HTTP_403_FORBIDDEN)
-        try:
-            day = services.mark_proof_uploaded(job_day=day, with_proof=False)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        if AppSettings.load().proof_required:
+            return Response(
+                {"detail": "Proof photo required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        day = services.mark_proof_uploaded(job_day=day, with_proof=False)
         return Response(JobDaySerializer(day).data)
 
 
@@ -272,8 +497,5 @@ class ConfirmDayView(APIView):
             return Response(status=status.HTTP_404_NOT_FOUND)
         if day.job.hirer.user_id != request.user.id:
             return Response(status=status.HTTP_403_FORBIDDEN)
-        try:
-            day = services.confirm_day(job_day=day)
-        except JobError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        day = services.confirm_day(job_day=day)
         return Response(JobDaySerializer(day).data)

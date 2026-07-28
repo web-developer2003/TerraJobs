@@ -1,5 +1,30 @@
 import 'user.dart';
 
+/// A single proof photo attached to a [JobDay], as submitted by the worker.
+///
+/// [image] is the ABSOLUTE URL returned by the backend
+/// (`GET /api/jobs/<id>/` → `work_days[].photos[]`) — use it verbatim, no
+/// base-URL prefixing needed.
+class JobPhoto {
+  JobPhoto({
+    required this.id,
+    required this.image,
+    this.caption,
+    this.takenAt,
+  });
+  final int id;
+  final String image;
+  final String? caption;
+  final String? takenAt;
+
+  factory JobPhoto.fromJson(Map<String, dynamic> j) => JobPhoto(
+        id: j['id'],
+        image: j['image'] ?? '',
+        caption: j['caption'],
+        takenAt: j['taken_at'],
+      );
+}
+
 class JobDay {
   JobDay({
     required this.id,
@@ -7,12 +32,14 @@ class JobDay {
     required this.status,
     required this.commissionAmount,
     required this.captured,
+    this.photos = const [],
   });
   final int id;
   final int dayIndex;
   final String status; // pending | proof_uploaded | confirmed | released
   final double commissionAmount;
   final bool captured;
+  final List<JobPhoto> photos;
 
   bool get isConfirmed => status == 'confirmed';
   bool get awaitingConfirm => status == 'proof_uploaded';
@@ -23,6 +50,10 @@ class JobDay {
         status: j['status'] ?? 'pending',
         commissionAmount: double.tryParse('${j['commission_amount']}') ?? 0,
         captured: j['captured'] ?? false,
+        photos: (j['photos'] as List?)
+                ?.map((p) => JobPhoto.fromJson(p))
+                .toList() ??
+            const [],
       );
 }
 
@@ -39,6 +70,7 @@ class Job {
     this.hirer,
     this.worker,
     this.address = '',
+    this.estimatedBudget,
     this.dailyRate,
     this.commissionTotal,
     this.applicationsCount = 0,
@@ -58,6 +90,8 @@ class Job {
   final HirerProfile? hirer;
   final WorkerProfile? worker;
   final String address;
+  /// Hirer's optional estimated budget for the whole job (UZS). null if unset.
+  final double? estimatedBudget;
   final double? dailyRate;
   final double? commissionTotal;
   final int applicationsCount;
@@ -69,6 +103,9 @@ class Job {
 
   bool get isPosted => status == 'posted';
   bool get isCompleted => status == 'completed';
+
+  @override
+  String toString() => 'Job(#$id "$title" $status, $days d, $city)';
 
   factory Job.fromJson(Map<String, dynamic> j) => Job(
         id: j['id'],
@@ -83,6 +120,9 @@ class Job {
         hirer: j['hirer'] != null ? HirerProfile.fromJson(j['hirer']) : null,
         worker: j['worker'] != null ? WorkerProfile.fromJson(j['worker']) : null,
         address: j['address'] ?? '',
+        estimatedBudget: j['estimated_budget'] != null
+            ? double.tryParse('${j['estimated_budget']}')
+            : null,
         dailyRate: j['daily_rate_locked'] != null
             ? double.tryParse('${j['daily_rate_locked']}')
             : null,

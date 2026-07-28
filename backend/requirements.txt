@@ -8,8 +8,8 @@ python-dotenv>=1.0    # load .env in development
 channels>=4.0         # websockets for real-time chat
 daphne>=4.0           # ASGI server for Channels
 firebase-admin>=6.4   # FCM push notifications (no-ops until FIREBASE_CREDENTIALS set)
+channels-redis>=4.2,<5.0    # Redis channel layer for production websockets (CHANNEL_BACKEND=redis)
 # Production extras (uncomment when deploying):
 # psycopg[binary]>=3.1   # PostgreSQL driver
 # gunicorn>=21.2
-# channels-redis>=4.1    # Redis channel layer for production websockets
 # paytechuz>=0.1         # Click + Payme integration (phase 2)

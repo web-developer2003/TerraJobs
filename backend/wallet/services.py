@@ -12,7 +12,7 @@ arithmetic and its validation live.
 from decimal import Decimal
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from . import ledger_math
 from .exceptions import DuplicateOperation, InsufficientFunds, InvalidAmount
@@ -38,22 +38,47 @@ def commission_for_job(daily_rate, days, worker_profile) -> Decimal:
 
 
 # --- core mutation ------------------------------------------------------
+def _existing_entry(reference, op_type, amount):
+    """Return the already-recorded entry for `reference`, or None.
+
+    Raises DuplicateOperation when the reference exists with different
+    parameters (a programming error, not a benign retry).
+    """
+    existing = LedgerEntry.objects.filter(reference=reference).first()
+    if existing is None:
+        return None
+    if (existing.entry_type != op_type
+            or existing.amount != Decimal(str(amount))):
+        raise DuplicateOperation(
+            f"reference {reference!r} reused with different params"
+        )
+    return existing
+
+
 def _apply(wallet_id, op_type, amount, *, job=None, reference=None,
            note="", created_by=None) -> LedgerEntry:
     """Lock, validate, persist. Returns the created (or existing) LedgerEntry."""
     with transaction.atomic():
-        # Idempotency: if this reference was already processed, return it.
+        # Idempotency fast path: skip the wallet lock for obvious retries.
+        # NOT sufficient alone — a concurrent request can commit the same
+        # reference after this check, so it is re-checked under the wallet
+        # lock below, and the unique index on LedgerEntry.reference is the
+        # final arbiter (IntegrityError handling at the insert).
         if reference:
-            existing = LedgerEntry.objects.filter(reference=reference).first()
+            existing = _existing_entry(reference, op_type, amount)
             if existing:
-                if (existing.entry_type != op_type
-                        or existing.amount != Decimal(str(amount))):
-                    raise DuplicateOperation(
-                        f"reference {reference!r} reused with different params"
-                    )
                 return existing
 
         wallet = Wallet.objects.select_for_update().get(pk=wallet_id)
+
+        # Re-check now that we hold the wallet lock: a concurrent
+        # transaction may have committed this reference between the
+        # unlocked check above and acquiring the lock.
+        if reference:
+            existing = _existing_entry(reference, op_type, amount)
+            if existing:
+                return existing
+
         current = ledger_math.Balances(wallet.available, wallet.reserved)
 
         try:
@@ -67,19 +92,33 @@ def _apply(wallet_id, op_type, amount, *, job=None, reference=None,
 
         wallet.available = new.available
         wallet.reserved = new.reserved
-        wallet.save(update_fields=["available", "reserved", "updated_at"])
 
-        return LedgerEntry.objects.create(
-            wallet=wallet,
-            entry_type=op_type,
-            amount=Decimal(str(amount)),
-            available_after=new.available,
-            reserved_after=new.reserved,
-            job=job,
-            reference=reference or None,
-            note=note,
-            created_by=created_by,
-        )
+        try:
+            # Savepoint: on a unique-reference collision the balance write
+            # must roll back with the failed insert, and the connection must
+            # stay usable for the recovery query below.
+            with transaction.atomic():
+                wallet.save(
+                    update_fields=["available", "reserved", "updated_at"])
+                return LedgerEntry.objects.create(
+                    wallet=wallet,
+                    entry_type=op_type,
+                    amount=Decimal(str(amount)),
+                    available_after=new.available,
+                    reserved_after=new.reserved,
+                    job=job,
+                    reference=reference or None,
+                    note=note,
+                    created_by=created_by,
+                )
+        except IntegrityError:
+            # Lost the race on the unique `reference` index: return the
+            # entry the winning transaction created.
+            if reference:
+                existing = _existing_entry(reference, op_type, amount)
+                if existing:
+                    return existing
+            raise
 
 
 # --- public operations --------------------------------------------------

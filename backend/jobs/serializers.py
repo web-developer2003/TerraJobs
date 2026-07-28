@@ -54,7 +54,8 @@ class JobListSerializer(serializers.ModelSerializer):
         fields = (
             "id", "title", "description", "category", "hirer", "city",
             "district", "days", "scheduled_start_date", "status",
-            "daily_rate_locked", "applications_count", "created_at",
+            "daily_rate_locked", "estimated_budget", "applications_count",
+            "created_at",
         )
 
 
@@ -75,7 +76,8 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "id", "title", "description", "category", "hirer", "worker",
             "city", "district", "address", "latitude", "longitude", "days",
             "scheduled_start_date", "status", "daily_rate_locked",
-            "commission_rate_locked", "commission_total", "agreed_total_pay",
+            "estimated_budget", "commission_rate_locked", "commission_total",
+            "agreed_total_pay",
             "work_days", "cancellation_reason", "created_at", "attached_at",
             "completed_at", "cancelled_at", "my_application",
             "offered_application",
@@ -128,6 +130,11 @@ class JobDetailSerializer(serializers.ModelSerializer):
             data["address"] = ""
             data["latitude"] = None
             data["longitude"] = None
+            # Proof photos (and their geotags) are private to the two parties —
+            # a non-party browsing the job must not see the worker's photos or
+            # where they were taken.
+            for day in data.get("work_days", []):
+                day["photos"] = []
         return data
 
 
@@ -141,9 +148,22 @@ class JobCreateSerializer(serializers.ModelSerializer):
         fields = (
             "id", "title", "description", "category_id", "city", "district",
             "address", "latitude", "longitude", "days", "scheduled_start_date",
+            "estimated_budget",
         )
 
     def validate_days(self, value):
         if value < 1:
             raise serializers.ValidationError("A job must be at least one day.")
+        return value
+
+    def validate_estimated_budget(self, value):
+        """Budget is money the hirer expects to pay — never negative.
+
+        Zero stays legal (a hirer may genuinely mean "free / favour"), and the
+        upper bound is already enforced by the model field's
+        max_digits=12/decimal_places=2, which DRF mirrors onto this field.
+        """
+        if value is not None and value < 0:
+            raise serializers.ValidationError(
+                "Estimated budget cannot be negative.")
         return value

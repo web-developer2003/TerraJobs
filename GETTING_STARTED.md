@@ -17,11 +17,13 @@ cp .env.example .env                 # then set a real DJANGO_SECRET_KEY
 python manage.py migrate
 python manage.py seed_demo           # creates demo accounts + a sample job
 python manage.py createsuperuser     # so you can log into /admin/
-python manage.py runserver
+python manage.py runserver 0.0.0.0:8000
 ```
 
-The API is now at `http://127.0.0.1:8000/`. The Django admin (inspect wallets,
-ledger entries, and the job lifecycle) is at `http://127.0.0.1:8000/admin/`.
+Binding to `0.0.0.0` makes the API reachable both at `http://127.0.0.1:8000/`
+(this machine, emulators) and at `http://<your-Mac-LAN-IP>:8000/` (physical
+phones on the same Wi-Fi). The Django admin (inspect wallets, ledger entries,
+and the job lifecycle) is at `http://127.0.0.1:8000/admin/`.
 
 ## 2. Run the mobile app
 
@@ -29,15 +31,41 @@ With the backend running, in a second terminal:
 
 ```bash
 cd mobile
-flutter create .                     # one-time: scaffolds android/ ios/ around lib/
 flutter pub get
 
 # Android emulator (reaches your machine at 10.0.2.2 automatically):
 flutter run
 
-# iOS simulator or a custom host:
-flutter run --dart-define=API_BASE=http://localhost:8000
+# iOS simulator (localhost works directly):
+flutter run
 ```
+
+> **Do NOT run `flutter create .`** — it regenerates the `android/` and `ios/`
+> platform files and silently reverts this project's manifest/plist/gradle
+> customizations (only `lib/main.dart` and the Xcode project file are
+> protected via `.metadata` `unmanaged_files`). The platform folders are
+> already committed; `flutter pub get` is all the setup needed.
+
+### Physical iPhone / Android phone (same Wi-Fi as your Mac)
+
+1. Find your Mac's LAN IP:
+
+   ```bash
+   ipconfig getifaddr en0        # Wi-Fi; try en1 if this prints nothing
+   ```
+
+2. Make sure the backend was started with `runserver 0.0.0.0:8000` (section 1).
+
+3. Run on the device, pointing the app at your Mac:
+
+   ```bash
+   flutter devices               # note your phone's device id
+   flutter run -d <device-id> --dart-define=API_BASE=http://<LAN-IP>:8000
+   ```
+
+For iPhone specifically — free-Apple-ID code signing, enabling Developer
+Mode, trusting the developer certificate — follow
+[docs/IPHONE_TESTING.md](docs/IPHONE_TESTING.md) once before the first run.
 
 ---
 
@@ -163,8 +191,10 @@ Key endpoints: `POST /api/auth/register/`, `POST /api/auth/login/`,
 ## Troubleshooting
 
 - **App can't reach the backend.** On the Android emulator the host is
-  `10.0.2.2`, not `localhost`. On iOS simulator `localhost` works. Override with
-  `--dart-define=API_BASE=...` for a physical device (use your machine's LAN IP).
+  `10.0.2.2`, not `localhost`. On iOS simulator `localhost` works. For a
+  physical device, start the backend on `0.0.0.0:8000` and pass
+  `--dart-define=API_BASE=http://<your-Mac-LAN-IP>:8000` (see section 2;
+  iPhone-specific issues: `docs/IPHONE_TESTING.md`).
 - **Worker can't accept a job.** Check they're myID-verified, have a daily rate
   set, and a wallet balance of at least 50,000 UZS.
 - **`seed_demo` did nothing new.** It's idempotent (`get_or_create`); the demo

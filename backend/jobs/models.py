@@ -67,6 +67,13 @@ class Job(models.Model):
     days = models.PositiveSmallIntegerField(default=1)  # minimum one full day
     scheduled_start_date = models.DateField(null=True, blank=True)
 
+    # Optional budget the hirer expects to pay (UZS). Informational only — the
+    # settled pay is daily_rate_locked * days at attach time. Used by the feed
+    # price filters and shown on the posting.
+    estimated_budget = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+
     status = models.CharField(
         max_length=16, choices=JobStatus.choices, default=JobStatus.POSTED
     )

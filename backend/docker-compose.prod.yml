@@ -1,0 +1,47 @@
+# Handsman backend — production stack (isolated from moiti).
+# Postgres + Redis + Daphne(ASGI). Bound to 127.0.0.1 only; nginx proxies.
+# Explicit project name so it NEVER collides with moiti (whose dir is also
+# named "backend") — protects moiti from accidental --remove-orphans.
+name: handsman
+
+services:
+  handsman-postgres:
+    image: postgres:16-alpine
+    container_name: handsman-postgres
+    restart: unless-stopped
+    volumes:
+      - handsman_pg_data:/var/lib/postgresql/data
+    env_file:
+      - ./.envs/.postgres
+
+  handsman-redis:
+    image: redis:7-alpine
+    container_name: handsman-redis
+    restart: unless-stopped
+
+  handsman-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: handsman_web
+    container_name: handsman-web
+    restart: unless-stopped
+    command: compose/start
+    depends_on:
+      - handsman-postgres
+      - handsman-redis
+    env_file:
+      - ./.envs/.django
+    volumes:
+      - /var/www/api-handsman/static:/app/staticfiles
+      - /var/www/api-handsman/media:/app/media
+      - ./secrets:/app/secrets:ro
+    extra_hosts:
+      # Lets the container reach the host's Postfix (no-reply email) on :25.
+      - "host.docker.internal:host-gateway"
+    ports:
+      # localhost-only; nginx terminates TLS and proxies to this.
+      - "127.0.0.1:8010:8000"
+
+volumes:
+  handsman_pg_data: {}

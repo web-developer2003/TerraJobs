@@ -1,0 +1,10 @@
+#!/bin/bash
+# Handsman web entrypoint: migrate + collectstatic, then serve ASGI via Daphne.
+set -euo pipefail
+
+python manage.py migrate --noinput
+python manage.py collectstatic --noinput
+
+# Daphne serves both HTTP and websockets (Channels). Single process; scale by
+# adding more web replicas — all share the Redis channel layer.
+exec daphne -b 0.0.0.0 -p 8000 config.asgi:application

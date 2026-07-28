@@ -1,12 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api_exception.dart';
+import '../core/error_text.dart';
 import '../core/format.dart';
+import '../l10n/gen/app_localizations.dart';
 import '../providers/jobs_provider.dart';
+import '../ui/components/app_banner.dart';
+import '../ui/components/app_button.dart';
+import '../ui/components/confirm_dialog.dart';
+import '../ui/components/glass_card.dart';
+import '../ui/tokens.dart';
 import 'chat_screen.dart';
 
-/// Hirer-facing view of an applicant: profile + ratings + completed-job history.
-/// The hirer reaches this by tapping an applicant tile on the job detail screen.
+/// Hirer-facing view of an applicant: profile + ratings + completed-job
+/// history. The hirer reaches this by tapping an applicant tile on the job
+/// detail screen. Popping `true` (after a successful offer) signals the
+/// caller (JobDetailScreen._openWorkerHistory) to reload the job so the new
+/// OFFERED state shows up — this contract is preserved exactly.
 class WorkerHistoryScreen extends StatefulWidget {
   const WorkerHistoryScreen({
     super.key,
@@ -18,8 +29,11 @@ class WorkerHistoryScreen extends StatefulWidget {
 
   final int workerId;
   final int jobId;
-  /// Pass the worker's user id so the hirer can open a chat with this applicant.
+
+  /// Pass the worker's user id so the hirer can open a chat with this
+  /// applicant.
   final int? workerUserId;
+
   /// Optional callback: hirer offers the job to this worker.
   final Future<void> Function()? onOffer;
 
@@ -44,10 +58,15 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
       _error = null;
     });
     try {
-      final d = await context.read<JobsProvider>().loadWorkerHistory(widget.workerId);
+      final d = await context
+          .read<JobsProvider>()
+          .loadWorkerHistory(widget.workerId);
       if (mounted) setState(() => _data = d);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        final loc = AppLocalizations.of(context);
+        setState(() => _error = describeApiError(e, loc));
+      }
     }
   }
 
@@ -59,24 +78,47 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        final loc = AppLocalizations.of(context);
+        if (e is NetworkException) {
+          AppBanners.show(title: loc.loginNetworkError);
+        } else if (e is ApiTimeoutException) {
+          AppBanners.show(title: loc.loginTimeoutError);
+        } else if (e is ApiException) {
+          AppBanners.show(title: e.message);
+        } else {
+          AppBanners.show(title: e.toString());
+        }
       }
     } finally {
       if (mounted) setState(() => _offering = false);
     }
   }
 
+  Future<void> _confirmAndOffer() async {
+    final loc = AppLocalizations.of(context);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: loc.workerProfileOfferConfirmTitle,
+      body: loc.workerProfileOfferConfirmBody,
+      confirmLabel: loc.workerProfileOfferConfirmLabel,
+      cancelLabel: loc.workerProfileOfferConfirmCancel,
+    );
+    if (confirmed) _offer();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final t = AppTokens.of(context);
+    final loc = AppLocalizations.of(context);
     final d = _data;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Worker profile'),
+        title: Text(loc.workerProfileTitle),
         actions: [
           if (widget.workerUserId != null)
             IconButton(
               icon: const Icon(Icons.chat_bubble_outline),
-              tooltip: 'Chat with this worker',
+              tooltip: loc.workerProfileChatTooltip,
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ChatScreen(
                   jobId: widget.jobId,
@@ -87,16 +129,21 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
         ],
       ),
       body: _error != null
-          ? Center(child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.error_outline, size: 48, color: Colors.red),
-                const SizedBox(height: 8),
-                SelectableText(_error!, textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                FilledButton(onPressed: _load, child: const Text('Retry')),
-              ]),
-            ))
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.error_outline, size: 48, color: t.danger),
+                  const SizedBox(height: 8),
+                  SelectableText(_error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: t.textSecondary)),
+                  const SizedBox(height: 16),
+                  AppButton.primary(
+                      label: loc.jobDetailRetry, onPressed: _load),
+                ]),
+              ),
+            )
           : d == null
               ? const Center(child: CircularProgressIndicator())
               : _content(context, d),
@@ -105,10 +152,13 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: FilledButton.icon(
-                  onPressed: _offering ? null : _offer,
-                  icon: const Icon(Icons.handshake_outlined),
-                  label: Text(_offering ? 'Sending offer…' : 'Offer this job to worker'),
+                child: AppButton.primary(
+                  label: _offering
+                      ? loc.workerProfileOfferSending
+                      : loc.workerProfileOfferButton,
+                  icon: Icons.handshake_outlined,
+                  loading: _offering,
+                  onPressed: _offering ? null : _confirmAndOffer,
                 ),
               ),
             ),
@@ -116,10 +166,14 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
   }
 
   Widget _content(BuildContext context, Map<String, dynamic> d) {
-    final scheme = Theme.of(context).colorScheme;
+    final t = AppTokens.of(context);
+    final loc = AppLocalizations.of(context);
+    final lang = Localizations.localeOf(context).languageCode;
+
     final name = (d['full_name'] ?? '').toString().isNotEmpty
         ? d['full_name'].toString()
         : (d['phone'] ?? '').toString();
+    final avatarUrl = (d['avatar'] ?? '').toString();
     final rating = double.tryParse('${d['rating_avg']}') ?? 0;
     final ratingCount = d['rating_count'] ?? 0;
     final jobs = d['jobs_completed'] ?? 0;
@@ -129,112 +183,275 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
     final verified = d['is_myid_verified'] == true;
     final recentJobs = (d['recent_jobs'] ?? []) as List;
     final recentReviews = (d['recent_reviews'] ?? []) as List;
+    final skillNames = ((d['categories'] ?? []) as List)
+        .map((c) => (c is Map ? (c['name'] ?? '').toString() : ''))
+        .where((s) => s.isNotEmpty)
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Row(children: [
-          CircleAvatar(
+        // Hero header card.
+        GlassCard(
+          padding: const EdgeInsets.all(20),
+          child: Row(children: [
+            _WorkerAvatar(
+              url: avatarUrl,
+              initial: name.isNotEmpty ? name[0].toUpperCase() : '?',
               radius: 36,
-              backgroundColor: scheme.primaryContainer,
-              child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                  style: const TextStyle(fontSize: 28))),
-          const SizedBox(width: 16),
-          Expanded(
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name,
+                      style: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: t.textPrimary)),
+                  if (city.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(city,
+                        style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 13,
+                            color: t.textSecondary)),
+                  ],
+                  if (verified) ...[
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      Icon(Icons.verified, size: 14, color: t.success),
+                      const SizedBox(width: 4),
+                      Text(loc.workerProfileVerified,
+                          style: TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 12,
+                              color: t.success,
+                              fontWeight: FontWeight.w600)),
+                    ]),
+                  ],
+                ],
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+
+        // Metric tiles row.
+        GlassCard(
+          child: Row(children: [
+            _MetricTile(
+              label: loc.workerProfileRating,
+              value: rating.toStringAsFixed(1),
+              sub: '$ratingCount',
+              icon: Icons.star_rounded,
+              iconColor: t.warning,
+            ),
+            _divider(t),
+            _MetricTile(
+              label: loc.workerProfileJobsCompleted,
+              value: '$jobs',
+              sub: '',
+              icon: Icons.check_circle_outline,
+              iconColor: t.success,
+            ),
+            _divider(t),
+            _MetricTile(
+              label: loc.workerProfileDailyRate,
+              value: formatSom(dailyRate, lang),
+              sub: '',
+              icon: Icons.payments_outlined,
+              iconColor: t.primary,
+            ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+
+        // Bio.
+        if (bio.isNotEmpty) ...[
+          GlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name,
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.bold)),
-                if (city.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(city, style: const TextStyle(color: Colors.black54)),
-                  ),
-                if (verified)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Row(children: [
-                      Icon(Icons.verified, size: 14, color: Colors.green),
-                      SizedBox(width: 4),
-                      Text('Identity verified',
-                          style: TextStyle(fontSize: 12, color: Colors.green)),
-                    ]),
-                  ),
+                Text(loc.workerProfileAbout,
+                    style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary)),
+                const SizedBox(height: 8),
+                Text(bio,
+                    style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 14,
+                        color: t.textSecondary,
+                        height: 1.5)),
               ],
             ),
           ),
-        ]),
-        const SizedBox(height: 20),
-        Row(children: [
-          _stat('Rating', '⭐ ${rating.toStringAsFixed(1)}',
-              sub: '$ratingCount review${ratingCount == 1 ? '' : 's'}'),
-          _stat('Jobs', '$jobs', sub: 'completed'),
-          _stat('Rate', formatSom(dailyRate), sub: '/ day'),
-        ]),
-        if (bio.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          const Text('About', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          Text(bio),
+          const SizedBox(height: 16),
         ],
-        const SizedBox(height: 24),
-        const Text('Recent completed jobs',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
+
+        // Skills (worker's categories) — request #10: surface these to the
+        // hirer as a plus-for-hiring signal. Hidden entirely when empty.
+        if (skillNames.isNotEmpty) ...[
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(loc.workerProfileSkills,
+                    style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: skillNames.map((name) {
+                    return Chip(
+                      label: Text(name),
+                      labelStyle: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: t.primary),
+                      backgroundColor: t.primary.withValues(alpha: 0.12),
+                      side: BorderSide(color: t.primary.withValues(alpha: 0.3)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20)),
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        // Recent jobs.
+        Text(loc.workerProfileRecentJobs,
+            style: TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: t.textPrimary)),
+        const SizedBox(height: 8),
         if (recentJobs.isEmpty)
-          const Text('No completed jobs yet.',
-              style: TextStyle(color: Colors.black54))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(loc.workerProfileNoJobs,
+                style: TextStyle(color: t.textMuted)),
+          )
         else
           ...recentJobs.map((j) {
             final m = j as Map;
-            return Card(
-              elevation: 0,
-              child: ListTile(
-                leading: const Icon(Icons.work_outline),
-                title: Text(m['title']?.toString() ?? 'Untitled'),
-                subtitle: Text(
-                    [m['category'], m['city'], '${m['days']} day${(m['days'] ?? 1) == 1 ? '' : 's'}']
+            final dayCount = (m['days'] ?? 1) as int;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: GlassCard(
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading:
+                      Icon(Icons.work_outline, size: 20, color: t.textMuted),
+                  title: Text(
+                      m['title']?.toString() ?? loc.workerProfileUntitledJob,
+                      style: TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: t.textPrimary)),
+                  subtitle: Text(
+                    [m['category'], m['city'], formatDays(dayCount, lang)]
                         .where((x) => x != null && x.toString().isNotEmpty)
-                        .join(' · ')),
+                        .join(' · '),
+                    style: TextStyle(
+                        fontFamily: 'Manrope',
+                        fontSize: 12,
+                        color: t.textSecondary),
+                  ),
+                ),
               ),
             );
           }),
-        const SizedBox(height: 24),
-        const Text('Reviews', style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
+
+        // Reviews.
+        Text(loc.workerProfileReviews,
+            style: TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: t.textPrimary)),
+        const SizedBox(height: 8),
         if (recentReviews.isEmpty)
-          const Text('No reviews yet.', style: TextStyle(color: Colors.black54))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(loc.workerProfileNoReviews,
+                style: TextStyle(color: t.textMuted)),
+          )
         else
           ...recentReviews.map((r) {
             final m = r as Map;
-            final stars = '⭐' * ((m['rating'] ?? 0) as int);
-            return Card(
-              elevation: 0,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
+            final starCount = (m['rating'] ?? 0) as int;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: GlassCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(children: [
-                      Text(stars),
+                      ...List.generate(
+                        starCount,
+                        (_) =>
+                            Icon(Icons.star_rounded, size: 16, color: t.warning),
+                      ),
+                      ...List.generate(
+                        5 - starCount,
+                        (_) => Icon(Icons.star_outline_rounded,
+                            size: 16, color: t.textMuted),
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(m['author_name']?.toString() ?? '',
-                            style: const TextStyle(fontWeight: FontWeight.w600)),
+                        child: Text(
+                          m['author_name']?.toString() ?? '',
+                          style: TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: t.textPrimary),
+                        ),
                       ),
                     ]),
-                    if ((m['job_title'] ?? '').toString().isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2, bottom: 6),
-                        child: Text('On "${m['job_title']}"',
-                            style: const TextStyle(
-                                fontSize: 12, color: Colors.black54)),
+                    if ((m['job_title'] ?? '').toString().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '"${m['job_title']}"',
+                        style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 11,
+                            color: t.textMuted),
                       ),
-                    if ((m['comment'] ?? '').toString().isNotEmpty)
-                      Text(m['comment'].toString()),
+                    ],
+                    if ((m['comment'] ?? '').toString().isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        m['comment'].toString(),
+                        style: TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 13,
+                            color: t.textSecondary,
+                            height: 1.4),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -244,15 +461,96 @@ class _WorkerHistoryScreenState extends State<WorkerHistoryScreen> {
     );
   }
 
-  Widget _stat(String label, String value, {String? sub}) {
+  Widget _divider(AppTokens t) => Container(
+      width: 1,
+      height: 48,
+      color: t.border,
+      margin: const EdgeInsets.symmetric(horizontal: 4));
+}
+
+/// Circular worker avatar: the network [url] when non-empty, with an initials
+/// fallback shown if the URL is absent or fails to load.
+class _WorkerAvatar extends StatefulWidget {
+  const _WorkerAvatar({
+    required this.url,
+    required this.initial,
+    required this.radius,
+  });
+  final String url;
+  final String initial;
+  final double radius;
+
+  @override
+  State<_WorkerAvatar> createState() => _WorkerAvatarState();
+}
+
+class _WorkerAvatarState extends State<_WorkerAvatar> {
+  bool _error = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTokens.of(context);
+    final showImage = widget.url.isNotEmpty && !_error;
+    return CircleAvatar(
+      radius: widget.radius,
+      backgroundColor: t.primary.withValues(alpha: 0.14),
+      backgroundImage: showImage ? NetworkImage(widget.url) : null,
+      onBackgroundImageError: showImage
+          ? (_, __) {
+              if (mounted) setState(() => _error = true);
+            }
+          : null,
+      child: showImage
+          ? null
+          : Text(
+              widget.initial,
+              style: TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: t.primary),
+            ),
+    );
+  }
+}
+
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    required this.sub,
+    required this.icon,
+    required this.iconColor,
+  });
+  final String label;
+  final String value;
+  final String sub;
+  final IconData icon;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTokens.of(context);
     return Expanded(
       child: Column(
         children: [
+          Icon(icon, size: 22, color: iconColor),
+          const SizedBox(height: 4),
           Text(value,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          Text(label, style: const TextStyle(fontSize: 12)),
-          if (sub != null)
-            Text(sub, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+              style: TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: t.textPrimary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+          Text(label,
+              style: TextStyle(
+                  fontFamily: 'Manrope', fontSize: 11, color: t.textMuted)),
+          if (sub.isNotEmpty)
+            Text(sub,
+                style: TextStyle(
+                    fontFamily: 'Manrope', fontSize: 10, color: t.textMuted)),
         ],
       ),
     );

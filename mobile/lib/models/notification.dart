@@ -20,6 +20,18 @@ class AppNotification {
   int? get jobId =>
       data['job_id'] is int ? data['job_id'] as int : int.tryParse('${data['job_id']}');
 
+  AppNotification copyWith({DateTime? readAt}) => AppNotification(
+        id: id,
+        title: title,
+        body: body,
+        data: data,
+        createdAt: createdAt,
+        readAt: readAt ?? this.readAt,
+      );
+
+  @override
+  String toString() => 'AppNotification(#$id "$title" read=$isRead)';
+
   factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
         id: j['id'],
         title: (j['title'] ?? '').toString(),

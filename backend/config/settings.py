@@ -76,6 +76,12 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # third party
     "rest_framework",
+    # Bundled with simplejwt. Installing it makes every issued refresh token
+    # an OutstandingToken row, which is what lets us REVOKE a user's refresh
+    # tokens (see accounts.views.ChangePasswordView). Without it a stolen
+    # refresh token stays valid for the full REFRESH_TOKEN_LIFETIME (30 days)
+    # even after the victim changes their password.
+    "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "channels",
     # local apps
@@ -86,6 +92,7 @@ INSTALLED_APPS = [
     "chat",
     "disputes",
     "notifications",
+    "siteconfig",
 ]
 
 MIDDLEWARE = [
@@ -175,6 +182,8 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    # Wallet/jobs domain exceptions -> meaningful 4xx instead of 500.
+    "EXCEPTION_HANDLER": "config.exception_handler.custom_exception_handler",
 }
 
 SIMPLE_JWT = {
@@ -185,13 +194,24 @@ SIMPLE_JWT = {
 CORS_ALLOW_ALL_ORIGINS = DEBUG  # tighten in production
 
 # --- Channels (websockets / real-time chat) ----------------------------
-# In-memory layer for local dev. Use Redis in production:
-#   CHANNEL_LAYERS = {"default": {
-#       "BACKEND": "channels_redis.core.RedisChannelLayer",
-#       "CONFIG": {"hosts": [("127.0.0.1", 6379)]}}}
-CHANNEL_LAYERS = {
-    "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
-}
+# Env-driven: "memory" (default) is fine for a single dev process; a
+# multi-worker deployment MUST set CHANNEL_BACKEND=redis with all workers
+# pointed at the same REDIS_URL, or group_send from one worker never reaches
+# a socket held open by another (silently dropped notifications).
+CHANNEL_BACKEND = env("CHANNEL_BACKEND", "memory")
+REDIS_URL = env("REDIS_URL", "redis://localhost:6379/0")
+
+if CHANNEL_BACKEND == "redis":
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [REDIS_URL]},
+        },
+    }
+else:
+    CHANNEL_LAYERS = {
+        "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"},
+    }
 
 # --- Push notifications (FCM) ------------------------------------------
 # Absolute path to a Firebase service-account JSON key. When empty, FCM push
@@ -201,6 +221,14 @@ FIREBASE_CREDENTIALS = env("FIREBASE_CREDENTIALS", "") or None
 
 # Base URL used to build payment return links (Click/Payme). Override in env.
 PAYMENT_RETURN_BASE = env("PAYMENT_RETURN_BASE", "http://127.0.0.1:8000")
+
+# --- Payment provider callbacks (Click / Payme) --------------------------
+# Signing keys from each provider's merchant cabinet. Both default to empty;
+# while BOTH are empty the top-up callback endpoint is disabled entirely and
+# answers 503, so payments cannot go live by accident (spec §11, §15).
+CLICK_SECRET_KEY = env("CLICK_SECRET_KEY", "")
+PAYME_MERCHANT_KEY = env("PAYME_MERCHANT_KEY", "")
+PAYMENT_CALLBACKS_ENABLED = bool(CLICK_SECRET_KEY or PAYME_MERCHANT_KEY)
 
 # --- Handsman business rules -------------------------------------------
 # All money values are in UZS (Uzbek so'm), stored as integer-valued Decimals.
@@ -218,3 +246,32 @@ HANDSMAN = {
     # overdue for proof upload by more than this many hours.
     "PROOF_OVERDUE_BLOCK_HOURS": 24,
 }
+
+# --- Production: TLS proxy, CSRF/CORS, email --------------------------------
+# All env-driven; defaults keep local dev behaviour unchanged.
+
+# Behind nginx terminating TLS -> trust the forwarded scheme so Django builds
+# https:// URLs and the admin/CSRF works over HTTPS.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
+
+# Domains allowed to submit forms (admin login, DRF) when DEBUG is off.
+CSRF_TRUSTED_ORIGINS = [o for o in env("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+
+# Optional explicit CORS allow-list (native mobile apps don't need CORS; a web
+# frontend does). Comma-separated origins in CORS_ALLOWED_ORIGINS.
+_cors_origins = [o for o in env("CORS_ALLOWED_ORIGINS", "").split(",") if o]
+if _cors_origins:
+    CORS_ALLOWED_ORIGINS = _cors_origins
+
+# --- Email (transactional "no-reply") --------------------------------------
+# Defaults target a local mail server (Postfix) reachable from the container.
+EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(env("EMAIL_PORT", "25"))
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", False)
+EMAIL_TIMEOUT = int(env("EMAIL_TIMEOUT", "10"))
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "no-reply@api-handsman.devarkdev.uz")
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
