@@ -1,5 +1,5 @@
 #!/bin/bash
-# Handsman web entrypoint: migrate + collectstatic, then serve ASGI via Daphne.
+# TerraJobs web entrypoint: migrate + collectstatic, then serve ASGI via Daphne.
 set -euo pipefail
 
 python manage.py migrate --noinput

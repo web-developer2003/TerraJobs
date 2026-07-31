@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/core/realtime.dart';
-import 'package:handsman/providers/notifications_provider.dart';
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/core/realtime.dart';
+import 'package:terrajobs/providers/notifications_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 

@@ -38,7 +38,7 @@ def issue_code(user) -> EmailVerification:
     )
     try:
         send_mail(
-            subject="Handsman — tasdiqlash kodi",
+            subject="TerraJobs — tasdiqlash kodi",
             message=(
                 f"Sizning tasdiqlash kodingiz: {code}\n\n"
                 "Kod 10 daqiqa amal qiladi. Agar bu so'rovni siz yubormagan "

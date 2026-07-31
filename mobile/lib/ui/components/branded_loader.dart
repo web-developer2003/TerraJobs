@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../tokens.dart';
 
-/// Branded pulse loader: the Handsman logo mark (rounded square + stylized
+/// Branded pulse loader: the TerraJobs logo mark (rounded square + stylized
 /// H strokes) looping a gentle scale/opacity pulse. Transform/opacity only.
 class BrandedLoader extends StatefulWidget {
   const BrandedLoader({super.key, this.size = 56});

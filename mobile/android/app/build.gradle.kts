@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.handsman"
+    namespace = "uz.terrajobs.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -21,7 +21,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "uz.handsman.app"
+        applicationId = "uz.terrajobs.app"
         // Explicit floor (Android 7.0): required for networkSecurityConfig
         // and pinned so a Flutter default bump can't change it silently.
         minSdk = 24

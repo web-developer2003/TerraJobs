@@ -1,6 +1,6 @@
-# Handsman — Mobile App (Flutter)
+# TerraJobs — Mobile App (Flutter)
 
-iOS + Android client for the Handsman marketplace. One codebase, compiles to
+iOS + Android client for the TerraJobs marketplace. One codebase, compiles to
 native ARM (good performance on low-end Android phones common in Uzbekistan).
 
 ## Setup

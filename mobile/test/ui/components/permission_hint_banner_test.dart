@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/permission_hint_banner.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/permission_hint_banner.dart';
 
 void main() {
   testWidgets('shows title/body and calls onDismiss on close tap',

@@ -14,7 +14,7 @@ verification concepts that exist are `is_phone_verified` (unused flag) and
 `MyIDVerification` (national ID, worker-only gate).
 
 Production DB currently holds **one user: `admin`** (superuser). The two test
-users were deleted on 2026-07-23 (backup: `/root/db-backups/handsman-20260723-050607.sql`).
+users were deleted on 2026-07-23 (backup: `/root/db-backups/terrajobs-20260723-050607.sql`).
 
 ## Goal
 
@@ -76,7 +76,7 @@ nicety later: a clearer "email not verified" message.)
 
 ### 6. Email sending
 `django.core.mail.send_mail`, from `DEFAULT_FROM_EMAIL` (`no-reply@devarkdev.uz`).
-Subject: "Handsman — tasdiqlash kodi". Body: plain text with the 6-digit code and
+Subject: "TerraJobs — tasdiqlash kodi". Body: plain text with the 6-digit code and
 "10 daqiqa amal qiladi". (HTML template out of scope.)
 
 ### 7. Parameters (defaults)

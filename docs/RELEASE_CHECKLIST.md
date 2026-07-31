@@ -1,4 +1,4 @@
-# Release Checklist — Handsman
+# Release Checklist — TerraJobs
 
 Items that MUST be done before any store submission. Each was deliberately
 configured for local development and is unsafe or non-compliant in production.
@@ -21,6 +21,6 @@ configured for local development and is unsafe or non-compliant in production.
 ## Both platforms
 
 - [ ] Build releases with an explicit production API base:
-      `flutter build … --dart-define=API_BASE=https://api.handsman.uz`
+      `flutter build … --dart-define=API_BASE=https://api.terrajobs.uz`
       (release builds throw `StateError` at first network use if `API_BASE`
       is missing — see `mobile/lib/core/config.dart`).

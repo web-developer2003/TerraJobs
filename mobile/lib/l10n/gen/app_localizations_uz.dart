@@ -9,7 +9,7 @@ class AppLocalizationsUz extends AppLocalizations {
   AppLocalizationsUz([String locale = 'uz']) : super(locale);
 
   @override
-  String get appTitle => 'Handsman';
+  String get appTitle => 'TerraJobs';
 
   @override
   String get commonRetry => 'Qayta urinish';
@@ -956,7 +956,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get forgotPasswordSmsSoon =>
-      'Parolni tiklash uchun SMS orqali tasdiqlash kerak, lekin u hali yoqilmagan. Hozircha parolni tiklash uchun Handsman jamoasiga murojaat qiling.';
+      'Parolni tiklash uchun SMS orqali tasdiqlash kerak, lekin u hali yoqilmagan. Hozircha parolni tiklash uchun TerraJobs jamoasiga murojaat qiling.';
 
   @override
   String get commonOk => 'Yaxshi';

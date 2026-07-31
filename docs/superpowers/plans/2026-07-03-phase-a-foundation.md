@@ -1,8 +1,8 @@
-# Handsman Phase A — Foundation Implementation Plan
+# TerraJobs Phase A — Foundation Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Spec:** `docs/superpowers/specs/2026-07-03-handsman-overhaul-design.md` (Phase A row of §14, detailed in §2, §5, §11-critical, §12)
+**Spec:** `docs/superpowers/specs/2026-07-03-terrajobs-overhaul-design.md` (Phase A row of §14, detailed in §2, §5, §11-critical, §12)
 
 **Goal:** Build the design-system foundation (dual-personality theme: light soft-glass / dark midnight-aurora), harden the client core (ApiClient, reconnecting sockets, app lifecycle, provider state), close the critical backend security holes (payment callback, wallet idempotency, jobs API), and make the app runnable on a physical iPhone and buildable for Android release.
 
@@ -18,7 +18,7 @@
 - `BackdropFilter` blur only where a task explicitly says `blur: true` usage — never inside scrolling lists.
 - User-visible strings in new reusable components are constructor parameters — no hard-coded English inside `lib/ui/components/` (full l10n lands in Phase B). iOS permission strings are Uzbek (OS-dialog strings, exempt).
 - Every component/theme must render correctly in BOTH light and dark modes via `AppTokens`.
-- Design tokens (locked): light page `#EEF2F6`, light primary `#2D7FF9`; dark page `#0E0B24` with gradient `#0E0B24 → #231655 (55%) → #0B0A1C` at 165°, dark primary `#7C5CFF`, dark accent `#4FD1FF`. Font family name: `Manrope`. Bundle/application id: `uz.handsman.app`. Android `minSdk = 24`.
+- Design tokens (locked): light page `#EEF2F6`, light primary `#2D7FF9`; dark page `#0E0B24` with gradient `#0E0B24 → #231655 (55%) → #0B0A1C` at 165°, dark primary `#7C5CFF`, dark accent `#4FD1FF`. Font family name: `Manrope`. Bundle/application id: `uz.terrajobs.app`. Android `minSdk = 24`.
 - Test commands: Flutter — `cd mobile && flutter test <path>`; backend — `cd backend && .venv/bin/python manage.py test <dotted.path> -v 2`. `flutter analyze` must stay clean after every task.
 - All existing tests keep passing after every task. One commit per task.
 - NEVER run `flutter create .` — it clobbers customized platform files (`.metadata` unmanaged_files protects only `lib/main.dart` and `project.pbxproj`).
@@ -62,12 +62,12 @@
 ---
 # Workstream 1 — Design System Foundation (Tasks 1–9)
 
-**Spec:** `docs/superpowers/specs/2026-07-03-handsman-overhaul-design.md` §2 (design system), §2.5 (perf budget), §13 (testing).
+**Spec:** `docs/superpowers/specs/2026-07-03-terrajobs-overhaul-design.md` §2 (design system), §2.5 (perf budget), §13 (testing).
 
 **Conventions for every task below:**
 
-- All `flutter` / `dart` commands run from `/Users/machouse/Desktop/Projects/handsman/mobile`.
-- All `git` commands run from the repo root `/Users/machouse/Desktop/Projects/handsman` (paths in `git add` are relative to the root).
+- All `flutter` / `dart` commands run from `/Users/machouse/Desktop/Projects/terrajobs/mobile`.
+- All `git` commands run from the repo root `/Users/machouse/Desktop/Projects/terrajobs` (paths in `git add` are relative to the root).
 - Flutter 3.44.0 stable, Dart 3.12. Lints: `flutter_lints` 4 + `prefer_const_constructors` + `avoid_print` (see `mobile/analysis_options.yaml`) — `flutter analyze` must end with `No issues found!` after each task.
 - User-visible strings inside `lib/ui/` components are **always constructor parameters** — the Uzbek/English literals you see in *tests* and in `notifications_provider.dart` live at call sites, never inside components (full l10n lands in Phase B).
 - `FontVariation` and `ImageFilter` are re-exported by `package:flutter/material.dart` on this SDK (verified in `painting/basic_types.dart` and `widgets/basic.dart`) — do **not** add `import 'dart:ui'` for them, it would trip the `unnecessary_import` lint.
@@ -115,7 +115,7 @@
 - [ ] **Step 2: Run test to verify it fails**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/typography_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/typography_test.dart
   ```
 
   Expected: the first test fails with `Unable to load asset: "assets/fonts/Manrope.ttf"` (FlutterError), ending in `Some tests failed.`
@@ -123,10 +123,10 @@
 - [ ] **Step 3: Download the font + declare it in pubspec**
 
   ```bash
-  mkdir -p /Users/machouse/Desktop/Projects/handsman/mobile/assets/fonts
-  curl -L -o /Users/machouse/Desktop/Projects/handsman/mobile/assets/fonts/Manrope.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf"
-  curl -L -o /Users/machouse/Desktop/Projects/handsman/mobile/assets/fonts/OFL.txt "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/OFL.txt"
-  stat -f%z /Users/machouse/Desktop/Projects/handsman/mobile/assets/fonts/Manrope.ttf
+  mkdir -p /Users/machouse/Desktop/Projects/terrajobs/mobile/assets/fonts
+  curl -L -o /Users/machouse/Desktop/Projects/terrajobs/mobile/assets/fonts/Manrope.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf"
+  curl -L -o /Users/machouse/Desktop/Projects/terrajobs/mobile/assets/fonts/OFL.txt "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/OFL.txt"
+  stat -f%z /Users/machouse/Desktop/Projects/terrajobs/mobile/assets/fonts/Manrope.ttf
   ```
 
   Expected: `stat` prints a number **greater than 100000** (the variable TTF is ~200KB). If it prints a few hundred bytes, the download failed (check the URL / network) — do not proceed.
@@ -152,7 +152,7 @@
 - [ ] **Step 4: Run test to verify it passes**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/typography_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/typography_test.dart
   ```
 
   Expected: `00:0X +2: All tests passed!`
@@ -189,7 +189,7 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/ui/tokens.dart';
+  import 'package:terrajobs/ui/tokens.dart';
 
   void main() {
     group('jobStatusColor', () {
@@ -264,7 +264,7 @@
 - [ ] **Step 2: Run test to verify it fails**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/tokens_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/tokens_test.dart
   ```
 
   Expected: compile failure — `Error when reading 'lib/ui/tokens.dart': No such file or directory` / `Compilation failed`.
@@ -456,7 +456,7 @@
 - [ ] **Step 4: Run test to verify it passes**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/tokens_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/tokens_test.dart
   ```
 
   Expected: `All tests passed!` (7 tests).
@@ -474,7 +474,7 @@
 
 **Files:**
 - Create: `mobile/lib/ui/app_theme.dart`
-- Modify: `mobile/lib/main.dart` (imports at line 15; `HandsmanApp` class, lines 36–89 — the `_theme()` method at lines 39–64 is deleted)
+- Modify: `mobile/lib/main.dart` (imports at line 15; `TerraJobsApp` class, lines 36–89 — the `_theme()` method at lines 39–64 is deleted)
 - Test: `mobile/test/ui/app_theme_test.dart`
 
 **Interfaces:**
@@ -491,8 +491,8 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/tokens.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/tokens.dart';
 
   void main() {
     testWidgets('AppTokens.of resolves from the light theme', (tester) async {
@@ -562,7 +562,7 @@
 - [ ] **Step 2: Run test to verify it fails**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/app_theme_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/app_theme_test.dart
   ```
 
   Expected: compile failure — `Error when reading 'lib/ui/app_theme.dart': No such file or directory`.
@@ -720,7 +720,7 @@
 - [ ] **Step 4: Run test to verify it passes**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/app_theme_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/app_theme_test.dart
   ```
 
   Expected: `All tests passed!` (6 tests).
@@ -734,17 +734,17 @@
   import 'ui/app_theme.dart';
   ```
 
-  Then replace the entire `HandsmanApp` class (lines 36–89, including the whole `_theme()` method) with:
+  Then replace the entire `TerraJobsApp` class (lines 36–89, including the whole `_theme()` method) with:
 
   ```dart
-  class HandsmanApp extends StatelessWidget {
-    const HandsmanApp({super.key});
+  class TerraJobsApp extends StatelessWidget {
+    const TerraJobsApp({super.key});
 
     @override
     Widget build(BuildContext context) {
       final themeMode = context.watch<ThemeProvider>().mode;
       return MaterialApp(
-        title: 'Handsman',
+        title: 'TerraJobs',
         debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
         scaffoldMessengerKey: scaffoldMessengerKey,
@@ -771,7 +771,7 @@
 - [ ] **Step 6: Verify analyze + full test suite**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter analyze && flutter test
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter analyze && flutter test
   ```
 
   Expected: `No issues found!` then `All tests passed!`
@@ -824,8 +824,8 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/components/glass_card.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/components/glass_card.dart';
 
   void main() {
     Future<void> pump(WidgetTester tester, Widget child,
@@ -872,7 +872,7 @@
 - [ ] **Step 3: Run test to verify it fails**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/glass_card_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/glass_card_test.dart
   ```
 
   Expected: compile failure — `Error when reading 'lib/ui/components/glass_card.dart': No such file or directory`.
@@ -945,7 +945,7 @@
 - [ ] **Step 5: Run GlassCard test to verify it passes**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/glass_card_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/glass_card_test.dart
   ```
 
   Expected: `All tests passed!` (4 tests).
@@ -957,8 +957,8 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/components/app_button.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/components/app_button.dart';
 
   void main() {
     testWidgets('primary button fires onPressed', (tester) async {
@@ -1027,7 +1027,7 @@
 - [ ] **Step 7: Run test to verify it fails**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/app_button_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/app_button_test.dart
   ```
 
   Expected: compile failure — `Error when reading 'lib/ui/components/app_button.dart': No such file or directory`.
@@ -1143,7 +1143,7 @@
 - [ ] **Step 9: Run test to verify it passes**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/app_button_test.dart && flutter analyze
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/app_button_test.dart && flutter analyze
   ```
 
   Expected: `All tests passed!` (4 tests), then `No issues found!`
@@ -1176,8 +1176,8 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/components/app_text_field.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/components/app_text_field.dart';
 
   TextEditingValue fmt(String oldText, String newText) {
     return UzPhoneInputFormatter().formatEditUpdate(
@@ -1261,7 +1261,7 @@
 - [ ] **Step 2: Run test to verify it fails**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/app_text_field_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/app_text_field_test.dart
   ```
 
   Expected: compile failure — `Error when reading 'lib/ui/components/app_text_field.dart': No such file or directory`.
@@ -1382,7 +1382,7 @@
 - [ ] **Step 4: Run test to verify it passes**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/app_text_field_test.dart && flutter analyze
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/app_text_field_test.dart && flutter analyze
   ```
 
   Expected: `All tests passed!` (6 tests), then `No issues found!`
@@ -1419,8 +1419,8 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/components/skeleton.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/components/skeleton.dart';
 
   void main() {
     testWidgets('SkeletonList renders itemCount shimmering boxes',
@@ -1454,7 +1454,7 @@
 - [ ] **Step 2: Run test to verify it fails**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/skeleton_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/skeleton_test.dart
   ```
 
   Expected: compile failure — `Error when reading 'lib/ui/components/skeleton.dart': No such file or directory`.
@@ -1578,7 +1578,7 @@
 - [ ] **Step 4: Run skeleton test to verify it passes**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/skeleton_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/skeleton_test.dart
   ```
 
   Expected: `All tests passed!` (2 tests).
@@ -1590,8 +1590,8 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/components/branded_loader.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/components/branded_loader.dart';
 
   void main() {
     testWidgets('BrandedLoader pulses (scale changes between frames)',
@@ -1630,7 +1630,7 @@
 - [ ] **Step 6: Run test to verify it fails**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/branded_loader_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/branded_loader_test.dart
   ```
 
   Expected: compile failure — `Error when reading 'lib/ui/components/branded_loader.dart': No such file or directory`.
@@ -1644,7 +1644,7 @@
 
   import '../tokens.dart';
 
-  /// Branded pulse loader: the Handsman logo mark (rounded square + stylized
+  /// Branded pulse loader: the TerraJobs logo mark (rounded square + stylized
   /// H strokes) looping a gentle scale/opacity pulse. Transform/opacity only.
   class BrandedLoader extends StatefulWidget {
     const BrandedLoader({super.key, this.size = 56});
@@ -1726,7 +1726,7 @@
 - [ ] **Step 8: Run test to verify it passes**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/branded_loader_test.dart && flutter analyze
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/branded_loader_test.dart && flutter analyze
   ```
 
   Expected: `All tests passed!` (2 tests), then `No issues found!`
@@ -1761,9 +1761,9 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/core/app_keys.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/components/app_banner.dart';
+  import 'package:terrajobs/core/app_keys.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/components/app_banner.dart';
 
   Future<void> pumpHost(WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(
@@ -1842,7 +1842,7 @@
 - [ ] **Step 2: Run test to verify it fails**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/app_banner_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/app_banner_test.dart
   ```
 
   Expected: compile failure — `Error when reading 'lib/ui/components/app_banner.dart': No such file or directory`.
@@ -2060,7 +2060,7 @@
 - [ ] **Step 4: Run test to verify it passes**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/app_banner_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/app_banner_test.dart
   ```
 
   Expected: `All tests passed!` (4 tests).
@@ -2140,7 +2140,7 @@
 - [ ] **Step 6: Verify analyze + full suite**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter analyze && flutter test
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter analyze && flutter test
   ```
 
   Expected: `No issues found!` then `All tests passed!`
@@ -2178,8 +2178,8 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/components/empty_state.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/components/empty_state.dart';
 
   void main() {
     testWidgets('renders icon, title, body and fires the action',
@@ -2221,7 +2221,7 @@
 - [ ] **Step 2: Run to verify failure, then implement EmptyState**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/empty_state_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/empty_state_test.dart
   ```
 
   Expected: compile failure (`lib/ui/components/empty_state.dart` missing). Then create `mobile/lib/ui/components/empty_state.dart`:
@@ -2312,9 +2312,9 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/components/confirm_dialog.dart';
-  import 'package:handsman/ui/tokens.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/components/confirm_dialog.dart';
+  import 'package:terrajobs/ui/tokens.dart';
 
   void main() {
     Future<void> pumpOpener(
@@ -2389,7 +2389,7 @@
 - [ ] **Step 4: Run to verify failure, then implement confirm_dialog**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/confirm_dialog_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/confirm_dialog_test.dart
   ```
 
   Expected: compile failure (`lib/ui/components/confirm_dialog.dart` missing). Then create `mobile/lib/ui/components/confirm_dialog.dart`:
@@ -2451,9 +2451,9 @@
   ```dart
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/components/status_chip.dart';
-  import 'package:handsman/ui/tokens.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/components/status_chip.dart';
+  import 'package:terrajobs/ui/tokens.dart';
 
   void main() {
     testWidgets('colors the localized label via tokens.jobStatusColor',
@@ -2483,7 +2483,7 @@
 - [ ] **Step 6: Run to verify failure, then implement StatusChip**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/ui/components/status_chip_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/ui/components/status_chip_test.dart
   ```
 
   Expected: compile failure (`lib/ui/components/status_chip.dart` missing). Then create `mobile/lib/ui/components/status_chip.dart`:
@@ -2534,7 +2534,7 @@
 - [ ] **Step 7: Full verify + commit**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter analyze && flutter test
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter analyze && flutter test
   ```
 
   Expected: `No issues found!` then `All tests passed!`
@@ -2572,7 +2572,7 @@
 
   ```python
   #!/usr/bin/env python3
-  """Render Handsman brand assets (app icon + splash logo) with Pillow.
+  """Render TerraJobs brand assets (app icon + splash logo) with Pillow.
 
   Usage:
       scripts/.venv/bin/python scripts/render_brand_assets.py
@@ -2645,28 +2645,28 @@
 - [ ] **Step 2: Create a scripts venv with Pillow and run the renderer** (backend/.venv has no Pillow — do NOT install into it)
 
   ```bash
-  python3 -m venv /Users/machouse/Desktop/Projects/handsman/scripts/.venv
-  /Users/machouse/Desktop/Projects/handsman/scripts/.venv/bin/pip install pillow
+  python3 -m venv /Users/machouse/Desktop/Projects/terrajobs/scripts/.venv
+  /Users/machouse/Desktop/Projects/terrajobs/scripts/.venv/bin/pip install pillow
   ```
 
   Expected: `Successfully installed pillow-<version>`.
 
   ```bash
-  /Users/machouse/Desktop/Projects/handsman/scripts/.venv/bin/python /Users/machouse/Desktop/Projects/handsman/scripts/render_brand_assets.py
+  /Users/machouse/Desktop/Projects/terrajobs/scripts/.venv/bin/python /Users/machouse/Desktop/Projects/terrajobs/scripts/render_brand_assets.py
   ```
 
   Expected output:
 
   ```
-  wrote /Users/machouse/Desktop/Projects/handsman/mobile/assets/brand/app_icon.png (1024x1024)
-  wrote /Users/machouse/Desktop/Projects/handsman/mobile/assets/brand/splash_logo.png (512x512)
+  wrote /Users/machouse/Desktop/Projects/terrajobs/mobile/assets/brand/app_icon.png (1024x1024)
+  wrote /Users/machouse/Desktop/Projects/terrajobs/mobile/assets/brand/splash_logo.png (512x512)
   ```
 
 - [ ] **Step 3: Verify the rendered PNGs**
 
   ```bash
-  sips -g pixelWidth -g pixelHeight /Users/machouse/Desktop/Projects/handsman/mobile/assets/brand/app_icon.png
-  sips -g pixelWidth -g pixelHeight /Users/machouse/Desktop/Projects/handsman/mobile/assets/brand/splash_logo.png
+  sips -g pixelWidth -g pixelHeight /Users/machouse/Desktop/Projects/terrajobs/mobile/assets/brand/app_icon.png
+  sips -g pixelWidth -g pixelHeight /Users/machouse/Desktop/Projects/terrajobs/mobile/assets/brand/splash_logo.png
   ```
 
   Expected: `pixelWidth: 1024` / `pixelHeight: 1024`, then `pixelWidth: 512` / `pixelHeight: 512`. Open both files and eyeball: indigo rounded square, cyan→violet H, icon has a solid dark backdrop, splash logo has transparent corners.
@@ -2719,7 +2719,7 @@
   Then:
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter pub get
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter pub get
   ```
 
   Expected: `Got dependencies!` (resolves without downgrades; both packages support Flutter 3.44/AGP 9).
@@ -2727,7 +2727,7 @@
 - [ ] **Step 5: Generate launcher icons**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && dart run flutter_launcher_icons
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && dart run flutter_launcher_icons
   ```
 
   Expected output ends with: `✓ Successfully generated launcher icons`.
@@ -2735,7 +2735,7 @@
 - [ ] **Step 6: Generate the native splash**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && dart run flutter_native_splash:create
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && dart run flutter_native_splash:create
   ```
 
   Expected output ends with: `Native splash complete.` (listing the Android drawables/styles and iOS storyboard it wrote).
@@ -2743,7 +2743,7 @@
 - [ ] **Step 7: Verify nothing broke**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter analyze && flutter test
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter analyze && flutter test
   ```
 
   Expected: `No issues found!` then `All tests passed!`
@@ -2751,10 +2751,10 @@
   Sanity-check generated files exist:
 
   ```bash
-  ls /Users/machouse/Desktop/Projects/handsman/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png \
-     /Users/machouse/Desktop/Projects/handsman/mobile/android/app/src/main/res/drawable/launch_background.xml \
-     /Users/machouse/Desktop/Projects/handsman/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json \
-     /Users/machouse/Desktop/Projects/handsman/mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage.png
+  ls /Users/machouse/Desktop/Projects/terrajobs/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png \
+     /Users/machouse/Desktop/Projects/terrajobs/mobile/android/app/src/main/res/drawable/launch_background.xml \
+     /Users/machouse/Desktop/Projects/terrajobs/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json \
+     /Users/machouse/Desktop/Projects/terrajobs/mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage.png
   ```
 
   Expected: all four paths print (no `No such file` errors).
@@ -2786,14 +2786,14 @@
 ## Workstream completion check
 
 ```bash
-cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter analyze && flutter test
+cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter analyze && flutter test
 ```
 
 Expected: `No issues found!` and `All tests passed!` (typography 2, tokens 7, app_theme 6, glass_card 4, app_button 4, app_text_field 6, skeleton 2, branded_loader 2, app_banner 4, empty_state 2, confirm_dialog 2, status_chip 2, plus the pre-existing sanity test = 44 tests).
 # Workstream 2 — Client core hardening (Tasks 10–16)
 
-All Flutter commands run from `/Users/machouse/Desktop/Projects/handsman/mobile`.
-All paths below are relative to `/Users/machouse/Desktop/Projects/handsman/mobile` unless stated otherwise.
+All Flutter commands run from `/Users/machouse/Desktop/Projects/terrajobs/mobile`.
+All paths below are relative to `/Users/machouse/Desktop/Projects/terrajobs/mobile` unless stated otherwise.
 
 Sequencing: 10 → 11 → 12 → 13 → 14 → 15 → 16 (each task builds on the previous one's code).
 
@@ -2845,7 +2845,7 @@ Shared conventions used by every task in this workstream:
   ```dart
   import 'package:flutter/services.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/core/token_store.dart';
+  import 'package:terrajobs/core/token_store.dart';
 
   /// In-memory TokenStore that never touches flutter_secure_storage, so plain
   /// unit tests need no platform-channel mocks.
@@ -2887,7 +2887,7 @@ Shared conventions used by every task in this workstream:
   import 'dart:convert';
 
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/core/api_client.dart';
+  import 'package:terrajobs/core/api_client.dart';
   import 'package:http/http.dart' as http;
   import 'package:http/testing.dart';
 
@@ -3286,7 +3286,7 @@ Shared conventions used by every task in this workstream:
 
   import 'package:cross_file/cross_file.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/core/api_client.dart';
+  import 'package:terrajobs/core/api_client.dart';
   import 'package:http/http.dart' as http;
   import 'package:http/testing.dart';
 
@@ -3616,9 +3616,9 @@ Shared conventions used by every task in this workstream:
   import 'dart:convert';
 
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/core/api_client.dart';
-  import 'package:handsman/models/user.dart';
-  import 'package:handsman/providers/auth_provider.dart';
+  import 'package:terrajobs/core/api_client.dart';
+  import 'package:terrajobs/models/user.dart';
+  import 'package:terrajobs/providers/auth_provider.dart';
   import 'package:http/http.dart' as http;
   import 'package:http/testing.dart';
 
@@ -3875,7 +3875,7 @@ Shared conventions used by every task in this workstream:
           ChangeNotifierProvider(create: (_) => ThemeProvider()),
           ChangeNotifierProvider(create: (_) => LocaleProvider()),
         ],
-        child: const HandsmanApp(),
+        child: const TerraJobsApp(),
       ),
     );
   }
@@ -3909,7 +3909,7 @@ Shared conventions used by every task in this workstream:
           ChangeNotifierProvider(create: (_) => ThemeProvider()),
           ChangeNotifierProvider(create: (_) => LocaleProvider()),
         ],
-        child: const HandsmanApp(),
+        child: const TerraJobsApp(),
       ),
     );
   }
@@ -4122,7 +4122,7 @@ Shared conventions used by every task in this workstream:
 
   import 'package:fake_async/fake_async.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/core/reconnecting_socket.dart';
+  import 'package:terrajobs/core/reconnecting_socket.dart';
 
   import '../helpers/fake_socket.dart';
 
@@ -4593,9 +4593,9 @@ Shared conventions used by every task in this workstream:
 
   import 'package:fake_async/fake_async.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/core/api_client.dart';
-  import 'package:handsman/core/realtime.dart';
-  import 'package:handsman/providers/notifications_provider.dart';
+  import 'package:terrajobs/core/api_client.dart';
+  import 'package:terrajobs/core/realtime.dart';
+  import 'package:terrajobs/providers/notifications_provider.dart';
   import 'package:http/http.dart' as http;
   import 'package:http/testing.dart';
 
@@ -4860,7 +4860,7 @@ Shared conventions used by every task in this workstream:
 
 **Files:**
 - Create: `lib/core/lifecycle.dart`
-- Modify: `lib/main.dart` (`HandsmanApp` becomes stateful; owns `AppLifecycleManager`; auth-state listener starts/stops realtime+polling)
+- Modify: `lib/main.dart` (`TerraJobsApp` becomes stateful; owns `AppLifecycleManager`; auth-state listener starts/stops realtime+polling)
 - Modify: `lib/providers/notifications_provider.dart` (add `pauseRealtime()` and `isPolling`)
 - Modify: `lib/screens/home_screen.dart` (delete the `build`-time bootstrap at lines 25, 32–42; tabs reload on the `resumed` stream)
 - Test: `test/core/lifecycle_test.dart`
@@ -4879,7 +4879,7 @@ Shared conventions used by every task in this workstream:
   void pauseRealtime(); // socket-only disconnect: does NOT drop the FCM token
   bool get isPolling;
   ```
-  `AppLifecycleManager` is exposed to the widget tree via `Provider<AppLifecycleManager>.value` wrapped around `MaterialApp` in `HandsmanApp.build` — screens reach it with `context.read<AppLifecycleManager>()`.
+  `AppLifecycleManager` is exposed to the widget tree via `Provider<AppLifecycleManager>.value` wrapped around `MaterialApp` in `TerraJobsApp.build` — screens reach it with `context.read<AppLifecycleManager>()`.
 
 **Steps:**
 
@@ -4890,16 +4890,16 @@ Shared conventions used by every task in this workstream:
 
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/core/api_client.dart';
-  import 'package:handsman/core/lifecycle.dart';
-  import 'package:handsman/core/realtime.dart';
-  import 'package:handsman/main.dart';
-  import 'package:handsman/providers/auth_provider.dart';
-  import 'package:handsman/providers/jobs_provider.dart';
-  import 'package:handsman/providers/locale_provider.dart';
-  import 'package:handsman/providers/notifications_provider.dart';
-  import 'package:handsman/providers/theme_provider.dart';
-  import 'package:handsman/providers/wallet_provider.dart';
+  import 'package:terrajobs/core/api_client.dart';
+  import 'package:terrajobs/core/lifecycle.dart';
+  import 'package:terrajobs/core/realtime.dart';
+  import 'package:terrajobs/main.dart';
+  import 'package:terrajobs/providers/auth_provider.dart';
+  import 'package:terrajobs/providers/jobs_provider.dart';
+  import 'package:terrajobs/providers/locale_provider.dart';
+  import 'package:terrajobs/providers/notifications_provider.dart';
+  import 'package:terrajobs/providers/theme_provider.dart';
+  import 'package:terrajobs/providers/wallet_provider.dart';
   import 'package:http/http.dart' as http;
   import 'package:http/testing.dart';
   import 'package:provider/provider.dart';
@@ -4984,7 +4984,7 @@ Shared conventions used by every task in this workstream:
           ChangeNotifierProvider(create: (_) => ThemeProvider()),
           ChangeNotifierProvider(create: (_) => LocaleProvider()),
         ],
-        child: const HandsmanApp(),
+        child: const TerraJobsApp(),
       ));
       await tester.pump();
       expect(notifications.isPolling, isFalse); // logged out: nothing runs
@@ -5072,7 +5072,7 @@ Shared conventions used by every task in this workstream:
     bool get isPolling => _poll != null;
   ```
 
-- [ ] **Step 5: Make `HandsmanApp` stateful and wire everything — `lib/main.dart`.**
+- [ ] **Step 5: Make `TerraJobsApp` stateful and wire everything — `lib/main.dart`.**
 
   5a. Add imports after `import 'core/app_keys.dart';`:
 
@@ -5083,8 +5083,8 @@ Shared conventions used by every task in this workstream:
   5b. Replace the class declaration and build-method opening. (This is the post-Task-3 shape of the class — Task 3 already deleted `_theme()` and switched `MaterialApp` to `AppTheme.light()/dark()`; if you see `_theme(` in `main.dart`, Task 3 has not landed yet — stop and run it first.)
 
   ```dart
-  class HandsmanApp extends StatelessWidget {
-    const HandsmanApp({super.key});
+  class TerraJobsApp extends StatelessWidget {
+    const TerraJobsApp({super.key});
 
     @override
     Widget build(BuildContext context) {
@@ -5093,14 +5093,14 @@ Shared conventions used by every task in this workstream:
   with:
 
   ```dart
-  class HandsmanApp extends StatefulWidget {
-    const HandsmanApp({super.key});
+  class TerraJobsApp extends StatefulWidget {
+    const TerraJobsApp({super.key});
 
     @override
-    State<HandsmanApp> createState() => _HandsmanAppState();
+    State<TerraJobsApp> createState() => _TerraJobsAppState();
   }
 
-  class _HandsmanAppState extends State<HandsmanApp> {
+  class _TerraJobsAppState extends State<TerraJobsApp> {
     late final AppLifecycleManager _lifecycle;
     late final AuthProvider _auth;
     late final NotificationsProvider _notifications;
@@ -5407,10 +5407,10 @@ Shared conventions used by every task in this workstream:
 
   ```dart
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/core/api_client.dart';
-  import 'package:handsman/models/notification.dart';
-  import 'package:handsman/providers/jobs_provider.dart';
-  import 'package:handsman/providers/wallet_provider.dart';
+  import 'package:terrajobs/core/api_client.dart';
+  import 'package:terrajobs/models/notification.dart';
+  import 'package:terrajobs/providers/jobs_provider.dart';
+  import 'package:terrajobs/providers/wallet_provider.dart';
 
   import '../helpers/test_stubs.dart';
 
@@ -5808,9 +5808,9 @@ Shared conventions used by every task in this workstream:
   ```
 # Workstream 3 — Backend Critical Security Fixes (Tasks 17–21)
 
-Part of the Handsman overhaul plan (spec: `docs/superpowers/specs/2026-07-03-handsman-overhaul-design.md`, §11 "Business-logic fixes", Phase A "critical security fixes").
+Part of the TerraJobs overhaul plan (spec: `docs/superpowers/specs/2026-07-03-terrajobs-overhaul-design.md`, §11 "Business-logic fixes", Phase A "critical security fixes").
 
-**Environment:** Django 5.1.15 + DRF 3.17.1 + SimpleJWT, SQLite dev DB, venv at `backend/.venv`. All backend commands run from `/Users/machouse/Desktop/Projects/handsman/backend`. All test commands use `.venv/bin/python manage.py test <dotted.path> -v 2`.
+**Environment:** Django 5.1.15 + DRF 3.17.1 + SimpleJWT, SQLite dev DB, venv at `backend/.venv`. All backend commands run from `/Users/machouse/Desktop/Projects/terrajobs/backend`. All test commands use `.venv/bin/python manage.py test <dotted.path> -v 2`.
 
 **Task ordering / dependencies:**
 - Task 17 → Task 18 touch the same files (`wallet/payments.py`, `wallet/views.py`, `wallet/tests.py`); do them in order.
@@ -6009,7 +6009,7 @@ class TopUpCallbackTests(APITestCase):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py test wallet -v 2
 ```
 
@@ -6232,7 +6232,7 @@ def topup_callback(request, provider):
 - [ ] **Step 4: Run tests to verify they pass**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py test wallet -v 2
 ```
 
@@ -6247,7 +6247,7 @@ Expected: `Ran 5 tests` … `OK`.
 - [ ] **Step 5: Commit**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman
+cd /Users/machouse/Desktop/Projects/terrajobs
 git add backend/config/settings.py backend/wallet/payments.py backend/wallet/views.py backend/wallet/tests.py
 git commit -m "wallet: gate top-up callback behind provider keys + signature verification"
 ```
@@ -6399,7 +6399,7 @@ class ConfirmTopUpStateMachineTests(TestCase):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py test wallet -v 2
 ```
 
@@ -6470,7 +6470,7 @@ class Migration(migrations.Migration):
 Verify the migration matches the model state:
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py makemigrations wallet --check --dry-run
 ```
 
@@ -6710,7 +6710,7 @@ with:
 - [ ] **Step 4: Run tests to verify they pass**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py test wallet -v 2
 ```
 
@@ -6725,7 +6725,7 @@ Expected: `Ran 5 tests` … `OK`.
 - [ ] **Step 5: Commit**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman
+cd /Users/machouse/Desktop/Projects/terrajobs
 git add backend/wallet/exceptions.py backend/wallet/models.py backend/wallet/migrations/0002_topup_provider_txn_unique.py backend/wallet/payments.py backend/wallet/views.py backend/wallet/tests.py
 git commit -m "wallet: harden confirm_topup - state machine, amount check, pk-keyed idempotency, unique provider txn"
 ```
@@ -6877,7 +6877,7 @@ class ApplyConcurrencyTests(TransactionTestCase):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py test wallet.tests.ApplyIdempotencyTests wallet.tests.ApplyConcurrencyTests -v 2
 ```
 
@@ -7035,7 +7035,7 @@ def _apply(wallet_id, op_type, amount, *, job=None, reference=None,
 - [ ] **Step 4: Run tests to verify they pass**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py test wallet -v 2
 ```
 
@@ -7050,7 +7050,7 @@ Expected: `Ran 5 tests` … `OK` (includes `test_idempotent_reserve_does_not_dou
 - [ ] **Step 5: Commit**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman
+cd /Users/machouse/Desktop/Projects/terrajobs
 git add backend/wallet/services.py backend/wallet/tests.py
 git commit -m "wallet: close _apply idempotency race (re-check under lock + IntegrityError recovery)"
 ```
@@ -7166,7 +7166,7 @@ class JobViewSetLockdownTests(APITestCase):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py test jobs.test_api -v 2
 ```
 
@@ -7219,7 +7219,7 @@ with:
 - [ ] **Step 4: Run tests to verify they pass**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py test jobs -v 2
 ```
 
@@ -7228,7 +7228,7 @@ Expected: `Ran 11 tests` … `OK` (6 new API tests + the 5 existing `jobs.tests`
 - [ ] **Step 5: Commit**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman
+cd /Users/machouse/Desktop/Projects/terrajobs
 git add backend/jobs/views.py backend/jobs/test_api.py
 git commit -m "jobs: disable generic PATCH/PUT/DELETE on JobViewSet; create via services.post_job"
 ```
@@ -7393,7 +7393,7 @@ class DomainErrorApiTests(APITestCase):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py test tests.test_api_errors -v 2
 ```
 
@@ -7748,7 +7748,7 @@ class ConfirmDayView(APIView):
 - [ ] **Step 4: Run tests to verify they pass**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman/backend
+cd /Users/machouse/Desktop/Projects/terrajobs/backend
 .venv/bin/python manage.py test tests.test_api_errors -v 2
 ```
 
@@ -7763,17 +7763,17 @@ Expected: all discovered tests pass — `OK` (includes `jobs.tests` 5, `jobs.tes
 - [ ] **Step 5: Commit**
 
 ```
-cd /Users/machouse/Desktop/Projects/handsman
+cd /Users/machouse/Desktop/Projects/terrajobs
 git add backend/config/exception_handler.py backend/config/settings.py backend/jobs/views.py backend/tests/test_api_errors.py
 git commit -m "api: map wallet/jobs domain exceptions to 4xx via DRF exception handler"
 ```
 # Workstream 4 — Platform Runability (iOS + Android) and Docs
 
-Tasks 22–25. Spec reference: `docs/superpowers/specs/2026-07-03-handsman-overhaul-design.md` §12 (Platform work), §14 Phase A row ("iPhone runability"), §15 (deferred items — free Apple ID, no paid Developer account).
+Tasks 22–25. Spec reference: `docs/superpowers/specs/2026-07-03-terrajobs-overhaul-design.md` §12 (Platform work), §14 Phase A row ("iPhone runability"), §15 (deferred items — free Apple ID, no paid Developer account).
 
 These are configuration and documentation tasks. TDD does not apply to plist/gradle/manifest edits, so Tasks 22, 23 and the doc half of 24 replace the write-test/run-test cycle with an explicit **VERIFICATION** step (build command and/or grep assertion) that must pass before commit. Task 24's `config.dart` change is real Dart code and gets a unit test.
 
-Environment facts used below: Flutter 3.44.0 stable (Dart 3.12), AGP 9.0.1, Kotlin 2.3.20, Gradle 9.1, Java 17. All `flutter` commands run from `/Users/machouse/Desktop/Projects/handsman/mobile`. All git commands run from the repo root `/Users/machouse/Desktop/Projects/handsman`.
+Environment facts used below: Flutter 3.44.0 stable (Dart 3.12), AGP 9.0.1, Kotlin 2.3.20, Gradle 9.1, Java 17. All `flutter` commands run from `/Users/machouse/Desktop/Projects/terrajobs/mobile`. All git commands run from the repo root `/Users/machouse/Desktop/Projects/terrajobs`.
 
 A fact worth knowing before touching iOS files: `mobile/.metadata` lists `ios/Runner.xcodeproj/project.pbxproj` under `unmanaged_files`, so the Flutter migrate tooling will never overwrite our bundle-id change. It does **not** protect anything else — which is exactly why `flutter create .` (currently recommended by GETTING_STARTED.md and README.md) is dangerous: it regenerates every non-unmanaged platform file, silently reverting the Info.plist, manifest, and gradle edits made in Tasks 22–23. Task 24 removes that instruction from both docs.
 
@@ -7789,26 +7789,26 @@ A fact worth knowing before touching iOS files: `mobile/.metadata` lists `ios/Ru
 
 **Interfaces:**
 - Consumes: existing `mobile/ios/Runner/Info.plist` structure (keys are kept in alphabetical order — `CADisable… < CFBundle… < LSRequiresIPhoneOS < NS… < UI…`); existing `project.pbxproj` build settings.
-- Produces: bundle id `uz.handsman.app` (tests target: `uz.handsman.app.RunnerTests`) — referenced by `docs/IPHONE_TESTING.md` (Task 24) and by the Phase C APNs work later; `docs/RELEASE_CHECKLIST.md` — later tasks (Android release signing, payments go-live) append lines to this file.
+- Produces: bundle id `uz.terrajobs.app` (tests target: `uz.terrajobs.app.RunnerTests`) — referenced by `docs/IPHONE_TESTING.md` (Task 24) and by the Phase C APNs work later; `docs/RELEASE_CHECKLIST.md` — later tasks (Android release signing, payments go-live) append lines to this file.
 
 Why: the spec (§12 iOS) requires the app to run on the owner's physical iPhone with a free Apple ID. Free-provisioning signing refuses the placeholder `com.example.*` id in practice (and it must change before any store submission anyway); the camera/photo permission strings prevent a guaranteed crash on proof upload; the ATS exception permits plain `http://<Mac-LAN-IP>:8000` during development.
 
 - [ ] **Step 1: Change the bundle identifier in ALL six build configurations with sed**
 
-  From `/Users/machouse/Desktop/Projects/handsman/mobile`:
+  From `/Users/machouse/Desktop/Projects/terrajobs/mobile`:
 
   ```bash
-  sed -i '' 's/com.example.handsman/uz.handsman.app/g' ios/Runner.xcodeproj/project.pbxproj
+  sed -i '' 's/uz.terrajobs.app/uz.terrajobs.app/g' ios/Runner.xcodeproj/project.pbxproj
   ```
 
-  This rewrites Runner (Debug/Release/Profile) to `uz.handsman.app` and RunnerTests (Debug/Release/Profile) to `uz.handsman.app.RunnerTests` in one pass — the RunnerTests occurrences are `com.example.handsman.RunnerTests`, so the global substitution produces the correct suffixed id.
+  This rewrites Runner (Debug/Release/Profile) to `uz.terrajobs.app` and RunnerTests (Debug/Release/Profile) to `uz.terrajobs.app.RunnerTests` in one pass — the RunnerTests occurrences are `uz.terrajobs.app.RunnerTests`, so the global substitution produces the correct suffixed id.
 
 - [ ] **Step 2: VERIFY the sed — grep assertions**
 
   ```bash
   grep -c 'PRODUCT_BUNDLE_IDENTIFIER' ios/Runner.xcodeproj/project.pbxproj
-  grep -c 'uz.handsman.app' ios/Runner.xcodeproj/project.pbxproj
-  grep -c 'com.example.handsman' ios/Runner.xcodeproj/project.pbxproj || echo "OK: no old id left"
+  grep -c 'uz.terrajobs.app' ios/Runner.xcodeproj/project.pbxproj
+  grep -c 'uz.terrajobs.app' ios/Runner.xcodeproj/project.pbxproj || echo "OK: no old id left"
   ```
 
   Expected output, in order:
@@ -7868,7 +7868,7 @@ Why: the spec (§12 iOS) requires the app to run on the owner's physical iPhone 
   Full file content:
 
   ```markdown
-  # Release Checklist — Handsman
+  # Release Checklist — TerraJobs
 
   Items that MUST be done before any store submission. Each was deliberately
   configured for local development and is unsafe or non-compliant in production.
@@ -7891,7 +7891,7 @@ Why: the spec (§12 iOS) requires the app to run on the owner's physical iPhone 
   ## Both platforms
 
   - [ ] Build releases with an explicit production API base:
-        `flutter build … --dart-define=API_BASE=https://api.handsman.uz`
+        `flutter build … --dart-define=API_BASE=https://api.terrajobs.uz`
         (release builds throw `StateError` at first network use if `API_BASE`
         is missing — see `mobile/lib/core/config.dart`).
   ```
@@ -7911,7 +7911,7 @@ Why: the spec (§12 iOS) requires the app to run on the owner's physical iPhone 
   true
   ```
 
-  Then the build (from `/Users/machouse/Desktop/Projects/handsman/mobile`):
+  Then the build (from `/Users/machouse/Desktop/Projects/terrajobs/mobile`):
 
   ```bash
   flutter build ios --debug --no-codesign
@@ -7928,9 +7928,9 @@ Why: the spec (§12 iOS) requires the app to run on the owner's physical iPhone 
 
   ```bash
   git add mobile/ios/Runner.xcodeproj/project.pbxproj mobile/ios/Runner/Info.plist docs/RELEASE_CHECKLIST.md
-  git commit -m "ios: bundle id uz.handsman.app, permission strings, dev ATS exception
+  git commit -m "ios: bundle id uz.terrajobs.app, permission strings, dev ATS exception
 
-  - PRODUCT_BUNDLE_IDENTIFIER com.example.handsman -> uz.handsman.app in all
+  - PRODUCT_BUNDLE_IDENTIFIER uz.terrajobs.app -> uz.terrajobs.app in all
     six build configurations (Runner + RunnerTests x Debug/Release/Profile)
   - Info.plist: NSCameraUsageDescription / NSPhotoLibraryUsageDescription
     (fixes guaranteed crash on proof upload), NSLocalNetworkUsageDescription,
@@ -7951,8 +7951,8 @@ Why: the spec (§12 iOS) requires the app to run on the owner's physical iPhone 
 - Test: none (config edit — VERIFICATION step: `flutter build apk --debug` + grep assertions)
 
 **Interfaces:**
-- Consumes: existing manifests and `build.gradle.kts` exactly as in the repo (namespace `com.example.handsman` on line 8 **stays** — `MainActivity.kt` lives at `android/app/src/main/kotlin/com/example/handsman/MainActivity.kt` and the manifest's `.MainActivity` resolves against the namespace, so no Kotlin file moves).
-- Produces: `applicationId "uz.handsman.app"` (must match the Firebase `google-services.json` created in Phase C — create the Firebase Android app with this id); `POST_NOTIFICATIONS` install-time declaration (Phase C's runtime-permission flow depends on it); `@xml/network_security_config` (debug source set only) that LAN-testing docs (Task 24) tell the user to extend with their Mac's IP.
+- Consumes: existing manifests and `build.gradle.kts` exactly as in the repo (namespace `uz.terrajobs.app` on line 8 **stays** — `MainActivity.kt` lives at `android/app/src/main/kotlin/com/example/terrajobs/MainActivity.kt` and the manifest's `.MainActivity` resolves against the namespace, so no Kotlin file moves).
+- Produces: `applicationId "uz.terrajobs.app"` (must match the Firebase `google-services.json` created in Phase C — create the Firebase Android app with this id); `POST_NOTIFICATIONS` install-time declaration (Phase C's runtime-permission flow depends on it); `@xml/network_security_config` (debug source set only) that LAN-testing docs (Task 24) tell the user to extend with their Mac's IP.
 
 Why: the spec (§12 Android) — release builds currently have **no network access at all** (main manifest lacks `INTERNET`; only the debug overlay declares it). `POST_NOTIFICATIONS` is required on Android 13+ for Phase C push. Cleartext HTTP to `10.0.2.2`/LAN hosts must be allowed in **debug only** (Android 9+ blocks cleartext by default). `minSdk = 24` is pinned explicitly per spec (also the floor for `android:networkSecurityConfig`, added in API 24).
 
@@ -8032,7 +8032,7 @@ Why: the spec (§12 Android) — release builds currently have **no network acce
   ```kotlin
       defaultConfig {
           // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-          applicationId = "com.example.handsman"
+          applicationId = "uz.terrajobs.app"
           // You can update the following values to match your application needs.
           // For more information, see: https://flutter.dev/to/review-gradle-config.
           minSdk = flutter.minSdkVersion
@@ -8046,7 +8046,7 @@ Why: the spec (§12 Android) — release builds currently have **no network acce
 
   ```kotlin
       defaultConfig {
-          applicationId = "uz.handsman.app"
+          applicationId = "uz.terrajobs.app"
           // Explicit floor (Android 7.0): required for networkSecurityConfig
           // and pinned so a Flutter default bump can't change it silently.
           minSdk = 24
@@ -8056,18 +8056,18 @@ Why: the spec (§12 Android) — release builds currently have **no network acce
       }
   ```
 
-  `namespace = "com.example.handsman"` on line 8 is deliberately **not** changed (it's the Kotlin package/R-class namespace, invisible to users and to the store; changing it would force moving `MainActivity.kt`).
+  `namespace = "uz.terrajobs.app"` on line 8 is deliberately **not** changed (it's the Kotlin package/R-class namespace, invisible to users and to the store; changing it would force moving `MainActivity.kt`).
 
 - [ ] **Step 5: VERIFY — grep assertions for every edit**
 
-  From `/Users/machouse/Desktop/Projects/handsman/mobile`:
+  From `/Users/machouse/Desktop/Projects/terrajobs/mobile`:
 
   ```bash
   grep -c 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
   grep -c 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml
-  grep -c 'applicationId = "uz.handsman.app"' android/app/build.gradle.kts
+  grep -c 'applicationId = "uz.terrajobs.app"' android/app/build.gradle.kts
   grep -c 'minSdk = 24' android/app/build.gradle.kts
-  grep -c 'namespace = "com.example.handsman"' android/app/build.gradle.kts
+  grep -c 'namespace = "uz.terrajobs.app"' android/app/build.gradle.kts
   grep -c 'android:networkSecurityConfig="@xml/network_security_config"' android/app/src/debug/AndroidManifest.xml
   grep -c 'cleartextTrafficPermitted="true"' android/app/src/debug/res/xml/network_security_config.xml
   ```
@@ -8100,13 +8100,13 @@ Why: the spec (§12 Android) — release builds currently have **no network acce
 
   ```bash
   git add mobile/android/app/src/main/AndroidManifest.xml mobile/android/app/src/debug/AndroidManifest.xml mobile/android/app/src/debug/res/xml/network_security_config.xml mobile/android/app/build.gradle.kts
-  git commit -m "android: INTERNET+POST_NOTIFICATIONS, debug cleartext config, uz.handsman.app id, minSdk 24
+  git commit -m "android: INTERNET+POST_NOTIFICATIONS, debug cleartext config, uz.terrajobs.app id, minSdk 24
 
   - main manifest gains INTERNET (release builds previously had no network
     access at all) and POST_NOTIFICATIONS (Android 13+, runtime flow in Phase C)
   - debug-only network_security_config allowing cleartext to 10.0.2.2 / LAN,
     wired via debug manifest overlay; release keeps the default cleartext block
-  - applicationId -> uz.handsman.app; explicit minSdk = 24; namespace unchanged
+  - applicationId -> uz.terrajobs.app; explicit minSdk = 24; namespace unchanged
 
   Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
   ```
@@ -8138,7 +8138,7 @@ Note on TDD honesty: the debug-passthrough test below **passes against the curre
   ```dart
   import 'package:flutter/foundation.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/core/config.dart';
+  import 'package:terrajobs/core/config.dart';
 
   void main() {
     // NOTE: these tests run in debug mode (kReleaseMode == false), so they
@@ -8181,7 +8181,7 @@ Note on TDD honesty: the debug-passthrough test below **passes against the curre
 
 - [ ] **Step 2: Run the test — passes against current code (regression baseline)**
 
-  From `/Users/machouse/Desktop/Projects/handsman/mobile`:
+  From `/Users/machouse/Desktop/Projects/terrajobs/mobile`:
 
   ```bash
   flutter test test/core/config_test.dart
@@ -8204,7 +8204,7 @@ Note on TDD honesty: the debug-passthrough test below **passes against the curre
 
   /// App-wide configuration.
   class AppConfig {
-    /// Optional explicit override via `--dart-define=API_BASE=https://api.handsman.uz`.
+    /// Optional explicit override via `--dart-define=API_BASE=https://api.terrajobs.uz`.
     static const String _explicit =
         String.fromEnvironment('API_BASE', defaultValue: '');
 
@@ -8260,7 +8260,7 @@ Note on TDD honesty: the debug-passthrough test below **passes against the curre
 
 - [ ] **Step 5: Rewrite the run-the-app docs in GETTING_STARTED.md**
 
-  Three edits to `/Users/machouse/Desktop/Projects/handsman/GETTING_STARTED.md`.
+  Three edits to `/Users/machouse/Desktop/Projects/terrajobs/GETTING_STARTED.md`.
 
   **(a)** In section 1, replace:
 
@@ -8374,7 +8374,7 @@ Note on TDD honesty: the debug-passthrough test below **passes against the curre
 
 - [ ] **Step 6: Remove `flutter create .` from README.md**
 
-  In `/Users/machouse/Desktop/Projects/handsman/README.md`, replace:
+  In `/Users/machouse/Desktop/Projects/terrajobs/README.md`, replace:
 
   ```markdown
   Mobile (with the backend running):
@@ -8405,7 +8405,7 @@ Note on TDD honesty: the debug-passthrough test below **passes against the curre
   Full file content:
 
   ```markdown
-  # Testing Handsman on a Physical iPhone (free Apple ID)
+  # Testing TerraJobs on a Physical iPhone (free Apple ID)
 
   You do NOT need a paid Apple Developer account to install debug builds on
   your own iPhone. A free Apple ID gives "personal team" signing with two
@@ -8435,9 +8435,9 @@ Note on TDD honesty: the debug-passthrough test below **passes against the curre
      **Signing & Capabilities** tab.
   3. Check **"Automatically manage signing"**.
   4. **Team:** pick your **Personal Team**.
-  5. Bundle Identifier should read `uz.handsman.app`. If Xcode reports the
+  5. Bundle Identifier should read `uz.terrajobs.app`. If Xcode reports the
      identifier is unavailable (someone else's free team claimed it), append a
-     suffix like `uz.handsman.app.<yourname>` — dev-only, harmless.
+     suffix like `uz.terrajobs.app.<yourname>` — dev-only, harmless.
   6. Xcode creates the provisioning profile automatically. A yellow "profile
      will expire in 7 days" note is expected with a free account.
 
@@ -8464,7 +8464,7 @@ Note on TDD honesty: the debug-passthrough test below **passes against the curre
   Management** → tap your Apple ID under *Developer App* → **Trust**. Launch
   again.
 
-  When the app first talks to the backend, iOS shows a **"Handsman would like
+  When the app first talks to the backend, iOS shows a **"TerraJobs would like
   to find and connect to devices on your local network"** prompt — tap
   **Allow** (this is the `NSLocalNetworkUsageDescription` permission; denying
   it blocks the LAN API connection).
@@ -8493,14 +8493,14 @@ Note on TDD honesty: the debug-passthrough test below **passes against the curre
   | "Developer Mode disabled" when launching | Settings → Privacy & Security → Developer Mode → ON, restart (section 3) |
   | App launches but every request fails / spinner forever | Backend not on `0.0.0.0:8000`, wrong `API_BASE` LAN IP, or phone on a different Wi-Fi. Test from the phone's Safari: `http://<LAN-IP>:8000/api/` should answer. |
   | Requests blocked, Xcode console mentions App Transport Security | The dev ATS exception (`NSAllowsArbitraryLoads`) is missing from `mobile/ios/Runner/Info.plist` — it ships in this repo; if you regenerated the iOS folder, restore it (and never run `flutter create .`). |
-  | Local-network permission never prompted / was denied | Settings → Privacy & Security → Local Network → enable **Handsman** |
+  | Local-network permission never prompted / was denied | Settings → Privacy & Security → Local Network → enable **TerraJobs** |
   | Worked last week, now "app is no longer available" | 7-day free-provisioning expiry — reconnect and `flutter run` to re-sign (section 5) |
   | Xcode wants a multi-GB download on first build | One-time iOS platform download — let it finish |
   ```
 
 - [ ] **Step 8: VERIFY — grep assertions on the docs**
 
-  From `/Users/machouse/Desktop/Projects/handsman`. The old instruction lines were exactly `flutter create .` followed by a `#`-comment; the warning prose added in Steps 5–6 never has that shape, so this pattern distinguishes runnable instruction from warning text:
+  From `/Users/machouse/Desktop/Projects/terrajobs`. The old instruction lines were exactly `flutter create .` followed by a `#`-comment; the warning prose added in Steps 5–6 never has that shape, so this pattern distinguishes runnable instruction from warning text:
 
   ```bash
   grep -n 'flutter create \. ' GETTING_STARTED.md README.md || echo "OK: no runnable flutter-create line"
@@ -8550,7 +8550,7 @@ Note on TDD honesty: the debug-passthrough test below **passes against the curre
 - Test: entire mobile + backend suites, both platform builds
 
 **Interfaces:**
-- Consumes: everything Tasks 22–24 produced (`uz.handsman.app` ids, manifests, `AppConfig` fail-fast, docs), plus all earlier workstreams' tests.
+- Consumes: everything Tasks 22–24 produced (`uz.terrajobs.app` ids, manifests, `AppConfig` fail-fast, docs), plus all earlier workstreams' tests.
 - Produces: a verified Phase A exit state (spec §14: "Each phase ends with tests green + a manual device check before the next begins"). No new interfaces.
 
 Every step is a gate: if the expected output does not appear, STOP, fix (per `superpowers:systematic-debugging`), and re-run the gate before proceeding. Do not reorder — static checks first, suites, builds, then manual smoke.
@@ -8558,7 +8558,7 @@ Every step is a gate: if the expected output does not appear, STOP, fix (per `su
 - [ ] **Step 1: Flutter static analysis**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter analyze
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter analyze
   ```
 
   Expected final line: `No issues found! (ran in Xs)`
@@ -8566,7 +8566,7 @@ Every step is a gate: if the expected output does not appear, STOP, fix (per `su
 - [ ] **Step 2: Flutter test suite**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test
   ```
 
   Expected final line: `All tests passed!`
@@ -8575,7 +8575,7 @@ Every step is a gate: if the expected output does not appear, STOP, fix (per `su
 - [ ] **Step 3: Backend test suite**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/backend && .venv/bin/python manage.py test -v 1
+  cd /Users/machouse/Desktop/Projects/terrajobs/backend && .venv/bin/python manage.py test -v 1
   ```
 
   Expected tail:
@@ -8590,7 +8590,7 @@ Every step is a gate: if the expected output does not appear, STOP, fix (per `su
 - [ ] **Step 4: Android debug build**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter build apk --debug
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter build apk --debug
   ```
 
   Expected final line: `✓ Built build/app/outputs/flutter-apk/app-debug.apk`
@@ -8598,7 +8598,7 @@ Every step is a gate: if the expected output does not appear, STOP, fix (per `su
 - [ ] **Step 5: iOS debug build (no codesign)**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter build ios --debug --no-codesign
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter build ios --debug --no-codesign
   ```
 
   Expected final line: `✓ Built build/ios/iphoneos/Runner.app`
@@ -8606,7 +8606,7 @@ Every step is a gate: if the expected output does not appear, STOP, fix (per `su
 
 - [ ] **Step 6: Manual smoke — Android emulator**
 
-  Start the backend (`cd /Users/machouse/Desktop/Projects/handsman/backend && .venv/bin/python manage.py runserver 0.0.0.0:8000`), boot an Android emulator, then `cd mobile && flutter run`. Verify each item:
+  Start the backend (`cd /Users/machouse/Desktop/Projects/terrajobs/backend && .venv/bin/python manage.py runserver 0.0.0.0:8000`), boot an Android emulator, then `cd mobile && flutter run`. Verify each item:
 
   - [ ] App cold-starts to the login screen with no red error screen and no exception spam in the `flutter run` console.
   - [ ] Log in as the demo worker from GETTING_STARTED.md (`+998901112233` / `demo12345`) — login succeeds (proves `INTERNET` permission + `10.0.2.2` cleartext path end-to-end).
@@ -8621,7 +8621,7 @@ Every step is a gate: if the expected output does not appear, STOP, fix (per `su
 - [ ] **Step 8: Commit stragglers + git log sanity**
 
   ```bash
-  cd /Users/machouse/Desktop/Projects/handsman
+  cd /Users/machouse/Desktop/Projects/terrajobs
   git status --short
   ```
 
@@ -8633,4 +8633,4 @@ Every step is a gate: if the expected output does not appear, STOP, fix (per `su
   git log --oneline -4
   ```
 
-  Expected: the three commits from Tasks 22, 23, 24 (newest first: `config: fail fast…`, `android: INTERNET+POST_NOTIFICATIONS…`, `ios: bundle id uz.handsman.app…`) above the pre-existing history. No commit mixes files from two tasks (`git show --stat <sha>` on each to confirm the file lists match the task boundaries).
+  Expected: the three commits from Tasks 22, 23, 24 (newest first: `config: fail fast…`, `android: INTERNET+POST_NOTIFICATIONS…`, `ios: bundle id uz.terrajobs.app…`) above the pre-existing history. No commit mixes files from two tasks (`git show --stat <sha>` on each to confirm the file lists match the task boundaries).

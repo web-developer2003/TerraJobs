@@ -1,8 +1,8 @@
-# Handsman Phase B — Screens Redesign + Localization Implementation Plan
+# TerraJobs Phase B — Screens Redesign + Localization Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Spec:** `docs/superpowers/specs/2026-07-03-handsman-overhaul-design.md` (Phase B row of §14; §2 §3 §4)
+**Spec:** `docs/superpowers/specs/2026-07-03-terrajobs-overhaul-design.md` (Phase B row of §14; §2 §3 §4)
 **Builds on:** Phase A foundation (complete on master; ledger `.git/sdd/progress.md`) — AppTokens/AppTheme/components, hardened providers/client, per-list loading/error contracts.
 
 **Goal:** Restyle every screen on the Phase A design system, restructure navigation (fix the hirer duplicate-tab bug, add a Chat inbox tab), and deliver full uz (default) / ru / en localization via flutter gen-l10n — retiring the hand-rolled `core/l10n.dart`.
@@ -58,7 +58,7 @@
 ## Tasks 1–5
 
 **Date:** 2026-07-05  
-**Repo root:** `/Users/machouse/Desktop/Projects/handsman`  
+**Repo root:** `/Users/machouse/Desktop/Projects/terrajobs`  
 **Flutter project root:** `mobile/`  
 **All commands run from `mobile/` unless noted.**  
 
@@ -71,7 +71,7 @@
 - `lib/ui/motion.dart` — `AppMotion.fast/base/slow/curve`
 - `lib/ui/components/` — `GlassCard`, `AppButton`, `AppTextField`, `UzPhoneInputFormatter`, `Skeleton.box/.line`, `SkeletonList`, `BrandedLoader`, `AppBanners.show(...)`, `EmptyState`, `showConfirmDialog`, `StatusChip`
 - `lib/providers/` — `JobsProvider`, `WalletProvider`, `AuthProvider`, `LocaleProvider` (lang: 'en'|'uz'|'ru', uses FlutterSecureStorage)
-- `lib/main.dart` — `WidgetsFlutterBinding.ensureInitialized()` at top of `main()`; lifecycle/realtime wired in `_HandsmanAppState`
+- `lib/main.dart` — `WidgetsFlutterBinding.ensureInitialized()` at top of `main()`; lifecycle/realtime wired in `_TerraJobsAppState`
 
 ---
 
@@ -103,7 +103,7 @@
 **Interfaces:**
 - **Produces:** `AppLocalizations` class (output-class, generated) — accessed via `AppLocalizations.of(context)!`
 - **Produces:** `localeListResolutionCallback` — uz-first fallback logic (see steps below)
-- **Consumes:** `LocaleProvider.lang` (String 'en'|'uz'|'ru') — converted to `Locale` in `_HandsmanAppState.build`
+- **Consumes:** `LocaleProvider.lang` (String 'en'|'uz'|'ru') — converted to `Locale` in `_TerraJobsAppState.build`
 - **Consumes:** `AppLocalizations.delegate`, `GlobalMaterialLocalizations.delegate`, `GlobalWidgetsLocalizations.delegate`, `GlobalCupertinoLocalizations.delegate`
 
 **Steps:**
@@ -115,7 +115,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
 
 Widget _wrap(Locale locale, Widget child) => MaterialApp(
       locale: locale,
@@ -154,7 +154,7 @@ void main() {
       }),
     ));
     await tester.pumpAndSettle();
-    expect(l.appTitle, 'Handsman');
+    expect(l.appTitle, 'TerraJobs');
     expect(l.commonCancel, isNotEmpty);
   });
 
@@ -168,7 +168,7 @@ void main() {
       }),
     ));
     await tester.pumpAndSettle();
-    expect(l.appTitle, 'Handsman');
+    expect(l.appTitle, 'TerraJobs');
     expect(l.commonSave, isNotEmpty);
     expect(l.commonError, isNotEmpty);
     expect(l.commonLoading, isNotEmpty);
@@ -196,7 +196,7 @@ nullable-getter: false
 ```json
 {
   "@@locale": "en",
-  "appTitle": "Handsman",
+  "appTitle": "TerraJobs",
   "@appTitle": { "description": "App title shown in browser tab / about screen." },
   "commonRetry": "Retry",
   "@commonRetry": { "description": "Generic retry button label." },
@@ -216,7 +216,7 @@ nullable-getter: false
 ```json
 {
   "@@locale": "uz",
-  "appTitle": "Handsman",
+  "appTitle": "TerraJobs",
   "commonRetry": "Qayta urinish",
   "commonCancel": "Bekor qilish",
   "commonSave": "Saqlash",
@@ -230,7 +230,7 @@ nullable-getter: false
 ```json
 {
   "@@locale": "ru",
-  "appTitle": "Handsman",
+  "appTitle": "TerraJobs",
   "commonRetry": "Повторить",
   "commonCancel": "Отмена",
   "commonSave": "Сохранить",
@@ -271,7 +271,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/gen/app_localizations.dart';
 ```
 
-  **Exact hunk — replace the `build` method of `_HandsmanAppState`** (find by the `Widget build` signature inside `_HandsmanAppState`):
+  **Exact hunk — replace the `build` method of `_TerraJobsAppState`** (find by the `Widget build` signature inside `_TerraJobsAppState`):
 
 ```dart
   @override
@@ -282,7 +282,7 @@ import 'l10n/gen/app_localizations.dart';
     return Provider<AppLifecycleManager>.value(
       value: _lifecycle,
       child: MaterialApp(
-        title: 'Handsman',
+        title: 'TerraJobs',
         debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
         scaffoldMessengerKey: scaffoldMessengerKey,
@@ -369,7 +369,7 @@ git commit -m "l10n: add gen-l10n infra (ARBs, l10n.yaml, MaterialApp delegates)
 ```dart
 // mobile/test/core/format_test.dart
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/format.dart';
+import 'package:terrajobs/core/format.dart';
 
 void main() {
   group('formatSom', () {
@@ -619,14 +619,14 @@ Current code (`home_screen.dart:34`) puts `_MyJobsTab(role: 'hirer')` at both in
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
-import 'package:handsman/models/user.dart';
-import 'package:handsman/providers/auth_provider.dart';
-import 'package:handsman/providers/jobs_provider.dart';
-import 'package:handsman/providers/notifications_provider.dart';
-import 'package:handsman/providers/wallet_provider.dart';
-import 'package:handsman/screens/home_screen.dart';
-import 'package:handsman/ui/app_theme.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/models/user.dart';
+import 'package:terrajobs/providers/auth_provider.dart';
+import 'package:terrajobs/providers/jobs_provider.dart';
+import 'package:terrajobs/providers/notifications_provider.dart';
+import 'package:terrajobs/providers/wallet_provider.dart';
+import 'package:terrajobs/screens/home_screen.dart';
+import 'package:terrajobs/ui/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/test_stubs.dart';
@@ -734,8 +734,8 @@ void main() {
 ```dart
 // Add inside test/helpers/test_stubs.dart
 
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/core/token_store.dart';
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/core/token_store.dart';
 import 'package:http/http.dart' as http;
 
 class _StubHttpClient extends http.BaseClient {
@@ -1362,13 +1362,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
-import 'package:handsman/models/chat.dart';
-import 'package:handsman/models/user.dart';
-import 'package:handsman/providers/auth_provider.dart';
-import 'package:handsman/screens/inbox_screen.dart';
-import 'package:handsman/ui/app_theme.dart';
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/models/chat.dart';
+import 'package:terrajobs/models/user.dart';
+import 'package:terrajobs/providers/auth_provider.dart';
+import 'package:terrajobs/screens/inbox_screen.dart';
+import 'package:terrajobs/ui/app_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
@@ -1757,7 +1757,7 @@ git commit -m "chat: minimal inbox screen with conversation tiles, pull-to-refre
 ### Task 5: Migrate Shell-Level Strings to `AppLocalizations`
 
 **Files:**
-- **Modify** `mobile/lib/main.dart` — replace literal `'Handsman'` title with `appTitle` key via `onGenerateTitle`
+- **Modify** `mobile/lib/main.dart` — replace literal `'TerraJobs'` title with `appTitle` key via `onGenerateTitle`
 - **Modify** `mobile/lib/l10n/app_en.arb`, `app_uz.arb`, `app_ru.arb` — add any missing shell keys
 - **Regenerate** `lib/l10n/gen/`
 - **Create** `mobile/test/l10n/shell_strings_test.dart`
@@ -1776,7 +1776,7 @@ git commit -m "chat: minimal inbox screen with conversation tiles, pull-to-refre
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
 
 void main() {
   testWidgets('onGenerateTitle returns appTitle for uz locale', (tester) async {
@@ -1797,7 +1797,7 @@ void main() {
       home: const SizedBox.shrink(),
     ));
     await tester.pumpAndSettle();
-    expect(generatedTitle, 'Handsman');
+    expect(generatedTitle, 'TerraJobs');
   });
 
   testWidgets('onGenerateTitle returns appTitle for ru locale', (tester) async {
@@ -1818,20 +1818,20 @@ void main() {
       home: const SizedBox.shrink(),
     ));
     await tester.pumpAndSettle();
-    expect(generatedTitle, 'Handsman');
+    expect(generatedTitle, 'TerraJobs');
   });
 }
 ```
 
 - [ ] **Run** `cd mobile && flutter test test/l10n/shell_strings_test.dart`  
-  **Expected:** FAIL — `main.dart` still uses a hard-coded `title: 'Handsman'`.
+  **Expected:** FAIL — `main.dart` still uses a hard-coded `title: 'TerraJobs'`.
 
-- [ ] **Modify** `mobile/lib/main.dart` — in `_HandsmanAppState.build`, replace:
+- [ ] **Modify** `mobile/lib/main.dart` — in `_TerraJobsAppState.build`, replace:
 
   Old:
   ```dart
         child: MaterialApp(
-          title: 'Handsman',
+          title: 'TerraJobs',
   ```
 
   New:
@@ -1989,12 +1989,12 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 
-import 'package:handsman/core/api_exception.dart';
-import 'package:handsman/l10n/app_localizations.dart';
-import 'package:handsman/providers/auth_provider.dart';
-import 'package:handsman/screens/login_screen.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/app_banner.dart';
+import 'package:terrajobs/core/api_exception.dart';
+import 'package:terrajobs/l10n/app_localizations.dart';
+import 'package:terrajobs/providers/auth_provider.dart';
+import 'package:terrajobs/screens/login_screen.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/app_banner.dart';
 
 @GenerateMocks([AuthProvider])
 import 'login_screen_test.mocks.dart';
@@ -2526,13 +2526,13 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 
-import 'package:handsman/core/api_exception.dart';
-import 'package:handsman/l10n/app_localizations.dart';
-import 'package:handsman/providers/auth_provider.dart';
-import 'package:handsman/screens/register_screen.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/app_banner.dart';
-import 'package:handsman/ui/components/glass_card.dart';
+import 'package:terrajobs/core/api_exception.dart';
+import 'package:terrajobs/l10n/app_localizations.dart';
+import 'package:terrajobs/providers/auth_provider.dart';
+import 'package:terrajobs/screens/register_screen.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/app_banner.dart';
+import 'package:terrajobs/ui/components/glass_card.dart';
 
 @GenerateMocks([AuthProvider])
 import 'register_screen_test.mocks.dart';
@@ -3160,7 +3160,7 @@ class _RoleTile extends StatelessWidget {
 - `mobile/lib/core/format.dart` — `String formatSom(num amount)`
 - All Phase A components
 
-> **Note on Category:** The import in `post_job_screen.dart` uses `../models/user.dart` for `Category` (the `import 'package:handsman/models/user.dart'` style exposes `Category` via `job.dart`'s import chain). In practice `Category` is accessed through `JobsProvider.categories` which returns `List<Category>`. The actual model class is in `mobile/lib/models/user.dart`. Use `import '../models/user.dart' show Category;` (or rely on the re-export pattern already in `jobs_provider.dart` which uses `hide Category` from `foundation`).
+> **Note on Category:** The import in `post_job_screen.dart` uses `../models/user.dart` for `Category` (the `import 'package:terrajobs/models/user.dart'` style exposes `Category` via `job.dart`'s import chain). In practice `Category` is accessed through `JobsProvider.categories` which returns `List<Category>`. The actual model class is in `mobile/lib/models/user.dart`. Use `import '../models/user.dart' show Category;` (or rely on the re-export pattern already in `jobs_provider.dart` which uses `hide Category` from `foundation`).
 
 ### Interfaces
 
@@ -3216,12 +3216,12 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 
-import 'package:handsman/l10n/app_localizations.dart';
-import 'package:handsman/models/job.dart';
-import 'package:handsman/providers/jobs_provider.dart';
-import 'package:handsman/screens/post_job_screen.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/app_banner.dart';
+import 'package:terrajobs/l10n/app_localizations.dart';
+import 'package:terrajobs/models/job.dart';
+import 'package:terrajobs/providers/jobs_provider.dart';
+import 'package:terrajobs/screens/post_job_screen.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/app_banner.dart';
 
 // Reuse mock from previous tests or generate here.
 @GenerateMocks([JobsProvider])
@@ -3985,7 +3985,7 @@ await context.read<AuthProvider>().register(
 ```dart
 // mobile/test/core/format_test.dart
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/format.dart';
+import 'package:terrajobs/core/format.dart';
 
 void main() {
   group('e164FromMasked', () {
@@ -4194,11 +4194,11 @@ After every task, `cd mobile && flutter analyze` must report zero issues. Common
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/app_localizations.dart';
-import 'package:handsman/models/job.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/status_chip.dart';
-import 'package:handsman/widgets/job_card.dart';
+import 'package:terrajobs/l10n/app_localizations.dart';
+import 'package:terrajobs/models/job.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/status_chip.dart';
+import 'package:terrajobs/widgets/job_card.dart';
 
 Job _makeJob({
   int id = 1,
@@ -4634,12 +4634,12 @@ Also append status-label ARB keys to all three files (consumed by `_localizedSta
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/app_localizations.dart';
-import 'package:handsman/models/job.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/empty_state.dart';
-import 'package:handsman/ui/components/skeleton.dart';
-import 'package:handsman/screens/home_screen.dart';
+import 'package:terrajobs/l10n/app_localizations.dart';
+import 'package:terrajobs/models/job.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/empty_state.dart';
+import 'package:terrajobs/ui/components/skeleton.dart';
+import 'package:terrajobs/screens/home_screen.dart';
 
 // _FeedTabBody and _MyJobsTabBody are package-private in home_screen.dart.
 // We expose them via @visibleForTesting top-level functions FeedTabBodyForTest
@@ -5309,14 +5309,14 @@ class _ErrorBody extends StatelessWidget {
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/app_localizations.dart';
-import 'package:handsman/models/job.dart';
-import 'package:handsman/models/user.dart';
-import 'package:handsman/screens/job_detail/applicants_section.dart';
-import 'package:handsman/screens/job_detail/days_section.dart';
-import 'package:handsman/screens/job_detail/detail_error_view.dart';
-import 'package:handsman/screens/job_detail/job_header_section.dart';
-import 'package:handsman/ui/app_theme.dart';
+import 'package:terrajobs/l10n/app_localizations.dart';
+import 'package:terrajobs/models/job.dart';
+import 'package:terrajobs/models/user.dart';
+import 'package:terrajobs/screens/job_detail/applicants_section.dart';
+import 'package:terrajobs/screens/job_detail/days_section.dart';
+import 'package:terrajobs/screens/job_detail/detail_error_view.dart';
+import 'package:terrajobs/screens/job_detail/job_header_section.dart';
+import 'package:terrajobs/ui/app_theme.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
       theme: AppTheme.light(),
@@ -6545,17 +6545,17 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/app_localizations.dart';
-import 'package:handsman/models/job.dart';
-import 'package:handsman/models/user.dart';
-import 'package:handsman/screens/job_detail/actions_section.dart';
-import 'package:handsman/screens/job_detail/days_section.dart';
-import 'package:handsman/screens/job_detail/detail_error_view.dart';
-import 'package:handsman/screens/job_detail/job_header_section.dart';
-import 'package:handsman/screens/job_detail/offer_section.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/glass_card.dart';
-import 'package:handsman/ui/components/status_chip.dart';
+import 'package:terrajobs/l10n/app_localizations.dart';
+import 'package:terrajobs/models/job.dart';
+import 'package:terrajobs/models/user.dart';
+import 'package:terrajobs/screens/job_detail/actions_section.dart';
+import 'package:terrajobs/screens/job_detail/days_section.dart';
+import 'package:terrajobs/screens/job_detail/detail_error_view.dart';
+import 'package:terrajobs/screens/job_detail/job_header_section.dart';
+import 'package:terrajobs/screens/job_detail/offer_section.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/glass_card.dart';
+import 'package:terrajobs/ui/components/status_chip.dart';
 
 Widget _wrap(Widget child, {ThemeData? theme}) => MaterialApp(
       theme: theme ?? AppTheme.light(),
@@ -7419,12 +7419,12 @@ Add import: `'../ui/components/app_banner.dart'`
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/app_localizations.dart';
-import 'package:handsman/providers/jobs_provider.dart';
-import 'package:handsman/screens/worker_history_screen.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/app_button.dart';
-import 'package:handsman/ui/components/glass_card.dart';
+import 'package:terrajobs/l10n/app_localizations.dart';
+import 'package:terrajobs/providers/jobs_provider.dart';
+import 'package:terrajobs/screens/worker_history_screen.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/app_button.dart';
+import 'package:terrajobs/ui/components/glass_card.dart';
 import 'package:provider/provider.dart';
 
 class _FakeJobsProvider extends ChangeNotifier implements JobsProvider {
@@ -8255,11 +8255,11 @@ append to the ARB files.
 **Steps:**
 
 - [ ] **[TEST — failing]** Create `test/screens/wallet_screen_test.dart`.
-  Import `package:flutter_test/flutter_test.dart`, `package:handsman/ui/app_theme.dart`,
-  `package:handsman/ui/tokens.dart`, `package:handsman/ui/components/glass_card.dart`,
-  `package:handsman/ui/components/skeleton.dart`,
-  `package:handsman/screens/wallet_screen.dart`,
-  `package:handsman/providers/wallet_provider.dart`, and the test stubs.
+  Import `package:flutter_test/flutter_test.dart`, `package:terrajobs/ui/app_theme.dart`,
+  `package:terrajobs/ui/tokens.dart`, `package:terrajobs/ui/components/glass_card.dart`,
+  `package:terrajobs/ui/components/skeleton.dart`,
+  `package:terrajobs/screens/wallet_screen.dart`,
+  `package:terrajobs/providers/wallet_provider.dart`, and the test stubs.
   Write a `_pump` helper that wraps the screen in `MaterialApp` (with
   `AppTheme.light()`, `AppLocalizations.delegate`, `localizationsDelegates`,
   `supportedLocales`) and a `ChangeNotifierProvider<WalletProvider>` backed by a
@@ -8279,7 +8279,7 @@ append to the ARB files.
   - `walletScreen_topUpDialog_acceptsNumericInput`: tap top-up button → dialog
     appears with an `AppTextField` using numeric keyboard type.
 
-  Run: `cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/screens/wallet_screen_test.dart` — **expected: all fail**.
+  Run: `cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/screens/wallet_screen_test.dart` — **expected: all fail**.
 
 - [ ] **[PUBSPEC]** In `pubspec.yaml`, under `dependencies:`, add:
   ```yaml
@@ -8607,7 +8607,7 @@ append to the ARB files.
 
 - [ ] **[VERIFY — passing]** Run:
   ```
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/screens/wallet_screen_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/screens/wallet_screen_test.dart
   ```
   All six tests must pass. Fix any failures before proceeding.
 
@@ -9086,7 +9086,7 @@ append to the ARB files.
 
 - [ ] **[VERIFY — passing]** Run:
   ```
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/screens/profile_screen_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/screens/profile_screen_test.dart
   ```
   All eight tests must pass.
 
@@ -9362,7 +9362,7 @@ append to the ARB files.
 
 - [ ] **[VERIFY — passing]** Run:
   ```
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/screens/settings_screen_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/screens/settings_screen_test.dart
   ```
   All six tests must pass.
 
@@ -9711,7 +9711,7 @@ append to the ARB files.
 
 - [ ] **[VERIFY — passing]** Run:
   ```
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/screens/notifications_screen_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/screens/notifications_screen_test.dart
   ```
   All eight tests must pass.
 
@@ -9772,14 +9772,14 @@ append to the ARB files.
 
   import 'package:flutter/material.dart';
   import 'package:flutter_test/flutter_test.dart';
-  import 'package:handsman/models/chat.dart';
-  import 'package:handsman/ui/app_theme.dart';
-  import 'package:handsman/ui/tokens.dart';
+  import 'package:terrajobs/models/chat.dart';
+  import 'package:terrajobs/ui/app_theme.dart';
+  import 'package:terrajobs/ui/tokens.dart';
 
   // These are extracted from chat_screen.dart and re-exported for testing.
   // The implementation task will make them package-visible (file-private with
   // @visibleForTesting annotation, or moved to a separate _chat_widgets.dart).
-  import 'package:handsman/screens/chat_screen.dart'
+  import 'package:terrajobs/screens/chat_screen.dart'
       show BubbleRowForTest, DaySeparatorForTest;
 
   void main() {
@@ -10113,7 +10113,7 @@ append to the ARB files.
 
 - [ ] **[VERIFY — passing]** Run:
   ```
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test test/screens/chat_screen_test.dart
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test test/screens/chat_screen_test.dart
   ```
   All five tests must pass. Fix any failures.
 
@@ -10143,7 +10143,7 @@ append to the ARB files.
 
 - [ ] **[AUDIT]** Run the grep that lists every remaining `L10n.` call site:
   ```
-  grep -rn "L10n\." /Users/machouse/Desktop/Projects/handsman/mobile/lib/ --include="*.dart"
+  grep -rn "L10n\." /Users/machouse/Desktop/Projects/terrajobs/mobile/lib/ --include="*.dart"
   ```
   At this point (after Tasks 16 and 17), the only hits should be in
   `lib/screens/job_detail_screen.dart` and `lib/core/l10n.dart` itself.
@@ -10224,7 +10224,7 @@ append to the ARB files.
 
 - [ ] **[DELETE `lib/core/l10n.dart`]**
   ```
-  rm /Users/machouse/Desktop/Projects/handsman/mobile/lib/core/l10n.dart
+  rm /Users/machouse/Desktop/Projects/terrajobs/mobile/lib/core/l10n.dart
   ```
 
 - [ ] **[TEST — gate]** Create `test/core/l10n_deletion_test.dart`:
@@ -10249,27 +10249,27 @@ append to the ARB files.
 
 - [ ] **[GREP VERIFICATION]** Run the zero-reference check:
   ```
-  grep -rn "core/l10n" /Users/machouse/Desktop/Projects/handsman/mobile/lib/ --include="*.dart"
-  grep -rn "L10n\." /Users/machouse/Desktop/Projects/handsman/mobile/lib/ --include="*.dart"
+  grep -rn "core/l10n" /Users/machouse/Desktop/Projects/terrajobs/mobile/lib/ --include="*.dart"
+  grep -rn "L10n\." /Users/machouse/Desktop/Projects/terrajobs/mobile/lib/ --include="*.dart"
   ```
   Both commands must produce **zero output**. If any matches remain, migrate
   them before proceeding.
 
 - [ ] **[FULL TEST SUITE]**
   ```
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter test
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter test
   ```
   All tests must pass (green). This is the Phase B gate.
 
 - [ ] **[ANALYZE]**
   ```
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter analyze
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter analyze
   ```
   Zero errors, zero warnings.
 
 - [ ] **[DEBUG APK BUILD]**
   ```
-  cd /Users/machouse/Desktop/Projects/handsman/mobile && flutter build apk --debug
+  cd /Users/machouse/Desktop/Projects/terrajobs/mobile && flutter build apk --debug
   ```
   Expected output includes `✓ Built build/app/outputs/flutter-apk/app-debug.apk`.
   No compilation errors. Ignore Kotlin metadata warnings if present — they are

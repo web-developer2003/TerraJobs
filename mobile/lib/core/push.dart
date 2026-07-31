@@ -45,7 +45,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await local.init();
   await local.show(
     channelId: channel,
-    title: message.data['title']?.toString() ?? 'Handsman',
+    title: message.data['title']?.toString() ?? 'TerraJobs',
     body: message.data['body']?.toString(),
     payload: jsonEncode(message.data),
   );
@@ -268,7 +268,7 @@ class PushService {
     if (!NotificationDedup.claim(id)) return false;
     final channel = PushChannels.forKind(data['type']?.toString());
     if (channel != null) {
-      showLocal(channel, notificationTitle ?? 'Handsman', notificationBody,
+      showLocal(channel, notificationTitle ?? 'TerraJobs', notificationBody,
           jsonEncode(data));
     }
     return true;

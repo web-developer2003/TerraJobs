@@ -1,4 +1,4 @@
-"""Root URL configuration for Handsman.
+"""Root URL configuration for TerraJobs.
 
 All REST endpoints live under /api/. Websocket routes are defined in
 chat/routing.py and wired in config/asgi.py.

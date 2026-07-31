@@ -1,8 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/tokens.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/tokens.dart';
 
 void main() {
   testWidgets('AppTokens.of resolves from the light theme', (tester) async {

@@ -16,7 +16,7 @@ from accounts.models import Role, WorkerProfile
 
 User = get_user_model()
 
-MEDIA_ROOT = tempfile.mkdtemp(prefix="handsman-accounts-test-media-")
+MEDIA_ROOT = tempfile.mkdtemp(prefix="terrajobs-accounts-test-media-")
 
 
 def png_bytes():

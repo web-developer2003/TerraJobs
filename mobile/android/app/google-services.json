@@ -1,15 +1,15 @@
 {
   "project_info": {
     "project_number": "1006351269016",
-    "project_id": "handsman-6d1e9",
-    "storage_bucket": "handsman-6d1e9.firebasestorage.app"
+    "project_id": "terrajobs-6d1e9",
+    "storage_bucket": "terrajobs-6d1e9.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
         "mobilesdk_app_id": "1:1006351269016:android:675460ae92ffb8b7f564ed",
         "android_client_info": {
-          "package_name": "uz.handsman.app"
+          "package_name": "uz.terrajobs.app"
         }
       },
       "oauth_client": [],

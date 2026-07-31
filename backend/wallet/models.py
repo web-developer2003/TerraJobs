@@ -32,7 +32,7 @@ class Wallet(models.Model):
     @property
     def meets_minimum(self) -> bool:
         """Whether the wallet has the minimum balance required to take jobs."""
-        minimum = Decimal(settings.HANDSMAN["MIN_WALLET_BALANCE"])
+        minimum = Decimal(settings.TERRAJOBS["MIN_WALLET_BALANCE"])
         return self.total >= minimum
 
     def __str__(self) -> str:

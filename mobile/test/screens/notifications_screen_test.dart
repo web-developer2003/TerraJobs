@@ -11,22 +11,22 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:handsman/core/api_exception.dart';
-import 'package:handsman/core/app_keys.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
-import 'package:handsman/models/job.dart';
-import 'package:handsman/models/notification.dart';
-import 'package:handsman/models/user.dart';
-import 'package:handsman/providers/auth_provider.dart';
-import 'package:handsman/providers/jobs_provider.dart';
-import 'package:handsman/providers/notifications_provider.dart';
-import 'package:handsman/screens/job_detail_screen.dart';
-import 'package:handsman/screens/notifications_screen.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/app_banner.dart';
-import 'package:handsman/ui/components/empty_state.dart';
-import 'package:handsman/ui/components/skeleton.dart';
-import 'package:handsman/ui/tokens.dart';
+import 'package:terrajobs/core/api_exception.dart';
+import 'package:terrajobs/core/app_keys.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/models/job.dart';
+import 'package:terrajobs/models/notification.dart';
+import 'package:terrajobs/models/user.dart';
+import 'package:terrajobs/providers/auth_provider.dart';
+import 'package:terrajobs/providers/jobs_provider.dart';
+import 'package:terrajobs/providers/notifications_provider.dart';
+import 'package:terrajobs/screens/job_detail_screen.dart';
+import 'package:terrajobs/screens/notifications_screen.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/app_banner.dart';
+import 'package:terrajobs/ui/components/empty_state.dart';
+import 'package:terrajobs/ui/components/skeleton.dart';
+import 'package:terrajobs/ui/tokens.dart';
 
 import '../helpers/test_stubs.dart';
 

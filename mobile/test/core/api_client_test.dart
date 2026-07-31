@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_client.dart';
+import 'package:terrajobs/core/api_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 

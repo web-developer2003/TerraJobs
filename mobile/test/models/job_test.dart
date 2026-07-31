@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/models/job.dart';
+import 'package:terrajobs/models/job.dart';
 
 void main() {
   group('JobPhoto.fromJson', () {
     test('parses id, absolute image url, caption, taken_at', () {
       final photo = JobPhoto.fromJson({
         'id': 7,
-        'image': 'https://cdn.handsman.uz/media/proof/day1.jpg',
+        'image': 'https://cdn.terrajobs.uz/media/proof/day1.jpg',
         'caption': 'Tiled the bathroom floor',
         'taken_at': '2026-07-08T10:15:00Z',
       });
       expect(photo.id, 7);
-      expect(photo.image, 'https://cdn.handsman.uz/media/proof/day1.jpg');
+      expect(photo.image, 'https://cdn.terrajobs.uz/media/proof/day1.jpg');
       expect(photo.caption, 'Tiled the bathroom floor');
       expect(photo.takenAt, '2026-07-08T10:15:00Z');
     });
@@ -19,7 +19,7 @@ void main() {
     test('caption and taken_at are nullable', () {
       final photo = JobPhoto.fromJson({
         'id': 8,
-        'image': 'https://cdn.handsman.uz/media/proof/day2.jpg',
+        'image': 'https://cdn.terrajobs.uz/media/proof/day2.jpg',
       });
       expect(photo.caption, isNull);
       expect(photo.takenAt, isNull);
@@ -37,13 +37,13 @@ void main() {
         'photos': [
           {
             'id': 1,
-            'image': 'https://cdn.handsman.uz/media/proof/a.jpg',
+            'image': 'https://cdn.terrajobs.uz/media/proof/a.jpg',
             'caption': 'Before',
             'taken_at': '2026-07-08T09:00:00Z',
           },
           {
             'id': 2,
-            'image': 'https://cdn.handsman.uz/media/proof/b.jpg',
+            'image': 'https://cdn.terrajobs.uz/media/proof/b.jpg',
             'caption': null,
             'taken_at': '2026-07-08T09:05:00Z',
           },
@@ -51,7 +51,7 @@ void main() {
       });
       expect(day.photos, hasLength(2));
       expect(day.photos[0].id, 1);
-      expect(day.photos[0].image, 'https://cdn.handsman.uz/media/proof/a.jpg');
+      expect(day.photos[0].image, 'https://cdn.terrajobs.uz/media/proof/a.jpg');
       expect(day.photos[0].caption, 'Before');
       expect(day.photos[1].caption, isNull);
     });

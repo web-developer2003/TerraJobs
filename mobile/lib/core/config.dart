@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart'
 
 /// App-wide configuration.
 class AppConfig {
-  /// Optional explicit override via `--dart-define=API_BASE=https://api.handsman.uz`.
+  /// Optional explicit override via `--dart-define=API_BASE=https://api.terrajobs.uz`.
   static const String _explicit =
       String.fromEnvironment('API_BASE', defaultValue: '');
 

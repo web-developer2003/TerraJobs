@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/models/notification.dart';
-import 'package:handsman/providers/jobs_provider.dart';
-import 'package:handsman/providers/wallet_provider.dart';
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/models/notification.dart';
+import 'package:terrajobs/providers/jobs_provider.dart';
+import 'package:terrajobs/providers/wallet_provider.dart';
 
 import '../helpers/test_stubs.dart';
 

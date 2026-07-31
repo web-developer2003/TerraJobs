@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/notification_dedup.dart';
+import 'package:terrajobs/core/notification_dedup.dart';
 
 void main() {
   setUp(NotificationDedup.resetForTest);

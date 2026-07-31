@@ -2,19 +2,19 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/core/lifecycle.dart';
-import 'package:handsman/core/realtime.dart';
-import 'package:handsman/main.dart';
-import 'package:handsman/providers/auth_provider.dart';
-import 'package:handsman/providers/chat_unread_provider.dart';
-import 'package:handsman/providers/config_provider.dart';
-import 'package:handsman/providers/jobs_provider.dart';
-import 'package:handsman/providers/locale_provider.dart';
-import 'package:handsman/providers/notifications_provider.dart';
-import 'package:handsman/providers/reviews_provider.dart';
-import 'package:handsman/providers/theme_provider.dart';
-import 'package:handsman/providers/wallet_provider.dart';
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/core/lifecycle.dart';
+import 'package:terrajobs/core/realtime.dart';
+import 'package:terrajobs/main.dart';
+import 'package:terrajobs/providers/auth_provider.dart';
+import 'package:terrajobs/providers/chat_unread_provider.dart';
+import 'package:terrajobs/providers/config_provider.dart';
+import 'package:terrajobs/providers/jobs_provider.dart';
+import 'package:terrajobs/providers/locale_provider.dart';
+import 'package:terrajobs/providers/notifications_provider.dart';
+import 'package:terrajobs/providers/reviews_provider.dart';
+import 'package:terrajobs/providers/theme_provider.dart';
+import 'package:terrajobs/providers/wallet_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
@@ -102,7 +102,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],
-      child: const HandsmanApp(),
+      child: const TerraJobsApp(),
     ));
     await tester.pump();
     expect(notifications.isPolling, isFalse); // logged out: nothing runs
@@ -155,7 +155,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],
-      child: const HandsmanApp(),
+      child: const TerraJobsApp(),
     ));
     await tester.pump();
 

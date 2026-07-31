@@ -1,7 +1,7 @@
 """
-Django settings for the Handsman backend.
+Django settings for the TerraJobs backend.
 
-Handsman is a marketplace connecting day-labour workers ("mardikor") with
+TerraJobs is a marketplace connecting day-labour workers ("mardikor") with
 people who want to hire them, replacing the Telegram-admin model.
 
 Money model (important):
@@ -230,9 +230,9 @@ CLICK_SECRET_KEY = env("CLICK_SECRET_KEY", "")
 PAYME_MERCHANT_KEY = env("PAYME_MERCHANT_KEY", "")
 PAYMENT_CALLBACKS_ENABLED = bool(CLICK_SECRET_KEY or PAYME_MERCHANT_KEY)
 
-# --- Handsman business rules -------------------------------------------
+# --- TerraJobs business rules -------------------------------------------
 # All money values are in UZS (Uzbek so'm), stored as integer-valued Decimals.
-HANDSMAN = {
+TERRAJOBS = {
     # Standard platform commission rate taken from each job.
     "COMMISSION_RATE_DEFAULT": "0.15",
     # Loyalty tier: workers with >= this many completed jobs pay the lower rate.

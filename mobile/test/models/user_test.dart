@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/models/user.dart';
+import 'package:terrajobs/models/user.dart';
 
 void main() {
   group('AppUser.fromJson — avatar + last_name (Phase F, Task F5)', () {

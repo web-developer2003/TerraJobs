@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/push_channels.dart';
+import 'package:terrajobs/core/push_channels.dart';
 
 void main() {
   test('chat kinds map to the chat channel', () {

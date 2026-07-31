@@ -1,4 +1,4 @@
-package com.example.handsman
+package uz.terrajobs.app
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -1,8 +1,8 @@
-# Handsman Phase C — Push Notifications Implementation Plan
+# TerraJobs Phase C — Push Notifications Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax.
 
-**Spec:** `docs/superpowers/specs/2026-07-03-handsman-overhaul-design.md` §6 (Notifications), §15 (deferred items)
+**Spec:** `docs/superpowers/specs/2026-07-03-terrajobs-overhaul-design.md` §6 (Notifications), §15 (deferred items)
 **Builds on:** Phase A + B complete on master (291 tests). Firebase already CONNECTED (commit eb212e7): `firebase_options.dart`, `google-services.json`, `GoogleService-Info.plist`, google-services Gradle plugin, iOS plist in Xcode project. firebase-admin 7.5.0 installed in backend `.venv`. Redis installed + running locally (`redis-cli ping` → PONG) at `redis://localhost:6379`.
 
 **Goal:** Reliable push delivery — foreground, background, and killed (Android fully; iOS APNs code-ready but inert until a paid Apple Developer account). Off-request-path FCM dispatch with retry, correct payloads/channels/collapse, device-token lifecycle, Redis-ready channel layer, reconnect delta-resync, server-authoritative unread, and chat badge from per-conversation counts.
@@ -14,7 +14,7 @@
 - iOS APNs / entitlements are documented but NOT wired live (would break free-Apple-ID signing); `flutter build ios --no-codesign` must keep succeeding.
 - `flutter analyze` clean + full `flutter test` green after EVERY client task; backend `.venv/bin/python manage.py test` green after every backend task. One commit per task; scoped `git add` (never -A). ARB strings (if any) appended x3 real uz/ru + `flutter gen-l10n`.
 - Test commands: client `cd mobile && flutter test <path>`; backend (from `backend/`) `.venv/bin/python manage.py test <dotted.path> -v 2`. NEVER `flutter create .`.
-- Environment note: the backend `.venv` `pip` shebang is stale (repo moved) — use `.venv/bin/python -m pip`, not `.venv/bin/pip`. Repo root is now `/Users/machouse/Projects/handsman`.
+- Environment note: the backend `.venv` `pip` shebang is stale (repo moved) — use `.venv/bin/python -m pip`, not `.venv/bin/pip`. Repo root is now `/Users/machouse/Projects/terrajobs`.
 
 ## LOCKED CROSS-WORKSTREAM CONTRACTS (controller-reconciled — these OVERRIDE any divergent wording inside individual task sections)
 
@@ -272,7 +272,7 @@ existing tests passing unchanged — they exercise `showForegroundBanner` direct
   Write `mobile/test/core/push_channels_test.dart`:
     ```dart
     import 'package:flutter_test/flutter_test.dart';
-    import 'package:handsman/core/push_channels.dart';
+    import 'package:terrajobs/core/push_channels.dart';
 
     void main() {
       test('chat kinds map to the chat channel', () {
@@ -300,7 +300,7 @@ existing tests passing unchanged — they exercise `showForegroundBanner` direct
     }
     ```
   Run: `cd mobile && flutter test test/core/push_channels_test.dart` → **expected fail**
-  (`Error: Not found: 'package:handsman/core/push_channels.dart'`).
+  (`Error: Not found: 'package:terrajobs/core/push_channels.dart'`).
 
 - [ ] **Step 3 — implement `PushChannels`.**
   Write `mobile/lib/core/push_channels.dart`:
@@ -341,7 +341,7 @@ existing tests passing unchanged — they exercise `showForegroundBanner` direct
   Write `mobile/test/core/notification_dedup_test.dart`:
     ```dart
     import 'package:flutter_test/flutter_test.dart';
-    import 'package:handsman/core/notification_dedup.dart';
+    import 'package:terrajobs/core/notification_dedup.dart';
 
     void main() {
       setUp(NotificationDedup.resetForTest);
@@ -422,7 +422,7 @@ existing tests passing unchanged — they exercise `showForegroundBanner` direct
     ```dart
     import 'package:flutter_local_notifications/flutter_local_notifications.dart';
     import 'package:flutter_test/flutter_test.dart';
-    import 'package:handsman/core/local_notifications.dart';
+    import 'package:terrajobs/core/local_notifications.dart';
 
     /// Records calls instead of touching a platform channel — real plugin
     /// method-channel calls throw MissingPluginException in `flutter test`.
@@ -658,7 +658,7 @@ existing tests passing unchanged — they exercise `showForegroundBanner` direct
       });
     });
     ```
-  Add `import 'package:handsman/core/notification_dedup.dart';` to the test file's imports.
+  Add `import 'package:terrajobs/core/notification_dedup.dart';` to the test file's imports.
   Run: `cd mobile && flutter test test/core/push_test.dart` → **expected fail** (`routeForeground` does
   not exist).
 
@@ -710,7 +710,7 @@ existing tests passing unchanged — they exercise `showForegroundBanner` direct
       if (!NotificationDedup.claim(id)) return false;
       final channel = PushChannels.forKind(data['type']?.toString());
       if (channel != null) {
-        showLocal(channel, notificationTitle ?? 'Handsman', notificationBody,
+        showLocal(channel, notificationTitle ?? 'TerraJobs', notificationBody,
             jsonEncode(data));
       }
       return true;
@@ -756,7 +756,7 @@ existing tests passing unchanged — they exercise `showForegroundBanner` direct
       await local.init();
       await local.show(
         channelId: channel,
-        title: message.data['title']?.toString() ?? 'Handsman',
+        title: message.data['title']?.toString() ?? 'TerraJobs',
         body: message.data['body']?.toString(),
         payload: jsonEncode(message.data),
       );
@@ -781,7 +781,7 @@ existing tests passing unchanged — they exercise `showForegroundBanner` direct
       expect(NotificationDedup.claim('9'), isFalse);
     });
     ```
-  Add `import 'package:handsman/core/notification_dedup.dart';` to the test file's imports.
+  Add `import 'package:terrajobs/core/notification_dedup.dart';` to the test file's imports.
   Run: `cd mobile && flutter test test/providers/notifications_provider_test.dart` → passes already
   (this step only pins the registry's cross-provider-reachable contract as a regression guard; no
   production code changed yet — the real wiring is Step 11).
@@ -854,7 +854,7 @@ grant, and there's no UX for the denied case.
       });
     });
     ```
-  Add imports to the test file: `import 'package:handsman/core/push.dart' show PushService,
+  Add imports to the test file: `import 'package:terrajobs/core/push.dart' show PushService,
   PushPermissionStatus;` (replaces the existing bare `push.dart` import) and
   `import '../helpers/test_stubs.dart';` (for `fakeApiClient()` — add if not already imported).
   Run: `cd mobile && flutter test test/core/push_test.dart` → **expected fail** (`PushPermissionStatus`
@@ -927,7 +927,7 @@ grant, and there's no UX for the denied case.
       });
     });
     ```
-  Add `import 'package:handsman/core/push.dart';` to the test file's imports.
+  Add `import 'package:terrajobs/core/push.dart';` to the test file's imports.
   Run: `cd mobile && flutter test test/providers/notifications_provider_test.dart` → **expected fail**
   (`push:` param not accepted by name — it already is, per the constructor signature — actual failure:
   `pushPermissionDenied`/`hintDismissed`/`dismissPermissionHint`/`debugSetPermissionStatus` undefined).
@@ -974,8 +974,8 @@ grant, and there's no UX for the denied case.
     ```dart
     import 'package:flutter/material.dart';
     import 'package:flutter_test/flutter_test.dart';
-    import 'package:handsman/ui/app_theme.dart';
-    import 'package:handsman/ui/components/permission_hint_banner.dart';
+    import 'package:terrajobs/ui/app_theme.dart';
+    import 'package:terrajobs/ui/components/permission_hint_banner.dart';
 
     void main() {
       testWidgets('shows title/body and calls onDismiss on close tap',
@@ -1174,8 +1174,8 @@ grant, and there's no UX for the denied case.
       expect(find.text('Turn on notifications'), findsNothing);
     });
     ```
-  Add imports as needed (`handsman/core/push.dart`, `handsman/providers/jobs_provider.dart`,
-  `handsman/providers/wallet_provider.dart` if not already present in the file).
+  Add imports as needed (`terrajobs/core/push.dart`, `terrajobs/providers/jobs_provider.dart`,
+  `terrajobs/providers/wallet_provider.dart` if not already present in the file).
   Run: `cd mobile && flutter test test/screens/home_screen_test.dart` → **expected fail** (hint text
   never appears — `HomeScreen` doesn't render it yet).
 
@@ -1306,8 +1306,8 @@ and adds best-effort read reconciliation using the notification id.
       ));
     }
     ```
-  - Add imports: `import 'package:handsman/core/deep_link.dart';`,
-    `import 'package:handsman/screens/chat_screen.dart' show ChatRouteArgs;`,
+  - Add imports: `import 'package:terrajobs/core/deep_link.dart';`,
+    `import 'package:terrajobs/screens/chat_screen.dart' show ChatRouteArgs;`,
     `import 'package:firebase_messaging/firebase_messaging.dart';` (needed for the `RemoteMessage(data:
     {...})` fixtures used by the `routeNotificationTap` tests below — not previously imported by this
     test file since the pre-Task-C2/C4 tests only ever called `PushService.showForegroundBanner` with
@@ -1768,7 +1768,7 @@ same device until the backend's periodic dead-token prune (spec §11) happens to
       });
     });
     ```
-  Add `import 'package:handsman/core/api_client.dart';` and `import '../helpers/test_stubs.dart';` to
+  Add `import 'package:terrajobs/core/api_client.dart';` and `import '../helpers/test_stubs.dart';` to
   the test file's imports if not already present (`FakeTokenStore` lives there).
   Run: `cd mobile && flutter test test/core/push_test.dart` → **expected fail** (`deleteToken` named
   param and `debugSetLastToken` undefined; `stop()` never calls `/devices/unregister/`).
@@ -1877,7 +1877,7 @@ same device until the backend's periodic dead-token prune (spec §11) happens to
       });
     });
     ```
-  Add `import 'package:handsman/core/push.dart';` to the test file's imports.
+  Add `import 'package:terrajobs/core/push.dart';` to the test file's imports.
   Run: `cd mobile && flutter test test/providers/notifications_provider_test.dart` → passes immediately
   (no production code change needed — `disconnectRealtime()` already calls `_push.stop()`; this step
   exists purely to pin the contract as a regression guard now that `stop()`'s behaviour actually
@@ -3666,8 +3666,8 @@ Wired into `mobile/lib/main.dart` at the SAME four lifecycle points `Notificatio
    ```dart
    import 'package:fake_async/fake_async.dart';
    import 'package:flutter_test/flutter_test.dart';
-   import 'package:handsman/core/api_client.dart';
-   import 'package:handsman/providers/chat_unread_provider.dart';
+   import 'package:terrajobs/core/api_client.dart';
+   import 'package:terrajobs/providers/chat_unread_provider.dart';
 
    import '../helpers/test_stubs.dart';
 
@@ -3706,7 +3706,7 @@ Wired into `mobile/lib/main.dart` at the SAME four lifecycle points `Notificatio
    }
    ```
    Run: `flutter test test/providers/chat_unread_provider_test.dart`
-   Expected fail: compile error — `package:handsman/providers/chat_unread_provider.dart` doesn't exist.
+   Expected fail: compile error — `package:terrajobs/providers/chat_unread_provider.dart` doesn't exist.
 
 5. Implement `mobile/lib/providers/chat_unread_provider.dart`:
    ```dart

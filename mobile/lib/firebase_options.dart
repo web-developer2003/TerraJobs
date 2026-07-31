@@ -53,16 +53,16 @@ class DefaultFirebaseOptions {
     apiKey: 'AIzaSyAtl-1mqTFCx12fiQbu25LB73KKY2bKtmg',
     appId: '1:1006351269016:android:675460ae92ffb8b7f564ed',
     messagingSenderId: '1006351269016',
-    projectId: 'handsman-6d1e9',
-    storageBucket: 'handsman-6d1e9.firebasestorage.app',
+    projectId: 'terrajobs-6d1e9',
+    storageBucket: 'terrajobs-6d1e9.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCmDRewSxtkHHpqQrxxDfVWe70J77zn5Z4',
     appId: '1:1006351269016:ios:671946106635a692f564ed',
     messagingSenderId: '1006351269016',
-    projectId: 'handsman-6d1e9',
-    storageBucket: 'handsman-6d1e9.firebasestorage.app',
-    iosBundleId: 'uz.handsman.app',
+    projectId: 'terrajobs-6d1e9',
+    storageBucket: 'terrajobs-6d1e9.firebasestorage.app',
+    iosBundleId: 'uz.terrajobs.app',
   );
 }

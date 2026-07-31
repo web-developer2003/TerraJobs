@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/providers/config_provider.dart';
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/providers/config_provider.dart';
 
 import '../helpers/test_stubs.dart';
 

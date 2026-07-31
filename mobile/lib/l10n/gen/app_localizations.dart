@@ -103,7 +103,7 @@ abstract class AppLocalizations {
   /// App title shown in browser tab / about screen.
   ///
   /// In en, this message translates to:
-  /// **'Handsman'**
+  /// **'TerraJobs'**
   String get appTitle;
 
   /// Generic retry button label.
@@ -1850,7 +1850,7 @@ abstract class AppLocalizations {
   /// Honest gate: no reset flow exists until an SMS provider is wired (contract #7).
   ///
   /// In en, this message translates to:
-  /// **'Password reset needs SMS verification, which is not enabled yet. Please ask the Handsman team to reset your password for now.'**
+  /// **'Password reset needs SMS verification, which is not enabled yet. Please ask the TerraJobs team to reset your password for now.'**
   String get forgotPasswordSmsSoon;
 
   /// Generic acknowledge button label.

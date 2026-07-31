@@ -21,12 +21,12 @@ from .models import LedgerEntry, Wallet
 
 # --- configuration helpers ---------------------------------------------
 def min_balance() -> Decimal:
-    return Decimal(settings.HANDSMAN["MIN_WALLET_BALANCE"])
+    return Decimal(settings.TERRAJOBS["MIN_WALLET_BALANCE"])
 
 
 def commission_rate_for(worker_profile) -> Decimal:
     """Loyal workers (>= threshold completed jobs) pay the lower rate."""
-    cfg = settings.HANDSMAN
+    cfg = settings.TERRAJOBS
     if worker_profile.jobs_completed >= cfg["LOYAL_THRESHOLD_JOBS"]:
         return Decimal(cfg["COMMISSION_RATE_LOYAL"])
     return Decimal(cfg["COMMISSION_RATE_DEFAULT"])

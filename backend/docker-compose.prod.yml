@@ -1,4 +1,4 @@
-# Handsman backend — production stack (isolated from moiti).
+# TerraJobs backend — production stack (isolated from moiti).
 # Postgres + Redis + Daphne(ASGI). Bound to 127.0.0.1 only; nginx proxies.
 # Explicit project name so it NEVER collides with moiti (whose dir is also
 # named "backend") — protects moiti from accidental --remove-orphans.

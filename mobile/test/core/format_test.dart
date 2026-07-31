@@ -1,6 +1,6 @@
 // mobile/test/core/format_test.dart
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/format.dart';
+import 'package:terrajobs/core/format.dart';
 
 void main() {
   group('e164FromMasked', () {

@@ -5,17 +5,17 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/core/token_store.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
-import 'package:handsman/models/chat.dart';
-import 'package:handsman/models/user.dart';
-import 'package:handsman/providers/auth_provider.dart';
-import 'package:handsman/providers/chat_unread_provider.dart';
-import 'package:handsman/screens/chat_screen.dart'
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/core/token_store.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/models/chat.dart';
+import 'package:terrajobs/models/user.dart';
+import 'package:terrajobs/providers/auth_provider.dart';
+import 'package:terrajobs/providers/chat_unread_provider.dart';
+import 'package:terrajobs/screens/chat_screen.dart'
     show ChatScreen, BubbleRowForTest, DaySeparatorForTest, buildChatItems;
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/tokens.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/tokens.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 

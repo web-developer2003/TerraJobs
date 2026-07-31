@@ -1,4 +1,4 @@
-# Handsman Overhaul — Design
+# TerraJobs Overhaul — Design
 
 **Date:** 2026-07-03
 **Status:** Approved by owner (sections 1–3 approved in brainstorming session)
@@ -178,13 +178,13 @@ Realtime event subscriptions that reload feed/my-jobs/job-detail; `navigatorKey`
 ## 12. Platform work (iOS / Android)
 
 **iOS (goal: runs on the owner's iPhone via free Apple ID):**
-- Bundle id `com.example.handsman` → `uz.handsman.app`; signing walkthrough (add Apple ID in Xcode, personal team, Developer Mode on the iPhone; 7-day re-sign cadence noted).
+- Bundle id `uz.terrajobs.app` → `uz.terrajobs.app`; signing walkthrough (add Apple ID in Xcode, personal team, Developer Mode on the iPhone; 7-day re-sign cadence noted).
 - `Info.plist`: `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription` (currently a guaranteed crash on proof upload), `NSLocalNetworkUsageDescription`, dev-only ATS exception (`NSAllowsArbitraryLoads` guarded to Debug configuration) for `http://<Mac-LAN-IP>:8000`.
 - Push entitlements/`aps-environment` prepared but not enabled (paid account gate).
 - Docs: run backend on `0.0.0.0:8000`, `flutter run --dart-define=API_BASE=http://<LAN-IP>:8000`; note the one-time multi-GB iOS platform download in Xcode; GETTING_STARTED updated (also removing the destructive `flutter create .` instruction).
 
 **Android:**
-- Main manifest gets `INTERNET` + `POST_NOTIFICATIONS` (release builds currently have **no network access at all**); dev network-security config for cleartext LAN/emulator hosts; `applicationId` → `uz.handsman.app`; explicit `minSdk 24` pin; release signing documented (debug keystore TODO flagged, real keystore is owner's step before store release).
+- Main manifest gets `INTERNET` + `POST_NOTIFICATIONS` (release builds currently have **no network access at all**); dev network-security config for cleartext LAN/emulator hosts; `applicationId` → `uz.terrajobs.app`; explicit `minSdk 24` pin; release signing documented (debug keystore TODO flagged, real keystore is owner's step before store release).
 - Release builds fail fast if `API_BASE` isn't provided (no silent localhost).
 
 ## 13. Testing & verification

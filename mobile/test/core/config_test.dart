@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/config.dart';
+import 'package:terrajobs/core/config.dart';
 
 void main() {
   // NOTE: these tests run in debug mode (kReleaseMode == false), so they

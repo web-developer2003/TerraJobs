@@ -16,7 +16,7 @@ class UserAdmin(DjangoUserAdmin):
     list_filter = ("role", "is_phone_verified", "is_staff")
     search_fields = ("username", "phone", "first_name", "last_name")
     fieldsets = DjangoUserAdmin.fieldsets + (
-        ("Handsman", {"fields": ("phone", "role", "is_phone_verified")}),
+        ("TerraJobs", {"fields": ("phone", "role", "is_phone_verified")}),
     )
 
 

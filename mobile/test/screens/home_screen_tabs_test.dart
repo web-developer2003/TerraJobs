@@ -2,12 +2,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
-import 'package:handsman/models/job.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/empty_state.dart';
-import 'package:handsman/ui/components/skeleton.dart';
-import 'package:handsman/screens/home_screen.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/models/job.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/empty_state.dart';
+import 'package:terrajobs/ui/components/skeleton.dart';
+import 'package:terrajobs/screens/home_screen.dart';
 
 // _FeedTabBody and _MyJobsTabBody are package-private in home_screen.dart.
 // We expose them via @visibleForTesting top-level functions FeedTabBodyForTest
