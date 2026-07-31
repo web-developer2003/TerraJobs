@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/skeleton.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/skeleton.dart';
 
 void main() {
   testWidgets('SkeletonList renders itemCount shimmering boxes',

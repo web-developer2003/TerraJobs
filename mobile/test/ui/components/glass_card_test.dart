@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/glass_card.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/glass_card.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, Widget child,

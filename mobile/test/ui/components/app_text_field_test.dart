@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/app_text_field.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/app_text_field.dart';
 
 TextEditingValue fmt(String oldText, String newText) {
   return UzPhoneInputFormatter().formatEditUpdate(

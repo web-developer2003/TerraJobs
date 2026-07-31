@@ -17,7 +17,7 @@ from jobs.models import Job, JobPhoto, JobStatus
 User = get_user_model()
 D = Decimal
 
-_PROOF_MEDIA = tempfile.mkdtemp(prefix="handsman-proofvis-test-media-")
+_PROOF_MEDIA = tempfile.mkdtemp(prefix="terrajobs-proofvis-test-media-")
 
 
 class JobViewSetLockdownTests(APITestCase):

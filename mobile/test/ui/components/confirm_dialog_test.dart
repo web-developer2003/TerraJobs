@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/confirm_dialog.dart';
-import 'package:handsman/ui/tokens.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/confirm_dialog.dart';
+import 'package:terrajobs/ui/tokens.dart';
 
 void main() {
   Future<void> pumpOpener(

@@ -6,7 +6,7 @@
     <!-- Android 13+ notification permission; requested at runtime in Phase C. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="handsman"
+        android:label="terrajobs"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

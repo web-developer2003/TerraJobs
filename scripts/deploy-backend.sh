@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# Handsman BACKEND deploy — mahalliy mashinadan ishlaydi (Mac).
+# TerraJobs BACKEND deploy — mahalliy mashinadan ishlaydi (Mac).
 #   rsync (local -> server)  ->  Docker image rebuild  ->  web restart  ->  verify
 #
 # Faqat backend. TEGMAYDI: moiti, Postgres DB volume, .envs (server sirlari),

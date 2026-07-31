@@ -1,6 +1,6 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/local_notifications.dart';
+import 'package:terrajobs/core/local_notifications.dart';
 
 /// Records calls instead of touching a platform channel — real plugin
 /// method-channel calls throw MissingPluginException in `flutter test`.

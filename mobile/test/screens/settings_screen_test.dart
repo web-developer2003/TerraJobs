@@ -13,12 +13,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:handsman/l10n/gen/app_localizations.dart';
-import 'package:handsman/providers/auth_provider.dart';
-import 'package:handsman/providers/locale_provider.dart';
-import 'package:handsman/providers/theme_provider.dart';
-import 'package:handsman/screens/settings_screen.dart';
-import 'package:handsman/ui/app_theme.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/providers/auth_provider.dart';
+import 'package:terrajobs/providers/locale_provider.dart';
+import 'package:terrajobs/providers/theme_provider.dart';
+import 'package:terrajobs/screens/settings_screen.dart';
+import 'package:terrajobs/ui/app_theme.dart';
 
 import '../helpers/test_stubs.dart';
 

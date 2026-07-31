@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Handsman';
+  String get appTitle => 'TerraJobs';
 
   @override
   String get commonRetry => 'Retry';
@@ -950,7 +950,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forgotPasswordSmsSoon =>
-      'Password reset needs SMS verification, which is not enabled yet. Please ask the Handsman team to reset your password for now.';
+      'Password reset needs SMS verification, which is not enabled yet. Please ask the TerraJobs team to reset your password for now.';
 
   @override
   String get commonOk => 'OK';

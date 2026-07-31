@@ -1,4 +1,4 @@
-# Handsman Phase F — Discovery + Account clusters
+# TerraJobs Phase F — Discovery + Account clusters
 
 > subagent-driven-development on `master` (owner approved, all-Opus per owner). Owner items: #2 Offers tab, #3 active-tab status filter, #8 Find Work filters, #9 estimated budget; #6 notification settings, #7 phone change + forgot-password. Grounded on the Explore map 2026-07-13.
 

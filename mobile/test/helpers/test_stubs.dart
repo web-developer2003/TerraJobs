@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/core/token_store.dart';
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/core/token_store.dart';
 import 'package:http/http.dart' as http;
 
 /// In-memory TokenStore that never touches flutter_secure_storage, so plain

@@ -1,4 +1,4 @@
-# Handsman Phase F — Trust & Profile cluster
+# TerraJobs Phase F — Trust & Profile cluster
 
 > Executed via subagent-driven-development on `master` (owner approved). Owner request cluster "Ishonch: rating + profil" chosen 2026-07-09. Items: #1 ratings+history visibility, #5 profile photo+name, #10 worker skills/about visible to hirer, #11 proof photos in hirer detail + proof/rating mandatory (admin toggle).
 

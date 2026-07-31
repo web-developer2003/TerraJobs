@@ -7,17 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/core/app_keys.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
-import 'package:handsman/models/job.dart';
-import 'package:handsman/models/user.dart';
-import 'package:handsman/providers/jobs_provider.dart';
-import 'package:handsman/screens/post_job_screen.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/app_banner.dart';
-import 'package:handsman/ui/components/app_button.dart';
-import 'package:handsman/ui/components/app_text_field.dart';
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/core/app_keys.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/models/job.dart';
+import 'package:terrajobs/models/user.dart';
+import 'package:terrajobs/providers/jobs_provider.dart';
+import 'package:terrajobs/screens/post_job_screen.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/app_banner.dart';
+import 'package:terrajobs/ui/components/app_button.dart';
+import 'package:terrajobs/ui/components/app_text_field.dart';
 
 import '../helpers/test_stubs.dart';
 

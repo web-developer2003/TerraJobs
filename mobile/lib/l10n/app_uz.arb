@@ -1,6 +1,6 @@
 {
   "@@locale": "uz",
-  "appTitle": "Handsman",
+  "appTitle": "TerraJobs",
   "commonRetry": "Qayta urinish",
   "commonCancel": "Bekor qilish",
   "commonSave": "Saqlash",
@@ -394,7 +394,7 @@
   "phoneInvalid": "Telefon raqamini to'liq kiriting",
 
   "forgotPassword": "Parolni unutdingizmi?",
-  "forgotPasswordSmsSoon": "Parolni tiklash uchun SMS orqali tasdiqlash kerak, lekin u hali yoqilmagan. Hozircha parolni tiklash uchun Handsman jamoasiga murojaat qiling.",
+  "forgotPasswordSmsSoon": "Parolni tiklash uchun SMS orqali tasdiqlash kerak, lekin u hali yoqilmagan. Hozircha parolni tiklash uchun TerraJobs jamoasiga murojaat qiling.",
   "commonOk": "Yaxshi",
 
   "notificationsTitle": "Bildirishnomalar",

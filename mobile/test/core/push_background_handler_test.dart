@@ -1,7 +1,7 @@
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/push.dart';
+import 'package:terrajobs/core/push.dart';
 
 /// [setupFirebaseCoreMocks]'s stock [MockFirebaseApp] hardcodes every
 /// `initializeApp` response to a placeholder apiKey (`123`) regardless of

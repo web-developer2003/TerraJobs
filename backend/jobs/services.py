@@ -280,7 +280,7 @@ def mark_proof_uploaded(*, job_day, with_proof=True) -> JobDay:
     if job_day.status == JobDay.Status.CONFIRMED:
         raise JobError("Day already confirmed")
 
-    hours = settings.HANDSMAN["AUTO_CONFIRM_HOURS"]
+    hours = settings.TERRAJOBS["AUTO_CONFIRM_HOURS"]
     now = timezone.now()
     job_day.status = JobDay.Status.PROOF_UPLOADED
     job_day.proof_uploaded_at = now

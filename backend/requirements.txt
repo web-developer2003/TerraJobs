@@ -1,4 +1,4 @@
-# Handsman backend dependencies
+# TerraJobs backend dependencies
 Django>=5.0,<5.2
 djangorestframework>=3.15
 djangorestframework-simplejwt>=5.3

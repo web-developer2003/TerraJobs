@@ -1,14 +1,14 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/core/app_keys.dart';
-import 'package:handsman/core/deep_link.dart';
-import 'package:handsman/core/notification_dedup.dart';
-import 'package:handsman/core/push.dart' show PushService, PushPermissionStatus;
-import 'package:handsman/screens/chat_screen.dart' show ChatRouteArgs;
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/app_banner.dart';
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/core/app_keys.dart';
+import 'package:terrajobs/core/deep_link.dart';
+import 'package:terrajobs/core/notification_dedup.dart';
+import 'package:terrajobs/core/push.dart' show PushService, PushPermissionStatus;
+import 'package:terrajobs/screens/chat_screen.dart' show ChatRouteArgs;
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/app_banner.dart';
 
 import '../helpers/test_stubs.dart';
 

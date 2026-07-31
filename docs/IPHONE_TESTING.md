@@ -1,4 +1,4 @@
-# Testing Handsman on a Physical iPhone (free Apple ID)
+# Testing TerraJobs on a Physical iPhone (free Apple ID)
 
 You do NOT need a paid Apple Developer account to install debug builds on
 your own iPhone. A free Apple ID gives "personal team" signing with two
@@ -28,9 +28,9 @@ and Mac on the **same Wi-Fi**, backend running on `0.0.0.0:8000`
    **Signing & Capabilities** tab.
 3. Check **"Automatically manage signing"**.
 4. **Team:** pick your **Personal Team**.
-5. Bundle Identifier should read `uz.handsman.app`. If Xcode reports the
+5. Bundle Identifier should read `uz.terrajobs.app`. If Xcode reports the
    identifier is unavailable (someone else's free team claimed it), append a
-   suffix like `uz.handsman.app.<yourname>` — dev-only, harmless.
+   suffix like `uz.terrajobs.app.<yourname>` — dev-only, harmless.
 6. Xcode creates the provisioning profile automatically. A yellow "profile
    will expire in 7 days" note is expected with a free account.
 
@@ -57,7 +57,7 @@ developer. On the iPhone go to **Settings → General → VPN & Device
 Management** → tap your Apple ID under *Developer App* → **Trust**. Launch
 again.
 
-When the app first talks to the backend, iOS shows a **"Handsman would like
+When the app first talks to the backend, iOS shows a **"TerraJobs would like
 to find and connect to devices on your local network"** prompt — tap
 **Allow** (this is the `NSLocalNetworkUsageDescription` permission; denying
 it blocks the LAN API connection).
@@ -86,6 +86,6 @@ keep a cable handy for the first setup and big transfers).
 | "Developer Mode disabled" when launching | Settings → Privacy & Security → Developer Mode → ON, restart (section 3) |
 | App launches but every request fails / spinner forever | Backend not on `0.0.0.0:8000`, wrong `API_BASE` LAN IP, or phone on a different Wi-Fi. Test from the phone's Safari: `http://<LAN-IP>:8000/api/` should answer. |
 | Requests blocked, Xcode console mentions App Transport Security | The dev ATS exception (`NSAllowsArbitraryLoads`) is missing from `mobile/ios/Runner/Info.plist` — it ships in this repo; if you regenerated the iOS folder, restore it (and never run `flutter create .`). |
-| Local-network permission never prompted / was denied | Settings → Privacy & Security → Local Network → enable **Handsman** |
+| Local-network permission never prompted / was denied | Settings → Privacy & Security → Local Network → enable **TerraJobs** |
 | Worked last week, now "app is no longer available" | 7-day free-provisioning expiry — reconnect and `flutter run` to re-sign (section 5) |
 | Xcode wants a multi-GB download on first build | One-time iOS platform download — let it finish |

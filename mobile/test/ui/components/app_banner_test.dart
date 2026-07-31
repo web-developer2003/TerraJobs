@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/app_keys.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/app_banner.dart';
-import 'package:handsman/ui/motion.dart';
+import 'package:terrajobs/core/app_keys.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/app_banner.dart';
+import 'package:terrajobs/ui/motion.dart';
 
 Future<void> pumpHost(WidgetTester tester) async {
   await tester.pumpWidget(MaterialApp(

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
 
 void main() {
   testWidgets('onGenerateTitle returns appTitle for uz locale', (tester) async {
@@ -22,7 +22,7 @@ void main() {
       home: const SizedBox.shrink(),
     ));
     await tester.pumpAndSettle();
-    expect(generatedTitle, 'Handsman');
+    expect(generatedTitle, 'TerraJobs');
   });
 
   testWidgets('onGenerateTitle returns appTitle for ru locale', (tester) async {
@@ -43,6 +43,6 @@ void main() {
       home: const SizedBox.shrink(),
     ));
     await tester.pumpAndSettle();
-    expect(generatedTitle, 'Handsman');
+    expect(generatedTitle, 'TerraJobs');
   });
 }

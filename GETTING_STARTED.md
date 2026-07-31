@@ -1,6 +1,6 @@
-# Getting Started — Handsman
+# Getting Started — TerraJobs
 
-A hands-on guide to running Handsman locally and walking through the full
+A hands-on guide to running TerraJobs locally and walking through the full
 flow with **two accounts: one hirer and one worker**. The job *payment* is
 settled in cash/card between the two people — only the platform **commission**
 moves, through the worker's prepaid wallet.

@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_client.dart';
-import 'package:handsman/core/notification_dedup.dart';
-import 'package:handsman/core/push.dart';
-import 'package:handsman/core/realtime.dart';
-import 'package:handsman/models/notification.dart';
-import 'package:handsman/providers/notifications_provider.dart';
+import 'package:terrajobs/core/api_client.dart';
+import 'package:terrajobs/core/notification_dedup.dart';
+import 'package:terrajobs/core/push.dart';
+import 'package:terrajobs/core/realtime.dart';
+import 'package:terrajobs/models/notification.dart';
+import 'package:terrajobs/providers/notifications_provider.dart';
 
 import '../helpers/fake_socket.dart';
 import '../helpers/test_stubs.dart';

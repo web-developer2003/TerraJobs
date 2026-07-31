@@ -1,10 +1,10 @@
-# Handsman
+# TerraJobs
 
 A marketplace that connects day-labour workers (*mardikor*) with people who
 hire them — replacing the Telegram-admin model with a self-serve app.
 
 ```
-handsman/
+terrajobs/
   backend/   Django + DRF API, wallet ledger, real-time chat, notifications
   mobile/    Flutter app for iOS + Android
 ```

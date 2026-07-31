@@ -1,4 +1,4 @@
-# Handsman backend — Django ASGI (Daphne + Channels)
+# TerraJobs backend — Django ASGI (Daphne + Channels)
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

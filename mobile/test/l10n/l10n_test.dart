@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
 
 Widget _wrap(Locale locale, Widget child) => MaterialApp(
       locale: locale,
@@ -41,7 +41,7 @@ void main() {
       }),
     ));
     await tester.pumpAndSettle();
-    expect(l.appTitle, 'Handsman');
+    expect(l.appTitle, 'TerraJobs');
     expect(l.commonCancel, isNotEmpty);
   });
 
@@ -55,7 +55,7 @@ void main() {
       }),
     ));
     await tester.pumpAndSettle();
-    expect(l.appTitle, 'Handsman');
+    expect(l.appTitle, 'TerraJobs');
     expect(l.commonSave, isNotEmpty);
     expect(l.commonError, isNotEmpty);
     expect(l.commonLoading, isNotEmpty);

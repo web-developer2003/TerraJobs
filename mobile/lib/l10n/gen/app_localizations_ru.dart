@@ -9,7 +9,7 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
-  String get appTitle => 'Handsman';
+  String get appTitle => 'TerraJobs';
 
   @override
   String get commonRetry => 'Повторить';
@@ -961,7 +961,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get forgotPasswordSmsSoon =>
-      'Для восстановления пароля нужна проверка по SMS, а она пока не подключена. Сейчас обратитесь в команду Handsman, чтобы сбросить пароль.';
+      'Для восстановления пароля нужна проверка по SMS, а она пока не подключена. Сейчас обратитесь в команду TerraJobs, чтобы сбросить пароль.';
 
   @override
   String get commonOk => 'ОК';

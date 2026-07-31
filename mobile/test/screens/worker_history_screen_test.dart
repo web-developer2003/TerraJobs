@@ -10,13 +10,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:handsman/core/api_exception.dart';
-import 'package:handsman/l10n/gen/app_localizations.dart';
-import 'package:handsman/providers/jobs_provider.dart';
-import 'package:handsman/screens/worker_history_screen.dart';
-import 'package:handsman/ui/app_theme.dart';
-import 'package:handsman/ui/components/app_button.dart';
-import 'package:handsman/ui/components/glass_card.dart';
+import 'package:terrajobs/core/api_exception.dart';
+import 'package:terrajobs/l10n/gen/app_localizations.dart';
+import 'package:terrajobs/providers/jobs_provider.dart';
+import 'package:terrajobs/screens/worker_history_screen.dart';
+import 'package:terrajobs/ui/app_theme.dart';
+import 'package:terrajobs/ui/components/app_button.dart';
+import 'package:terrajobs/ui/components/glass_card.dart';
 import 'package:provider/provider.dart';
 
 class _FakeJobsProvider extends ChangeNotifier implements JobsProvider {

@@ -1,6 +1,6 @@
 {
-    "name": "handsman",
-    "short_name": "handsman",
+    "name": "terrajobs",
+    "short_name": "terrajobs",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

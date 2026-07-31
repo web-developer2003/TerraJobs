@@ -80,19 +80,19 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
       ],
-      child: const HandsmanApp(),
+      child: const TerraJobsApp(),
     ),
   );
 }
 
-class HandsmanApp extends StatefulWidget {
-  const HandsmanApp({super.key});
+class TerraJobsApp extends StatefulWidget {
+  const TerraJobsApp({super.key});
 
   @override
-  State<HandsmanApp> createState() => _HandsmanAppState();
+  State<TerraJobsApp> createState() => _TerraJobsAppState();
 }
 
-class _HandsmanAppState extends State<HandsmanApp> {
+class _TerraJobsAppState extends State<TerraJobsApp> {
   late final AppLifecycleManager _lifecycle;
   late final AuthProvider _auth;
   late final NotificationsProvider _notifications;

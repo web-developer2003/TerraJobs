@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render Handsman brand assets (app icon + splash logo) with Pillow.
+"""Render TerraJobs brand assets (app icon + splash logo) with Pillow.
 
 Usage:
     scripts/.venv/bin/python scripts/render_brand_assets.py

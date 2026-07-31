@@ -1,6 +1,6 @@
 {
   "@@locale": "ru",
-  "appTitle": "Handsman",
+  "appTitle": "TerraJobs",
   "commonRetry": "Повторить",
   "commonCancel": "Отмена",
   "commonSave": "Сохранить",
@@ -394,7 +394,7 @@
   "phoneInvalid": "Введите номер телефона полностью",
 
   "forgotPassword": "Забыли пароль?",
-  "forgotPasswordSmsSoon": "Для восстановления пароля нужна проверка по SMS, а она пока не подключена. Сейчас обратитесь в команду Handsman, чтобы сбросить пароль.",
+  "forgotPasswordSmsSoon": "Для восстановления пароля нужна проверка по SMS, а она пока не подключена. Сейчас обратитесь в команду TerraJobs, чтобы сбросить пароль.",
   "commonOk": "ОК",
 
   "notificationsTitle": "Уведомления",

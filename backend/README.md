@@ -1,4 +1,4 @@
-# Handsman — Backend
+# TerraJobs — Backend
 
 Marketplace connecting day-labour workers (*mardikor*) with people who hire
 them, replacing the Telegram-admin model. Django + Django REST Framework.
@@ -25,7 +25,7 @@ only through the worker's prepaid wallet:
 | Worker withdraws unused balance | `REFUND` |
 
 Commission = `daily_rate × days × rate` (15% standard, 10% for loyal workers
-with 50+ completed jobs — configurable in `settings.HANDSMAN`). Because
+with 50+ completed jobs — configurable in `settings.TERRAJOBS`). Because
 commission is *reserved* the moment a worker accepts, the platform can never be
 left chasing an unpayable debt. Every change writes an immutable `LedgerEntry`
 with a balance snapshot, and money operations are idempotent via a `reference`

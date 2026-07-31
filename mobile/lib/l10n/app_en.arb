@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Handsman",
+  "appTitle": "TerraJobs",
   "@appTitle": { "description": "App title shown in browser tab / about screen." },
   "commonRetry": "Retry",
   "@commonRetry": { "description": "Generic retry button label." },
@@ -606,7 +606,7 @@
 
   "forgotPassword": "Forgot password?",
   "@forgotPassword": {},
-  "forgotPasswordSmsSoon": "Password reset needs SMS verification, which is not enabled yet. Please ask the Handsman team to reset your password for now.",
+  "forgotPasswordSmsSoon": "Password reset needs SMS verification, which is not enabled yet. Please ask the TerraJobs team to reset your password for now.",
   "@forgotPasswordSmsSoon": { "description": "Honest gate: no reset flow exists until an SMS provider is wired (contract #7)." },
   "commonOk": "OK",
   "@commonOk": { "description": "Generic acknowledge button label." },
