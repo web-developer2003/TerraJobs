@@ -9,7 +9,6 @@ import '../ui/app_theme.dart';
 import '../ui/components/app_banner.dart';
 import '../ui/components/app_button.dart';
 import '../ui/components/app_text_field.dart';
-import '../ui/components/branded_loader.dart';
 import '../ui/motion.dart';
 import '../ui/tokens.dart';
 import 'register_screen.dart';
@@ -152,7 +151,14 @@ class _LoginScreenState extends State<LoginScreen>
                   children: [
                     const SizedBox(height: 40),
                     // ── Logo mark hero ──────────────────────────────────────
-                    const Center(child: BrandedLoader(size: 64)),
+                    Center(
+                      child: Image.asset(
+                        'assets/brand/logo_mark.png',
+                        width: 72,
+                        height: 72,
+                        filterQuality: FilterQuality.medium,
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     Text(
                       t.loginTitle,
