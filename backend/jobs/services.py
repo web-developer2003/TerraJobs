@@ -23,6 +23,7 @@ from .models import (
     CANCELLABLE,
     Job,
     JobApplication,
+    JobAssignment,
     JobDay,
     JobStatus,
 )
@@ -75,9 +76,10 @@ def offer_to_worker(*, job, worker_profile) -> "JobApplication":
     """Hirer offers a job to a specific worker. Worker must have already applied.
 
     No money moves yet. The application transitions to OFFERED, the worker is
-    notified, and the hirer waits for an accept/decline. Only one OFFERED
-    application can be active per job at a time — call decline_offer first to
-    rescind before offering to someone else.
+    notified, and the hirer waits for an accept/decline. A job may need several
+    workers, so several applications can sit OFFERED at once (over-offering
+    beyond the remaining slots is allowed — `accept_offer` decides who actually
+    lands a slot under a row lock).
     """
     job = Job.objects.select_for_update().get(pk=job.pk)
     if job.status != JobStatus.POSTED:
@@ -90,16 +92,6 @@ def offer_to_worker(*, job, worker_profile) -> "JobApplication":
         raise JobError("Worker has not applied to this job")
     if application.status == JobApplication.Status.ACCEPTED:
         raise JobError("Application already accepted")
-
-    # Allow at most one OFFERED application per job at any time.
-    other_offered = JobApplication.objects.filter(
-        job=job, status=JobApplication.Status.OFFERED,
-    ).exclude(pk=application.pk).exists()
-    if other_offered:
-        raise JobError(
-            "Another worker has an open offer for this job. "
-            "Wait for them to respond or rescind that offer first."
-        )
 
     application.status = JobApplication.Status.OFFERED
     application.save(update_fields=["status"])
@@ -179,27 +171,57 @@ ACTIVE_JOB_STATUSES = {
     JobStatus.PROOF_UPLOADED,
 }
 
+# An assignment is "active" (occupies the worker) until it reaches a terminal
+# state (COMPLETED or CANCELLED).
+ACTIVE_ASSIGNMENT_STATUSES = {
+    JobAssignment.Status.ATTACHED,
+    JobAssignment.Status.IN_PROGRESS,
+    JobAssignment.Status.PROOF_UPLOADED,
+}
+
 
 def _worker_has_active_job(worker_profile, exclude_job_pk=None) -> bool:
-    """A worker can apply to many jobs but be ATTACHED to only one at a time."""
-    qs = Job.objects.filter(
-        worker=worker_profile, status__in=ACTIVE_JOB_STATUSES,
+    """A worker can apply to many jobs but hold only one active assignment.
+
+    Queried via JobAssignment (the authoritative per-worker record) rather than
+    the legacy Job.worker mirror, so it is correct for multi-worker jobs too.
+    """
+    qs = JobAssignment.objects.filter(
+        worker=worker_profile, status__in=ACTIVE_ASSIGNMENT_STATUSES,
     )
     if exclude_job_pk is not None:
-        qs = qs.exclude(pk=exclude_job_pk)
+        qs = qs.exclude(job_id=exclude_job_pk)
     return qs.exists()
 
 
 @transaction.atomic
 def attach_worker(*, job, worker_profile, scheduled_start_date=None) -> Job:
-    """Select a worker, lock the price, reserve commission, create day rows.
+    """Attach one worker: lock their price, reserve their commission, create
+    their day rows — as a JobAssignment. A job may need several workers.
 
     Direct attach (no offer/accept handshake). Kept for backward compatibility
     and admin use; the normal flow now goes through offer_to_worker + accept_offer.
+
+    The whole thing runs under a row lock on the Job so concurrent accepts
+    serialize: each sees the up-to-date fill count and only the accept that
+    takes the final slot flips the job to ATTACHED and rejects the leftovers.
     """
     job = Job.objects.select_for_update().get(pk=job.pk)
     if job.status != JobStatus.POSTED:
         raise JobError(f"Cannot attach a worker to a {job.status} job")
+
+    # Guard against attaching the same worker twice (idempotency / double-tap).
+    already = job.assignments.exclude(
+        status=JobAssignment.Status.CANCELLED
+    ).filter(worker=worker_profile).exists()
+    if already:
+        raise JobError("This worker is already attached to this job.")
+
+    filled = job.assignments.exclude(
+        status=JobAssignment.Status.CANCELLED
+    ).count()
+    if filled >= job.workers_needed:
+        raise JobError("This job already has all the workers it needs.")
 
     if _worker_has_active_job(worker_profile, exclude_job_pk=job.pk):
         raise JobError(
@@ -219,42 +241,110 @@ def attach_worker(*, job, worker_profile, scheduled_start_date=None) -> Job:
     if not ok:
         raise JobError(f"Cannot attach worker: {reason}")
 
-    wallet = worker_profile.user.wallet
-    wallet_services.reserve_commission(
-        wallet, total, job=job, reference=f"reserve-job-{job.pk}"
-    )
-
     if scheduled_start_date is not None:
         job.scheduled_start_date = scheduled_start_date
 
-    job.worker = worker_profile
-    job.daily_rate_locked = rate
-    job.commission_rate_locked = commission_rate
-    job.commission_per_day = per_day
-    job.commission_total = total
-    job.status = JobStatus.ATTACHED
-    job.attached_at = timezone.now()
-    job.save()
+    now = timezone.now()
+    assignment = JobAssignment.objects.create(
+        job=job,
+        worker=worker_profile,
+        status=JobAssignment.Status.ATTACHED,
+        daily_rate_locked=rate,
+        commission_rate_locked=commission_rate,
+        commission_per_day=per_day,
+        commission_total=total,
+        attached_at=now,
+    )
 
+    # Reserve THIS worker's own commission into THEIR OWN wallet, keyed on the
+    # assignment so N workers never collide on the reference.
+    wallet = worker_profile.user.wallet
+    wallet_services.reserve_commission(
+        wallet, total, job=job,
+        reference=f"reserve-assignment-{assignment.pk}",
+    )
+
+    # This assignment's own day track (each worker works the full `job.days`).
     start = job.scheduled_start_date
     for i in range(1, job.days + 1):
         JobDay.objects.create(
             job=job,
+            assignment=assignment,
             day_index=i,
             date=(start + timedelta(days=i - 1)) if start else None,
             commission_amount=per_day,
         )
 
-    # Accept this worker's application, reject the rest.
+    # Accept this worker's application (do NOT touch other applicants yet — the
+    # job may still be filling other slots).
     JobApplication.objects.filter(job=job, worker=worker_profile).update(
         status=JobApplication.Status.ACCEPTED
     )
-    JobApplication.objects.filter(job=job).exclude(
-        worker=worker_profile
-    ).update(status=JobApplication.Status.REJECTED)
+
+    # Mirror the FIRST assignment onto the Job for back-compat.
+    if job.worker_id is None:
+        job.worker = worker_profile
+        job.daily_rate_locked = rate
+        job.commission_rate_locked = commission_rate
+        job.commission_per_day = per_day
+        job.commission_total = total
+
+    # Fill logic: stay POSTED until every slot is taken, then flip to ATTACHED
+    # and reject the remaining open applications.
+    filled = job.assignments.exclude(
+        status=JobAssignment.Status.CANCELLED
+    ).count()
+    if filled >= job.workers_needed:
+        job.status = JobStatus.ATTACHED
+        if job.attached_at is None:
+            job.attached_at = now
+        JobApplication.objects.filter(
+            job=job,
+            status__in=[
+                JobApplication.Status.APPLIED,
+                JobApplication.Status.OFFERED,
+            ],
+        ).update(status=JobApplication.Status.REJECTED)
+    job.save()
 
     from notifications.services import notify_worker_attached
     notify_worker_attached(job)
+    return job
+
+
+@transaction.atomic
+def set_workers_needed(*, job, workers_needed) -> Job:
+    """Edit the headcount while the job is still filling.
+
+    Only allowed while POSTED or (fully) ATTACHED — once work has started the
+    crew is fixed. Cannot drop below the number already attached. Raising it on
+    a full/ATTACHED job reopens the job to POSTED so the new slots can fill;
+    lowering it to exactly the attached count closes a POSTED job to ATTACHED.
+    """
+    job = Job.objects.select_for_update().get(pk=job.pk)
+    if workers_needed is None or int(workers_needed) < 1:
+        raise JobError("A job needs at least one worker")
+    workers_needed = int(workers_needed)
+
+    if job.status not in {JobStatus.POSTED, JobStatus.ATTACHED}:
+        raise JobError(f"Cannot change headcount on a {job.status} job")
+
+    filled = job.assignments.exclude(
+        status=JobAssignment.Status.CANCELLED
+    ).count()
+    if workers_needed < filled:
+        raise JobError(
+            f"Cannot reduce headcount below the {filled} worker(s) already "
+            "attached."
+        )
+
+    job.workers_needed = workers_needed
+    if filled >= workers_needed:
+        job.status = JobStatus.ATTACHED
+    else:
+        # Still slots to fill -> the job is (re)open.
+        job.status = JobStatus.POSTED
+    job.save(update_fields=["workers_needed", "status"])
     return job
 
 
@@ -274,9 +364,17 @@ def mark_proof_uploaded(*, job_day, with_proof=True) -> JobDay:
     way the day moves to PROOF_UPLOADED and the hirer is asked to confirm.
     """
     job = job_day.job
-    if job.status not in {JobStatus.ATTACHED, JobStatus.IN_PROGRESS,
-                          JobStatus.PROOF_UPLOADED}:
-        raise JobError(f"Cannot submit work for a {job.status} job")
+    assignment = job_day.assignment
+    # Gate on the WORKER's own assignment state (per-worker), so one worker's
+    # progress is independent of the others'.
+    active = {
+        JobAssignment.Status.ATTACHED,
+        JobAssignment.Status.IN_PROGRESS,
+        JobAssignment.Status.PROOF_UPLOADED,
+    }
+    if assignment is not None and assignment.status not in active:
+        raise JobError(
+            f"Cannot submit work for a {assignment.status} assignment")
     if job_day.status == JobDay.Status.CONFIRMED:
         raise JobError("Day already confirmed")
 
@@ -289,6 +387,14 @@ def mark_proof_uploaded(*, job_day, with_proof=True) -> JobDay:
         "status", "proof_uploaded_at", "auto_confirm_deadline",
     ])
 
+    # Advance THIS assignment (not the whole job) to PROOF_UPLOADED.
+    if assignment is not None and assignment.status in {
+        JobAssignment.Status.ATTACHED, JobAssignment.Status.IN_PROGRESS,
+    }:
+        assignment.status = JobAssignment.Status.PROOF_UPLOADED
+        assignment.save(update_fields=["status"])
+
+    # Mirror onto the Job for back-compat (serializers/tests read job.status).
     if job.status in {JobStatus.ATTACHED, JobStatus.IN_PROGRESS}:
         job.status = JobStatus.PROOF_UPLOADED
         job.save(update_fields=["status"])
@@ -309,7 +415,9 @@ def confirm_day(*, job_day, automatic=False) -> JobDay:
         raise JobError(f"Cannot confirm a {job_day.status} day")
 
     job = job_day.job
-    wallet = job.worker.user.wallet
+    assignment = job_day.assignment
+    # Capture this day's commission from THE DAY'S OWN worker wallet.
+    wallet = assignment.worker.user.wallet
     wallet_services.capture_commission(
         wallet, job_day.commission_amount, job=job,
         reference=f"capture-day-{job_day.pk}",
@@ -326,43 +434,79 @@ def confirm_day(*, job_day, automatic=False) -> JobDay:
     from notifications.services import notify_day_confirmed
     notify_day_confirmed(job_day)
 
-    _complete_if_done(job)
+    _complete_if_done(assignment)
     return job_day
 
 
-def _complete_if_done(job: Job) -> None:
-    """If every day is resolved (confirmed or released), complete the job."""
-    open_days = job.work_days.exclude(
+def _complete_if_done(assignment: JobAssignment) -> None:
+    """Per-worker completion.
+
+    An assignment COMPLETES once all ITS days are confirmed or released; that
+    bumps only THAT worker's jobs_completed. The Job completes only when EVERY
+    non-cancelled assignment is complete — one worker finishing does not finish
+    the job.
+    """
+    if assignment.status == JobAssignment.Status.COMPLETED:
+        return  # idempotent
+    open_days = assignment.days.exclude(
         status__in=[JobDay.Status.CONFIRMED, JobDay.Status.RELEASED]
     ).exists()
     if open_days:
         return
-    job.status = JobStatus.COMPLETED
-    job.completed_at = timezone.now()
-    job.save(update_fields=["status", "completed_at"])
-    worker = job.worker
+
+    now = timezone.now()
+    assignment.status = JobAssignment.Status.COMPLETED
+    assignment.completed_at = now
+    assignment.save(update_fields=["status", "completed_at"])
+    worker = assignment.worker
     worker.jobs_completed = (worker.jobs_completed or 0) + 1
     worker.save(update_fields=["jobs_completed"])
+
+    # Complete the JOB only when all non-cancelled assignments are complete.
+    job = assignment.job
+    active = job.assignments.exclude(status=JobAssignment.Status.CANCELLED)
+    unfinished = active.exclude(
+        status=JobAssignment.Status.COMPLETED
+    ).exists()
+    if active.exists() and not unfinished:
+        job.status = JobStatus.COMPLETED
+        job.completed_at = now
+        job.save(update_fields=["status", "completed_at"])
 
 
 @transaction.atomic
 def cancel_job(*, job, by_user=None, reason="") -> Job:
-    """Cancel a job; release any commission not yet captured."""
+    """Cancel a job; release each worker's own uncaptured commission.
+
+    Every still-running assignment gets its remaining reserve (its own
+    commission_total minus what it already captured) released back into that
+    worker's OWN wallet, keyed per-assignment so retries never double-refund.
+    Already-completed assignments are left as they are.
+    """
     job = Job.objects.select_for_update().get(pk=job.pk)
     if job.status not in CANCELLABLE:
         raise JobError(f"A {job.status} job cannot be cancelled")
 
-    if job.worker_id and job.commission_total:
-        remaining = job.commission_total - (job.commission_captured or 0)
-        if remaining > 0:
-            wallet = job.worker.user.wallet
-            wallet_services.release_commission(
-                wallet, remaining, job=job,
-                reference=f"release-cancel-job-{job.pk}",
+    running = job.assignments.exclude(status__in=[
+        JobAssignment.Status.CANCELLED, JobAssignment.Status.COMPLETED,
+    ])
+    for assignment in running:
+        if assignment.commission_total:
+            remaining = (
+                assignment.commission_total
+                - (assignment.commission_captured or 0)
             )
-        job.work_days.exclude(status=JobDay.Status.CONFIRMED).update(
+            if remaining > 0:
+                wallet = assignment.worker.user.wallet
+                wallet_services.release_commission(
+                    wallet, remaining, job=job,
+                    reference=f"release-cancel-assignment-{assignment.pk}",
+                )
+        assignment.days.exclude(status=JobDay.Status.CONFIRMED).update(
             status=JobDay.Status.RELEASED
         )
+        assignment.status = JobAssignment.Status.CANCELLED
+        assignment.save(update_fields=["status"])
 
     job.status = JobStatus.CANCELLED
     job.cancelled_at = timezone.now()

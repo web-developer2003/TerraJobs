@@ -65,6 +65,10 @@ class Job(models.Model):
     )
 
     days = models.PositiveSmallIntegerField(default=1)  # minimum one full day
+    # How many workers this job needs. Editable by the hirer while POSTED. The
+    # job stays POSTED while fewer than this many workers are attached and
+    # flips to ATTACHED once it is full. See JobAssignment.
+    workers_needed = models.PositiveSmallIntegerField(default=1)
     scheduled_start_date = models.DateField(null=True, blank=True)
 
     # Optional budget the hirer expects to pay (UZS). Informational only — the
@@ -78,7 +82,10 @@ class Job(models.Model):
         max_length=16, choices=JobStatus.choices, default=JobStatus.POSTED
     )
 
-    # --- the attached worker and the values LOCKED at attach time ---
+    # --- back-compat mirror of the PRIMARY (first) assignment ---
+    # The AUTHORITATIVE per-worker source of truth is now JobAssignment. These
+    # columns mirror the first assignment so existing serializers, views and
+    # cross-app code (notifications/disputes/reviews) keep working unchanged.
     worker = models.ForeignKey(
         WorkerProfile,
         on_delete=models.SET_NULL,
@@ -128,6 +135,75 @@ class Job(models.Model):
         return f"Job #{self.pk}: {self.title} [{self.status}]"
 
 
+class JobAssignment(models.Model):
+    """One hired worker on a job. A job may need several (Job.workers_needed).
+
+    This is the authoritative per-worker record: the price + commission LOCKED
+    for that worker at attach time, their own reserve of commission, and their
+    own set of JobDays. Completion and cancellation are per-assignment; the Job
+    only aggregates them.
+    """
+
+    class Status(models.TextChoices):
+        ATTACHED = "attached", "Attached"
+        IN_PROGRESS = "in_progress", "In progress"
+        PROOF_UPLOADED = "proof_uploaded", "Proof uploaded"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    job = models.ForeignKey(
+        Job, on_delete=models.CASCADE, related_name="assignments"
+    )
+    worker = models.ForeignKey(
+        WorkerProfile, on_delete=models.CASCADE, related_name="assignments"
+    )
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.ATTACHED
+    )
+
+    # Values LOCKED for this worker at attach time.
+    daily_rate_locked = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    commission_rate_locked = models.DecimalField(
+        max_digits=4, decimal_places=2, null=True, blank=True
+    )
+    commission_per_day = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    commission_total = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True
+    )
+
+    attached_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ("job", "worker")
+        ordering = ["attached_at", "id"]
+
+    @property
+    def agreed_total_pay(self):
+        """Informational: cash the hirer pays this worker (rate * days)."""
+        if self.daily_rate_locked is None:
+            return None
+        return self.daily_rate_locked * self.job.days
+
+    @property
+    def commission_captured(self):
+        """Sum of commission already captured across this worker's days."""
+        agg = self.days.filter(captured=True).aggregate(
+            total=models.Sum("commission_amount")
+        )
+        return agg["total"] or 0
+
+    def __str__(self) -> str:
+        return (
+            f"Assignment #{self.pk}: {self.worker.user.phone} "
+            f"-> Job #{self.job_id} [{self.status}]"
+        )
+
+
 class JobApplication(models.Model):
     class Status(models.TextChoices):
         APPLIED = "applied", "Applied"
@@ -168,6 +244,15 @@ class JobDay(models.Model):
         CONFIRMED = "confirmed", "Confirmed"
         RELEASED = "released", "Released"  # day not worked; commission freed
 
+    # `assignment` is the authoritative owner (per-worker). `job` is kept as a
+    # back-compat convenience mirror so existing code that reads `job.work_days`
+    # keeps working; both point at the same job. `assignment` is nullable only
+    # so the schema migration can add the column before the data migration
+    # backfills it — every JobDay created by the services always sets it.
+    assignment = models.ForeignKey(
+        "JobAssignment", on_delete=models.CASCADE, related_name="days",
+        null=True, blank=True,
+    )
     job = models.ForeignKey(
         Job, on_delete=models.CASCADE, related_name="work_days"
     )
@@ -185,7 +270,7 @@ class JobDay(models.Model):
     confirmed_automatically = models.BooleanField(default=False)
 
     class Meta:
-        unique_together = ("job", "day_index")
+        unique_together = ("assignment", "day_index")
         ordering = ["job", "day_index"]
 
     def __str__(self) -> str:
