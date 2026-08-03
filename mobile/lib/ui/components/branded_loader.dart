@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../tokens.dart';
-
-/// Branded pulse loader: the TerraJobs logo mark (rounded square + stylized
-/// H strokes) looping a gentle scale/opacity pulse. Transform/opacity only.
+/// Branded pulse loader: the TerraJobs logo mark (the "TJ" tile) looping a
+/// gentle scale/opacity pulse. Transform/opacity only — cheap on low-end
+/// devices (spec §2.5).
 class BrandedLoader extends StatefulWidget {
   const BrandedLoader({super.key, this.size = 56});
 
@@ -28,7 +27,6 @@ class _BrandedLoaderState extends State<BrandedLoader>
 
   @override
   Widget build(BuildContext context) {
-    final t = AppTokens.of(context);
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -38,44 +36,12 @@ class _BrandedLoaderState extends State<BrandedLoader>
           child: Opacity(opacity: 0.55 + 0.45 * v, child: child),
         );
       },
-      child: CustomPaint(
-        size: Size.square(widget.size),
-        painter: _LogoMarkPainter(base: t.primary, stroke: t.accent),
+      child: Image.asset(
+        'assets/brand/logo_mark.png',
+        width: widget.size,
+        height: widget.size,
+        filterQuality: FilterQuality.medium,
       ),
     );
   }
-}
-
-class _LogoMarkPainter extends CustomPainter {
-  const _LogoMarkPainter({required this.base, required this.stroke});
-
-  final Color base;
-  final Color stroke;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.shortestSide;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Offset.zero & Size(s, s),
-        Radius.circular(s * 0.24),
-      ),
-      Paint()..color = base,
-    );
-
-    final p = Paint()
-      ..color = stroke
-      ..strokeWidth = s * 0.14
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    final left = s * 0.32;
-    final right = s * 0.68;
-    canvas.drawLine(Offset(left, s * 0.28), Offset(left, s * 0.72), p);
-    canvas.drawLine(Offset(right, s * 0.28), Offset(right, s * 0.72), p);
-    canvas.drawLine(Offset(left, s * 0.5), Offset(right, s * 0.5), p);
-  }
-
-  @override
-  bool shouldRepaint(_LogoMarkPainter oldDelegate) =>
-      oldDelegate.base != base || oldDelegate.stroke != stroke;
 }
