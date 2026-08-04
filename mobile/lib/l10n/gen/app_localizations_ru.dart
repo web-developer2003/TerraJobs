@@ -345,6 +345,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get postJobDaysLabel => 'Дни';
 
   @override
+  String get postJobWorkersNeededLabel => 'Работники';
+
+  @override
   String get postJobBudgetLabel => 'Примерный бюджет (сум)';
 
   @override
@@ -585,6 +588,40 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get jobDetailHiredWorker => 'Нанятый работник';
+
+  @override
+  String jobDetailHiredCrew(int count) {
+    return 'Нанятые работники ($count)';
+  }
+
+  @override
+  String workersHiredProgress(int filled, int needed) {
+    return 'Нанято $filled из $needed работников';
+  }
+
+  @override
+  String get editWorkersNeeded => 'Изменить число работников';
+
+  @override
+  String get workersNeededDialogTitle => 'Сколько работников нужно?';
+
+  @override
+  String offerMoreWorkers(int count) {
+    return 'Работу можно предложить ещё $count работникам.';
+  }
+
+  @override
+  String get crewAllSlotsFilled => 'Все места заняты.';
+
+  @override
+  String crewMemberDays(String name) {
+    return '$name · рабочие дни';
+  }
+
+  @override
+  String crewMemberDaysProgress(int confirmed, int total) {
+    return 'Подтверждено дней: $confirmed из $total';
+  }
 
   @override
   String rateWorkerTitle(String name) {

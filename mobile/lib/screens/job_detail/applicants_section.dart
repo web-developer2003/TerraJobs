@@ -12,16 +12,35 @@ class ApplicantsSection extends StatelessWidget {
     super.key,
     required this.apps,
     required this.busy,
-    required this.offeredApplication,
     required this.onTap,
     required this.onOffer,
+    this.offeredApplication,
+    this.offeredWorkerIds = const <int>{},
+    this.canOffer = true,
+    this.slotsRemaining,
     this.onChat,
     this.isOfferBusy,
   });
 
   final List<JobApplication> apps;
   final bool busy;
+
+  /// LEGACY single-offer map (`offered_application`) — still honored so an
+  /// older backend keeps marking its one offered applicant.
   final Map<String, dynamic>? offeredApplication;
+
+  /// Worker ids with an OPEN offer right now. A multi-worker job can have
+  /// several at once (`open_offers`), so this — not [offeredApplication] —
+  /// decides which applicants show the "Offered" chip.
+  final Set<int> offeredWorkerIds;
+
+  /// Whether more offers may still be made (i.e. `slotsRemaining > 0`).
+  /// When false the Offer buttons disappear: every slot is spoken for.
+  final bool canOffer;
+
+  /// Optional headcount hint rendered under the header.
+  final int? slotsRemaining;
+
   final void Function(JobApplication app) onTap;
   final void Function(JobApplication app) onOffer;
   final void Function(JobApplication app)? onChat;
@@ -42,6 +61,16 @@ class ApplicantsSection extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 fontSize: 16,
                 color: t.textPrimary)),
+        if (slotsRemaining != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            slotsRemaining! > 0
+                ? loc.offerMoreWorkers(slotsRemaining!)
+                : loc.crewAllSlotsFilled,
+            style: TextStyle(
+                fontFamily: 'Manrope', fontSize: 12, color: t.textSecondary),
+          ),
+        ],
         const SizedBox(height: 8),
         if (apps.isEmpty)
           Text(loc.jobDetailNoApplicants,
@@ -51,7 +80,8 @@ class ApplicantsSection extends StatelessWidget {
           ...apps.map((a) => _ApplicantTile(
                 app: a,
                 busy: isOfferBusy?.call(a) ?? busy,
-                isOffered: offeredApplication?['worker_id'] == a.worker?.id,
+                isOffered: _isOffered(a),
+                canOffer: canOffer,
                 onTap: () => onTap(a),
                 onOffer: a.worker == null ? null : () => onOffer(a),
                 onChat: a.worker?.userId == null
@@ -60,6 +90,13 @@ class ApplicantsSection extends StatelessWidget {
               )),
       ],
     );
+  }
+
+  bool _isOffered(JobApplication a) {
+    final workerId = a.worker?.id;
+    if (workerId == null) return false;
+    return offeredWorkerIds.contains(workerId) ||
+        offeredApplication?['worker_id'] == workerId;
   }
 }
 
@@ -70,12 +107,14 @@ class _ApplicantTile extends StatelessWidget {
     required this.isOffered,
     required this.onTap,
     required this.onOffer,
+    this.canOffer = true,
     this.onChat,
   });
 
   final JobApplication app;
   final bool busy;
   final bool isOffered;
+  final bool canOffer;
   final VoidCallback onTap;
   final VoidCallback? onOffer;
   final VoidCallback? onChat;
@@ -171,7 +210,7 @@ class _ApplicantTile extends StatelessWidget {
                     tooltip: loc.jobDetailChat,
                     icon: Icon(Icons.chat_bubble_outline, color: t.primary),
                     onPressed: onChat),
-              if (!isOffered && onOffer != null)
+              if (!isOffered && canOffer && onOffer != null)
                 SizedBox(
                   width: 96,
                   child: AppButton.primary(

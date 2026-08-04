@@ -341,6 +341,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get postJobDaysLabel => 'Days';
 
   @override
+  String get postJobWorkersNeededLabel => 'Workers';
+
+  @override
   String get postJobBudgetLabel => 'Estimated budget (UZS)';
 
   @override
@@ -575,6 +578,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get jobDetailHiredWorker => 'Hired worker';
+
+  @override
+  String jobDetailHiredCrew(int count) {
+    return 'Hired workers ($count)';
+  }
+
+  @override
+  String workersHiredProgress(int filled, int needed) {
+    return '$filled / $needed workers hired';
+  }
+
+  @override
+  String get editWorkersNeeded => 'Change how many workers';
+
+  @override
+  String get workersNeededDialogTitle => 'How many workers?';
+
+  @override
+  String offerMoreWorkers(int count) {
+    return '$count more can still be offered this job.';
+  }
+
+  @override
+  String get crewAllSlotsFilled => 'Every worker slot is filled.';
+
+  @override
+  String crewMemberDays(String name) {
+    return '$name · work days';
+  }
+
+  @override
+  String crewMemberDaysProgress(int confirmed, int total) {
+    return '$confirmed of $total days confirmed';
+  }
 
   @override
   String rateWorkerTitle(String name) {

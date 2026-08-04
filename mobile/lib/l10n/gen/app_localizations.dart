@@ -724,6 +724,12 @@ abstract class AppLocalizations {
   /// **'Days'**
   String get postJobDaysLabel;
 
+  /// Post-job headcount stepper label — how many workers the job needs.
+  ///
+  /// In en, this message translates to:
+  /// **'Workers'**
+  String get postJobWorkersNeededLabel;
+
   /// No description provided for @postJobBudgetLabel.
   ///
   /// In en, this message translates to:
@@ -1132,6 +1138,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hired worker'**
   String get jobDetailHiredWorker;
+
+  /// Header of the crew list on a multi-worker job.
+  ///
+  /// In en, this message translates to:
+  /// **'Hired workers ({count})'**
+  String jobDetailHiredCrew(int count);
+
+  /// Headcount progress line on the job detail.
+  ///
+  /// In en, this message translates to:
+  /// **'{filled} / {needed} workers hired'**
+  String workersHiredProgress(int filled, int needed);
+
+  /// Tooltip of the hirer's headcount edit button.
+  ///
+  /// In en, this message translates to:
+  /// **'Change how many workers'**
+  String get editWorkersNeeded;
+
+  /// Title of the headcount editing dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'How many workers?'**
+  String get workersNeededDialogTitle;
+
+  /// Hint above the applicants list while slots remain.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more can still be offered this job.'**
+  String offerMoreWorkers(int count);
+
+  /// Hint shown when no hiring slot is left.
+  ///
+  /// In en, this message translates to:
+  /// **'Every worker slot is filled.'**
+  String get crewAllSlotsFilled;
+
+  /// Header of one crew member's own day track.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · work days'**
+  String crewMemberDays(String name);
+
+  /// Per-worker day progress on a crew tile.
+  ///
+  /// In en, this message translates to:
+  /// **'{confirmed} of {total} days confirmed'**
+  String crewMemberDaysProgress(int confirmed, int total);
 
   /// Title of the hirer's post-completion rate-the-worker card and sheet.
   ///

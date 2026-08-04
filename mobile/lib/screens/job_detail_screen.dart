@@ -21,6 +21,7 @@ import '../ui/components/glass_card.dart';
 import '../ui/tokens.dart';
 import 'chat_screen.dart';
 import 'job_detail/applicants_section.dart';
+import 'job_detail/crew_section.dart';
 import 'job_detail/days_section.dart';
 import 'job_detail/detail_error_view.dart';
 import 'job_detail/hired_worker_section.dart';
@@ -28,6 +29,14 @@ import 'job_detail/job_header_section.dart';
 import 'job_detail/offer_section.dart';
 import 'job_detail/rate_worker_section.dart';
 import 'worker_history_screen.dart';
+
+/// One rendered day track: the days of a single hired worker, plus the name
+/// to label them with (null = unlabelled, single-track rendering).
+class _DayTrack {
+  const _DayTrack(this.workerName, this.days);
+  final String? workerName;
+  final List<JobDay> days;
+}
 
 class JobDetailScreen extends StatefulWidget {
   const JobDetailScreen({super.key, required this.jobId});
@@ -93,7 +102,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     try {
       final job = await jobs.loadJob(widget.jobId);
       List<JobApplication> apps = [];
-      if (auth.user!.isHirer && job.isPosted) {
+      // Multi-worker: a crew job keeps its applicants relevant for as long as
+      // ANY slot is open — not only while it is still POSTED with no worker.
+      if (auth.user!.isHirer && (job.isPosted || job.slotsRemaining > 0)) {
         try {
           apps = await jobs.applications(job.id);
         } catch (e) {
@@ -154,7 +165,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       appBar: AppBar(
         title: Text(loc.jobDetailTitle),
         actions: [
-          if (job != null && job.worker != null)
+          if (job != null &&
+              (job.worker != null || job.assignments.isNotEmpty))
             IconButton(
               tooltip: loc.jobDetailChatTooltip,
               icon: const Icon(Icons.chat_bubble_outline),
@@ -214,11 +226,26 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             children: [
+              // --- headcount progress: "2 / 3 workers hired" -------------
+              // Shown on every crew job, and to the hirer of a still-open
+              // single-worker job (that edit is how it BECOMES a crew job).
+              if (job.isCrewJob || (isHirer && job.isPosted)) ...[
+                CrewProgressCard(
+                  filled: job.filledCount,
+                  needed: job.workersNeeded,
+                  busy: _busyAction == 'workers-needed',
+                  onEdit: isHirer && job.isPosted
+                      ? () => _editWorkersNeeded(job)
+                      : null,
+                ),
+                const SizedBox(height: 12),
+              ],
+
               // --- hirer: rate the worker after completion (Phase F/F3) -
               // Pinned first so it's unmissable — the "mandatory" framing
               // (config.ratingRequired) is client-only prominence, per
               // LOCKED contract #6; the server cannot truly block this.
-              if (isHirer && _alreadyRated == false) ...[
+              if (isHirer && _alreadyRated == false && job.worker != null) ...[
                 RateWorkerSection(
                   workerName: job.worker!.fullName.isNotEmpty
                       ? job.worker!.fullName
@@ -247,34 +274,41 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 const SizedBox(height: 12),
               ],
 
-              // --- hirer: open offer banner -------------------------
-              if (isHirer && job.offeredApplication != null) ...[
-                HirerOfferAwaitingCard(
-                  workerName: job.offeredApplication!['worker_name'].toString(),
-                  busy: _busyAction == 'rescind',
-                  onRescind: () => _runAction(
-                      'rescind',
-                      () async => jobs.rescindOffer(
-                          job.id, job.offeredApplication!['worker_id'])),
-                  onChat: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ChatScreen(
-                        jobId: job.id,
-                        withUserId: job.offeredApplication!['worker_user_id'],
+              // --- hirer: open offers (several may be out at once) ---
+              if (isHirer)
+                ...job.effectiveOpenOffers.map((offer) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: HirerOfferAwaitingCard(
+                        workerName: offer.workerName,
+                        busy: _busyAction == 'rescind-${offer.workerId}',
+                        onRescind: () => _runAction(
+                            'rescind-${offer.workerId}',
+                            () async =>
+                                jobs.rescindOffer(job.id, offer.workerId)),
+                        onChat: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ChatScreen(
+                              jobId: job.id,
+                              withUserId: offer.workerUserId,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
+                    )),
 
               // --- hirer: applicants ---------------------------------
-              if (isHirer && job.isPosted) ...[
+              // Stays visible while ANY slot is open, so the hirer can offer
+              // the job to more applicants after the first one accepted.
+              if (isHirer && (job.isPosted || job.slotsRemaining > 0)) ...[
                 ApplicantsSection(
                   apps: _apps,
                   busy: _busy,
                   isOfferBusy: (a) => _busyAction == 'offer-${a.worker?.id}',
                   offeredApplication: job.offeredApplication,
+                  offeredWorkerIds:
+                      job.effectiveOpenOffers.map((o) => o.workerId).toSet(),
+                  canOffer: job.slotsRemaining > 0,
+                  slotsRemaining: job.isCrewJob ? job.slotsRemaining : null,
                   onTap: (a) => _openWorkerHistory(a, job.id),
                   onOffer: (a) => _runAction('offer-${a.worker!.id}',
                       () async => jobs.offer(job.id, a.worker!.id)),
@@ -340,8 +374,15 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 const SizedBox(height: 12),
               ],
 
-              // --- hirer: attached worker info -----------------------
-              if (isHirer && job.worker != null) ...[
+              // --- hirer: the hired crew (every assignment) ----------
+              if (isHirer && job.assignments.isNotEmpty) ...[
+                HiredCrewSection(
+                  assignments: job.assignments,
+                  onTapWorker: (a) => _openCrewWorker(a, job.id),
+                ),
+                const SizedBox(height: 12),
+              ] else if (isHirer && job.worker != null) ...[
+                // Older backend without `assignments`: single-worker view.
                 HiredWorkerSection(worker: job.worker!),
                 const SizedBox(height: 12),
               ],
@@ -361,24 +402,30 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               ],
 
               // --- the work days -------------------------------------
-              if (job.workDays.isNotEmpty) ...[
-                DaysSection(
-                  days: job.workDays,
-                  isWorker: isWorker,
-                  isHirer: isHirer,
-                  busy: _busy,
-                  isDayBusy: (d) =>
-                      _busyAction == 'day-confirm-${d.id}' ||
-                      _busyAction == 'day-upload-${d.id}' ||
-                      _busyAction == 'day-done-${d.id}',
-                  onUpload: (d) => _uploadProof(d),
-                  onMarkDone: (d) => _runAction(
-                      'day-done-${d.id}', () async => jobs.markDayDone(d.id)),
-                  onConfirm: (d) => _runAction(
-                      'day-confirm-${d.id}', () async => jobs.confirmDay(d.id)),
-                ),
-                const SizedBox(height: 12),
-              ],
+              // One track per hired worker on a crew job (each confirmed
+              // separately); a single flat list otherwise, exactly as before.
+              ..._dayTracks(job, isWorker: isWorker, myUserId: auth.user!.id)
+                  .map((track) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: DaysSection(
+                          title: track.workerName == null
+                              ? null
+                              : loc.crewMemberDays(track.workerName!),
+                          days: track.days,
+                          isWorker: isWorker,
+                          isHirer: isHirer,
+                          busy: _busy,
+                          isDayBusy: (d) =>
+                              _busyAction == 'day-confirm-${d.id}' ||
+                              _busyAction == 'day-upload-${d.id}' ||
+                              _busyAction == 'day-done-${d.id}',
+                          onUpload: (d) => _uploadProof(d),
+                          onMarkDone: (d) => _runAction('day-done-${d.id}',
+                              () async => jobs.markDayDone(d.id)),
+                          onConfirm: (d) => _runAction('day-confirm-${d.id}',
+                              () async => jobs.confirmDay(d.id)),
+                        ),
+                      )),
 
               // --- cancel --------------------------------------------
               if (['posted', 'attached', 'in_progress', 'proof_uploaded']
@@ -395,6 +442,77 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         ),
       ],
     );
+  }
+
+  /// Splits `job.work_days` into the day tracks to render.
+  ///
+  /// A multi-worker job gives every hired worker their OWN `1..days` track
+  /// (`JobDay.assignment`), and `work_days` interleaves them, so:
+  ///   * hirer + several assignments → one labelled track per worker, each
+  ///     confirmed independently;
+  ///   * worker → only THEIR own track (the backend rejects acting on
+  ///     anybody else's days anyway);
+  ///   * single worker, or a backend that does not expose `assignment` on a
+  ///     day → one unlabelled track, byte-for-byte today's rendering.
+  List<_DayTrack> _dayTracks(
+    Job job, {
+    required bool isWorker,
+    required int myUserId,
+  }) {
+    final days = job.workDays;
+    if (days.isEmpty) return const [];
+    final flat = [_DayTrack(null, days)];
+    if (job.assignments.isEmpty) return flat;
+
+    final grouped = <int, List<JobDay>>{};
+    for (final d in days) {
+      final aid = d.assignmentId;
+      if (aid == null) return flat; // can't group reliably — stay flat
+      grouped.putIfAbsent(aid, () => []).add(d);
+    }
+
+    if (isWorker) {
+      for (final a in job.assignments) {
+        if (a.worker?.userId == myUserId && grouped[a.id] != null) {
+          return [_DayTrack(null, grouped[a.id]!)];
+        }
+      }
+      return flat;
+    }
+
+    final tracks = [
+      for (final a in job.assignments)
+        if (grouped[a.id] != null)
+          _DayTrack(job.assignments.length > 1 ? a.workerName : null,
+              grouped[a.id]!),
+    ];
+    return tracks.isEmpty ? flat : tracks;
+  }
+
+  /// Hirer changes the headcount while the job is still open. A rejected
+  /// change (JobError → 400) surfaces through [_runAction]'s banner.
+  Future<void> _editWorkersNeeded(Job job) async {
+    final picked = await showWorkersNeededDialog(
+      context,
+      current: job.workersNeeded,
+    );
+    if (picked == null || !mounted) return;
+    await _runAction('workers-needed',
+        () async => context.read<JobsProvider>().setWorkersNeeded(job.id, picked));
+  }
+
+  /// Opens a hired crew member's profile — same destination as tapping an
+  /// applicant, minus the offer CTA (they are already hired).
+  Future<void> _openCrewWorker(JobAssignment a, int jobId) async {
+    final worker = a.worker;
+    if (worker == null) return;
+    await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => WorkerHistoryScreen(
+        workerId: worker.id,
+        workerUserId: worker.userId,
+        jobId: jobId,
+      ),
+    ));
   }
 
   /// Recomputes [_alreadyRated] for a hirer viewing a COMPLETED job with an

@@ -42,6 +42,18 @@ class _CapturingClient extends http.BaseClient {
   }
 }
 
+/// Always answers 400 with a DRF `{"detail": ...}` body — the shape the
+/// backend uses for a rejected JobError (e.g. headcount change too late).
+class _RejectingClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      http.StreamedResponse(
+        Stream.value(utf8.encode(
+            '{"detail":"Cannot change headcount on a started job."}')),
+        400,
+      );
+}
+
 void main() {
   late _CapturingClient client;
   late JobsProvider jobs;
@@ -66,6 +78,62 @@ void main() {
     expect(client.lastPath, endsWith('/jobs/'));
     expect(client.lastBody!.containsKey('estimated_budget'), isTrue);
     expect(client.lastBody!['estimated_budget'], 250000);
+  });
+
+  // ── GJ4: multi-worker ──────────────────────────────────────────────────
+  test('postJob sends workers_needed (default 1)', () async {
+    await jobs.postJob(
+      title: 'Fix sink',
+      description: '',
+      categoryId: 1,
+      city: 'Tashkent',
+      district: '',
+      address: '',
+      days: 2,
+    );
+    expect(client.lastBody!['workers_needed'], 1);
+  });
+
+  test('postJob sends the requested headcount', () async {
+    await jobs.postJob(
+      title: 'Paint the fence',
+      description: '',
+      categoryId: 1,
+      city: 'Tashkent',
+      district: '',
+      address: '',
+      days: 2,
+      workersNeeded: 4,
+    );
+    expect(client.lastBody!['workers_needed'], 4);
+  });
+
+  test('setWorkersNeeded posts to /jobs/<id>/workers-needed/', () async {
+    await jobs.setWorkersNeeded(7, 3);
+    expect(client.lastPath, endsWith('/jobs/7/workers-needed/'));
+    expect(client.lastBody, {'workers_needed': 3});
+  });
+
+  test('setWorkersNeeded surfaces a 400 as an ApiException with its detail',
+      () async {
+    final failing = _RejectingClient();
+    final provider =
+        JobsProvider(ApiClient(FakeTokenStore(), client: failing));
+    await expectLater(
+      provider.setWorkersNeeded(7, 2),
+      throwsA(isA<ApiException>().having((e) => e.message, 'message',
+          'Cannot change headcount on a started job.')),
+    );
+  });
+
+  test('offer can be called repeatedly for different applicants', () async {
+    await jobs.offer(7, 11);
+    expect(client.lastPath, endsWith('/jobs/7/offer/'));
+    expect(client.lastBody, {'worker_id': 11});
+
+    await jobs.offer(7, 12);
+    expect(client.lastPath, endsWith('/jobs/7/offer/'));
+    expect(client.lastBody, {'worker_id': 12});
   });
 
   test('postJob omits estimated_budget when null', () async {

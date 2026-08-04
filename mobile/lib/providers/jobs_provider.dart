@@ -228,6 +228,7 @@ class JobsProvider extends ChangeNotifier {
     required String address,
     required int days,
     double? estimatedBudget,
+    int workersNeeded = 1,
   }) async {
     final data = await api.post('/jobs/', body: {
       'title': title,
@@ -237,6 +238,7 @@ class JobsProvider extends ChangeNotifier {
       'district': district,
       'address': address,
       'days': days,
+      'workers_needed': workersNeeded,
       // Omit entirely when null so an empty budget stays null server-side.
       if (estimatedBudget != null) 'estimated_budget': estimatedBudget,
     });
@@ -257,7 +259,21 @@ class JobsProvider extends ChangeNotifier {
     return Job.fromJson(data);
   }
 
+  /// Hirer changes how many workers the job needs, while it is still open
+  /// (backend rejects it later with a 400 → [ApiRequestException], whose
+  /// message the caller surfaces in a banner).
+  Future<Job> setWorkersNeeded(int jobId, int workersNeeded) async {
+    final data = await api.post('/jobs/$jobId/workers-needed/',
+        body: {'workers_needed': workersNeeded});
+    return Job.fromJson(data);
+  }
+
   // --- Offer / Accept / Decline flow ---------------------------------
+  //
+  // Multi-worker (GJ4): this may be called REPEATEDLY for different
+  // applicants — a job with N open slots can have N (or more) offers out at
+  // once. Callers reload the job detail after each call, which refreshes
+  // `open_offers` and the applicants list.
   Future<void> offer(int jobId, int workerId) =>
       api.post('/jobs/$jobId/offer/', body: {'worker_id': workerId});
 

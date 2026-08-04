@@ -122,4 +122,168 @@ void main() {
       expect(job.estimatedBudget, isNull);
     });
   });
+
+  // ── GJ4: multi-worker crew ────────────────────────────────────────────
+  group('Job.fromJson multi-worker (workers_needed / assignments / offers)',
+      () {
+    Map<String, dynamic> base() => {
+          'id': 1,
+          'title': 'Paint the fence',
+          'description': '',
+          'city': 'Tashkent',
+          'district': '',
+          'days': 2,
+          'status': 'posted',
+        };
+
+    Map<String, dynamic> assignment(int id, String name, int userId,
+            {int total = 2, int confirmed = 0, String status = 'attached'}) =>
+        {
+          'id': id,
+          'worker': {
+            'id': id * 10,
+            'user_id': userId,
+            'name': name,
+            'avatar': null,
+            'rating_avg': '4.50',
+          },
+          'status': status,
+          'days_total': total,
+          'days_confirmed': confirmed,
+        };
+
+    test('parses workers_needed, assignments and open_offers', () {
+      final job = Job.fromJson(base()
+        ..['workers_needed'] = 3
+        ..['assignments'] = [
+          assignment(1, 'Ali', 11, confirmed: 1),
+          assignment(2, 'Vali', 12, status: 'in_progress'),
+        ]
+        ..['open_offers'] = [
+          {
+            'id': 7,
+            'worker_id': 30,
+            'worker_user_id': 13,
+            'worker_name': 'Sardor',
+          },
+        ]);
+
+      expect(job.workersNeeded, 3);
+      expect(job.assignments, hasLength(2));
+      expect(job.assignments.first.id, 1);
+      expect(job.assignments.first.workerName, 'Ali');
+      expect(job.assignments.first.worker!.userId, 11);
+      expect(job.assignments.first.worker!.ratingAvg, 4.5);
+      expect(job.assignments.first.daysTotal, 2);
+      expect(job.assignments.first.daysConfirmed, 1);
+      expect(job.assignments[1].status, 'in_progress');
+
+      expect(job.openOffers, hasLength(1));
+      expect(job.openOffers.single.id, 7);
+      expect(job.openOffers.single.workerId, 30);
+      expect(job.openOffers.single.workerUserId, 13);
+      expect(job.openOffers.single.workerName, 'Sardor');
+    });
+
+    test('missing keys are back-compatible: 1 / [] / [] and no crash', () {
+      final job = Job.fromJson(base());
+      expect(job.workersNeeded, 1);
+      expect(job.assignments, isEmpty);
+      expect(job.openOffers, isEmpty);
+      expect(job.isCrewJob, isFalse);
+      expect(job.filledCount, 0);
+      expect(job.slotsRemaining, 1);
+    });
+
+    test('null assignments/open_offers parse to empty lists', () {
+      final job = Job.fromJson(base()
+        ..['workers_needed'] = null
+        ..['assignments'] = null
+        ..['open_offers'] = null);
+      expect(job.workersNeeded, 1);
+      expect(job.assignments, isEmpty);
+      expect(job.openOffers, isEmpty);
+    });
+
+    test('filledCount / slotsRemaining / isCrewJob track the crew', () {
+      final job = Job.fromJson(base()
+        ..['workers_needed'] = 3
+        ..['assignments'] = [assignment(1, 'Ali', 11), assignment(2, 'V', 12)]);
+      expect(job.filledCount, 2);
+      expect(job.slotsRemaining, 1);
+      expect(job.isCrewJob, isTrue);
+    });
+
+    test('slotsRemaining never goes negative (over-filled job)', () {
+      final job = Job.fromJson(base()
+        ..['workers_needed'] = 1
+        ..['assignments'] = [assignment(1, 'Ali', 11), assignment(2, 'V', 12)]);
+      expect(job.slotsRemaining, 0);
+    });
+
+    test('legacy single worker still counts as one filled slot', () {
+      final job = Job.fromJson(base()
+        ..['workers_needed'] = 2
+        ..['worker'] = {
+          'id': 5,
+          'user_id': 50,
+          'full_name': 'Legacy',
+          'phone': '+998900000000',
+          'rating_avg': 4.0,
+          'rating_count': 1,
+          'jobs_completed': 2,
+          'daily_rate': 100000,
+          'is_myid_verified': false,
+          'is_blocked': false,
+        });
+      expect(job.assignments, isEmpty);
+      expect(job.filledCount, 1);
+      expect(job.slotsRemaining, 1);
+    });
+
+    test('effectiveOpenOffers falls back to legacy offered_application', () {
+      final job = Job.fromJson(base()
+        ..['offered_application'] = {
+          'id': 3,
+          'worker_id': 9,
+          'worker_user_id': 90,
+          'worker_name': 'Legacy offer',
+        });
+      expect(job.openOffers, isEmpty);
+      expect(job.effectiveOpenOffers, hasLength(1));
+      expect(job.effectiveOpenOffers.single.workerId, 9);
+      expect(job.effectiveOpenOffers.single.workerName, 'Legacy offer');
+    });
+
+    test('open_offers wins over the legacy offered_application', () {
+      final job = Job.fromJson(base()
+        ..['offered_application'] = {'id': 3, 'worker_id': 9}
+        ..['open_offers'] = [
+          {'id': 4, 'worker_id': 10, 'worker_name': 'A'},
+          {'id': 5, 'worker_id': 11, 'worker_name': 'B'},
+        ]);
+      expect(job.effectiveOpenOffers.map((o) => o.workerId), [10, 11]);
+    });
+
+    test('JobDay parses its owning assignment id (null when absent)', () {
+      final owned = JobDay.fromJson({
+        'id': 1,
+        'day_index': 1,
+        'status': 'pending',
+        'commission_amount': '0',
+        'captured': false,
+        'assignment': 42,
+      });
+      expect(owned.assignmentId, 42);
+
+      final legacy = JobDay.fromJson({
+        'id': 2,
+        'day_index': 1,
+        'status': 'pending',
+        'commission_amount': '0',
+        'captured': false,
+      });
+      expect(legacy.assignmentId, isNull);
+    });
+  });
 }

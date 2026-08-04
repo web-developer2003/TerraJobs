@@ -19,7 +19,12 @@ class DaysSection extends StatelessWidget {
     required this.onMarkDone,
     required this.onConfirm,
     this.isDayBusy,
+    this.title,
   });
+
+  /// Section header. Defaults to the generic "Work days"; a crew job passes
+  /// one section PER hired worker, each titled with that worker's name.
+  final String? title;
 
   final List<JobDay> days;
   final bool isWorker;
@@ -40,7 +45,7 @@ class DaysSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(loc.jobDetailWorkDays,
+        Text(title ?? loc.jobDetailWorkDays,
             style: TextStyle(
                 fontFamily: 'Manrope',
                 fontWeight: FontWeight.w700,

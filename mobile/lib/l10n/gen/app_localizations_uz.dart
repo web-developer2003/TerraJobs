@@ -339,6 +339,9 @@ class AppLocalizationsUz extends AppLocalizations {
   String get postJobDaysLabel => 'Kunlar';
 
   @override
+  String get postJobWorkersNeededLabel => 'Ishchilar';
+
+  @override
   String get postJobBudgetLabel => 'Taxminiy byudjet (so\'m)';
 
   @override
@@ -577,6 +580,40 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get jobDetailHiredWorker => 'Yollangan ishchi';
+
+  @override
+  String jobDetailHiredCrew(int count) {
+    return 'Yollangan ishchilar ($count)';
+  }
+
+  @override
+  String workersHiredProgress(int filled, int needed) {
+    return '$needed tadan $filled ta ishchi yollandi';
+  }
+
+  @override
+  String get editWorkersNeeded => 'Ishchilar sonini o\'zgartirish';
+
+  @override
+  String get workersNeededDialogTitle => 'Nechta ishchi kerak?';
+
+  @override
+  String offerMoreWorkers(int count) {
+    return 'Yana $count ta ishchiga taklif yuborish mumkin.';
+  }
+
+  @override
+  String get crewAllSlotsFilled => 'Barcha ish o\'rinlari to\'ldi.';
+
+  @override
+  String crewMemberDays(String name) {
+    return '$name · ish kunlari';
+  }
+
+  @override
+  String crewMemberDaysProgress(int confirmed, int total) {
+    return '$total kundan $confirmed tasi tasdiqlandi';
+  }
 
   @override
   String rateWorkerTitle(String name) {

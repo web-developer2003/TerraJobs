@@ -16,6 +16,11 @@ import '../ui/tokens.dart';
 class PostJobScreen extends StatefulWidget {
   const PostJobScreen({super.key});
 
+  /// Finder handles for the two steppers — both render the same +/- icons,
+  /// so callers (and tests) must scope by key to reach one of them.
+  static const Key daysStepperKey = Key('post-job-days-stepper');
+  static const Key workersStepperKey = Key('post-job-workers-stepper');
+
   @override
   State<PostJobScreen> createState() => _PostJobScreenState();
 }
@@ -24,6 +29,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
   static const String _defaultCity = 'Tashkent';
   static const int _minDays = 1;
   static const int _maxDays = 30;
+  static const int _minWorkers = 1;
+  static const int _maxWorkers = 20;
 
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController();
@@ -33,6 +40,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
   final _address = TextEditingController();
   final _budget = TextEditingController();
   int _days = _minDays;
+  int _workersNeeded = _minWorkers;
   Category? _category;
   bool _busy = false;
 
@@ -48,6 +56,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       _address.text.isNotEmpty ||
       _budget.text.isNotEmpty ||
       _days != _minDays ||
+      _workersNeeded != _minWorkers ||
       _category != null;
 
   @override
@@ -107,6 +116,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
             address: _address.text.trim(),
             days: _days,
             estimatedBudget: estimatedBudget,
+            workersNeeded: _workersNeeded,
           );
       if (mounted) Navigator.of(context).pop();
     } on ValidationException catch (e) {
@@ -263,12 +273,24 @@ class _PostJobScreenState extends State<PostJobScreen> {
               const SizedBox(height: 20),
 
               // ── Days stepper (1..30) ───────────────────────────────────
-              _DaysStepper(
-                days: _days,
+              _CountStepper(
+                key: PostJobScreen.daysStepperKey,
+                value: _days,
                 min: _minDays,
                 max: _maxDays,
                 label: t.postJobDaysLabel,
                 onChanged: (v) => setState(() => _days = v),
+              ),
+              const SizedBox(height: 12),
+
+              // ── Headcount stepper (1..20) — multi-worker jobs ──────────
+              _CountStepper(
+                key: PostJobScreen.workersStepperKey,
+                value: _workersNeeded,
+                min: _minWorkers,
+                max: _maxWorkers,
+                label: t.postJobWorkersNeededLabel,
+                onChanged: (v) => setState(() => _workersNeeded = v),
               ),
               const SizedBox(height: 20),
 
@@ -376,18 +398,19 @@ class _CategoryPicker extends StatelessWidget {
   }
 }
 
-// ── Days Stepper ─────────────────────────────────────────────────────────────
+// ── Count Stepper (days / workers) ───────────────────────────────────────────
 
-class _DaysStepper extends StatelessWidget {
-  const _DaysStepper({
-    required this.days,
+class _CountStepper extends StatelessWidget {
+  const _CountStepper({
+    super.key,
+    required this.value,
     required this.min,
     required this.max,
     required this.label,
     required this.onChanged,
   });
 
-  final int days;
+  final int value;
   final int min;
   final int max;
   final String label;
@@ -405,19 +428,19 @@ class _DaysStepper extends StatelessWidget {
         ),
         const SizedBox(width: 16),
         IconButton.filledTonal(
-          onPressed: days > min ? () => onChanged(days - 1) : null,
+          onPressed: value > min ? () => onChanged(value - 1) : null,
           icon: const Icon(Icons.remove),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            '$days',
+            '$value',
             style:
                 AppTheme.text(size: 20, weight: 700, color: tokens.textPrimary),
           ),
         ),
         IconButton.filledTonal(
-          onPressed: days < max ? () => onChanged(days + 1) : null,
+          onPressed: value < max ? () => onChanged(value + 1) : null,
           icon: const Icon(Icons.add),
         ),
       ],

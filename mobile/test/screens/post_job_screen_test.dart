@@ -63,6 +63,7 @@ class FakeJobsProvider extends JobsProvider {
     required String address,
     required int days,
     double? estimatedBudget,
+    int workersNeeded = 1,
   }) {
     lastPostJob = {
       'title': title,
@@ -73,6 +74,7 @@ class FakeJobsProvider extends JobsProvider {
       'address': address,
       'days': days,
       'estimatedBudget': estimatedBudget,
+      'workersNeeded': workersNeeded,
     };
     return postJobStub();
   }
@@ -159,6 +161,16 @@ Future<void> _pumpPushed(WidgetTester tester, FakeJobsProvider jobs) async {
       .push(MaterialPageRoute(builder: (_) => const PostJobScreen()));
   await tester.pumpAndSettle();
 }
+
+// ── Stepper finders (GJ4: two steppers now render the same +/- icons) ──────
+final Finder _daysStepper = find.byKey(PostJobScreen.daysStepperKey);
+final Finder _workersStepper = find.byKey(PostJobScreen.workersStepperKey);
+Finder _stepperButton(Finder stepper, IconData icon) => find.descendant(
+    of: stepper, matching: find.widgetWithIcon(IconButton, icon));
+final Finder _daysPlus = _stepperButton(_daysStepper, Icons.add);
+final Finder _daysMinus = _stepperButton(_daysStepper, Icons.remove);
+final Finder _workersPlus = _stepperButton(_workersStepper, Icons.add);
+final Finder _workersMinus = _stepperButton(_workersStepper, Icons.remove);
 
 void main() {
   late FakeJobsProvider jobs;
@@ -248,6 +260,8 @@ void main() {
   });
 
   // ── 5. Days stepper: increments, decrements, clamps to 1..30 ─────────────
+  // GJ4: the form now has TWO steppers (days + workers), so every finder
+  // here is scoped to the days stepper by key.
   testWidgets('days stepper increments, decrements and clamps to 1..30',
       (tester) async {
     _tallViewport(tester);
@@ -255,26 +269,100 @@ void main() {
     await tester.pump();
 
     // Lower bound: minus is disabled at 1.
-    final minusBtn = find.widgetWithIcon(IconButton, Icons.remove);
-    expect(tester.widget<IconButton>(minusBtn).onPressed, isNull);
+    expect(tester.widget<IconButton>(_daysMinus).onPressed, isNull);
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(_daysPlus);
     await tester.pump();
-    expect(find.text('2'), findsOneWidget);
+    expect(find.descendant(of: _daysStepper, matching: find.text('2')),
+        findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.remove));
+    await tester.tap(_daysMinus);
     await tester.pump();
-    expect(find.text('1'), findsWidgets);
-    expect(tester.widget<IconButton>(minusBtn).onPressed, isNull);
+    expect(find.descendant(of: _daysStepper, matching: find.text('1')),
+        findsOneWidget);
+    expect(tester.widget<IconButton>(_daysMinus).onPressed, isNull);
 
     // Upper bound: plus disables at 30.
     for (var i = 0; i < 40; i++) {
-      await tester.tap(find.byIcon(Icons.add), warnIfMissed: false);
+      await tester.tap(_daysPlus, warnIfMissed: false);
       await tester.pump();
     }
-    expect(find.text('30'), findsOneWidget);
-    final plusBtn = find.widgetWithIcon(IconButton, Icons.add);
-    expect(tester.widget<IconButton>(plusBtn).onPressed, isNull);
+    expect(find.descendant(of: _daysStepper, matching: find.text('30')),
+        findsOneWidget);
+    expect(tester.widget<IconButton>(_daysPlus).onPressed, isNull);
+  });
+
+  // ── 5b. GJ4: headcount stepper → workers_needed ──────────────────────────
+  testWidgets('renders the workers stepper, defaulting to 1', (tester) async {
+    _tallViewport(tester);
+    await tester.pumpWidget(_wrap(jobs));
+    await tester.pump();
+
+    expect(_workersStepper, findsOneWidget);
+    expect(find.descendant(of: _workersStepper, matching: find.text('Workers:')),
+        findsOneWidget);
+    expect(find.descendant(of: _workersStepper, matching: find.text('1')),
+        findsOneWidget);
+    // Min is 1 — the minus button starts disabled.
+    expect(tester.widget<IconButton>(_workersMinus).onPressed, isNull);
+  });
+
+  testWidgets('submitting untouched sends workersNeeded: 1', (tester) async {
+    _tallViewport(tester);
+    jobs.categories = [Category(id: 1, name: 'Plumbing')];
+    await _pumpPushed(tester, jobs);
+
+    await tester.enterText(
+        find.widgetWithText(AppTextField, 'Title'), 'Plumbing work');
+    await tester.tap(find.widgetWithText(FilterChip, 'Plumbing'));
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(AppButton, 'Post job'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(jobs.lastPostJob!['workersNeeded'], 1);
+  });
+
+  testWidgets('raising the workers stepper sends workers_needed: 3',
+      (tester) async {
+    _tallViewport(tester);
+    jobs.categories = [Category(id: 1, name: 'Plumbing')];
+    await _pumpPushed(tester, jobs);
+
+    await tester.enterText(
+        find.widgetWithText(AppTextField, 'Title'), 'Plumbing work');
+    await tester.tap(find.widgetWithText(FilterChip, 'Plumbing'));
+    await tester.pump();
+
+    await tester.tap(_workersPlus); // 1 → 2
+    await tester.pump();
+    await tester.tap(_workersPlus); // 2 → 3
+    await tester.pump();
+    expect(find.descendant(of: _workersStepper, matching: find.text('3')),
+        findsOneWidget);
+
+    await tester.tap(find.widgetWithText(AppButton, 'Post job'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(jobs.lastPostJob!['workersNeeded'], 3);
+    // The days stepper is untouched by the headcount one.
+    expect(jobs.lastPostJob!['days'], 1);
+  });
+
+  testWidgets('workers stepper clamps at 20', (tester) async {
+    _tallViewport(tester);
+    await tester.pumpWidget(_wrap(jobs));
+    await tester.pump();
+
+    for (var i = 0; i < 30; i++) {
+      await tester.tap(_workersPlus, warnIfMissed: false);
+      await tester.pump();
+    }
+    expect(find.descendant(of: _workersStepper, matching: find.text('20')),
+        findsOneWidget);
+    expect(tester.widget<IconButton>(_workersPlus).onPressed, isNull);
   });
 
   // ── 6. Dirty-form leave guard ────────────────────────────────────────────
@@ -331,7 +419,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilterChip, 'Plumbing'));
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.add)); // days: 1 → 2
+    await tester.tap(_daysPlus); // days: 1 → 2
     await tester.pump();
 
     await tester.tap(find.widgetWithText(AppButton, 'Post job'));

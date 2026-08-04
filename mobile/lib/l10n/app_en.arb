@@ -211,6 +211,8 @@
   "@postJobAddressHint": {},
   "postJobDaysLabel": "Days",
   "@postJobDaysLabel": {},
+  "postJobWorkersNeededLabel": "Workers",
+  "@postJobWorkersNeededLabel": { "description": "Post-job headcount stepper label — how many workers the job needs." },
   "postJobBudgetLabel": "Estimated budget (UZS)",
   "@postJobBudgetLabel": {},
   "postJobBudgetHint": "Optional",
@@ -354,6 +356,37 @@
   },
   "jobDetailHiredWorker": "Hired worker",
   "@jobDetailHiredWorker": {},
+  "jobDetailHiredCrew": "Hired workers ({count})",
+  "@jobDetailHiredCrew": {
+    "description": "Header of the crew list on a multi-worker job.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "workersHiredProgress": "{filled} / {needed} workers hired",
+  "@workersHiredProgress": {
+    "description": "Headcount progress line on the job detail.",
+    "placeholders": { "filled": { "type": "int" }, "needed": { "type": "int" } }
+  },
+  "editWorkersNeeded": "Change how many workers",
+  "@editWorkersNeeded": { "description": "Tooltip of the hirer's headcount edit button." },
+  "workersNeededDialogTitle": "How many workers?",
+  "@workersNeededDialogTitle": { "description": "Title of the headcount editing dialog." },
+  "offerMoreWorkers": "{count} more can still be offered this job.",
+  "@offerMoreWorkers": {
+    "description": "Hint above the applicants list while slots remain.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "crewAllSlotsFilled": "Every worker slot is filled.",
+  "@crewAllSlotsFilled": { "description": "Hint shown when no hiring slot is left." },
+  "crewMemberDays": "{name} · work days",
+  "@crewMemberDays": {
+    "description": "Header of one crew member's own day track.",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "crewMemberDaysProgress": "{confirmed} of {total} days confirmed",
+  "@crewMemberDaysProgress": {
+    "description": "Per-worker day progress on a crew tile.",
+    "placeholders": { "confirmed": { "type": "int" }, "total": { "type": "int" } }
+  },
   "rateWorkerTitle": "Rate {name}",
   "@rateWorkerTitle": {
     "description": "Title of the hirer's post-completion rate-the-worker card and sheet.",
