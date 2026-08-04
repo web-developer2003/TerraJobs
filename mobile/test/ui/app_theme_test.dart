@@ -16,7 +16,7 @@ void main() {
         return const SizedBox.shrink();
       }),
     ));
-    expect(tokens.primary, const Color(0xFF2D7FF9));
+    expect(tokens.primary, const Color(0xFF3C5BE2));
     expect(tokens.pageGradient, isNull);
     expect(brightness, Brightness.light);
   });
@@ -32,7 +32,7 @@ void main() {
         return const SizedBox.shrink();
       }),
     ));
-    expect(tokens.primary, const Color(0xFF7C5CFF));
+    expect(tokens.primary, const Color(0xFF5B77F0));
     expect(tokens.pageGradient, isNotNull);
     expect(brightness, Brightness.dark);
   });

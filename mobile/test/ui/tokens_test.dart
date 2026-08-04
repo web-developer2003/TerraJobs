@@ -67,13 +67,16 @@ void main() {
   });
 
   test('modes carry the contract palette', () {
-    expect(AppTokens.light.pageBackground, const Color(0xFFEEF2F6));
+    // Palette is locked to the terrajobs-website tokens (app/globals.css):
+    // brand #3C5BE2 on a light blue-tinted page; navy #070B17 in dark with the
+    // lighter brand tints that keep AA contrast there.
+    expect(AppTokens.light.pageBackground, const Color(0xFFF3F6FE));
     expect(AppTokens.light.pageGradient, isNull);
-    expect(AppTokens.light.primary, const Color(0xFF2D7FF9));
-    expect(AppTokens.dark.pageBackground, const Color(0xFF0E0B24));
+    expect(AppTokens.light.primary, const Color(0xFF3C5BE2));
+    expect(AppTokens.dark.pageBackground, const Color(0xFF070B17));
     expect(AppTokens.dark.pageGradient, isA<LinearGradient>());
-    expect(AppTokens.dark.primary, const Color(0xFF7C5CFF));
-    expect(AppTokens.dark.accent, const Color(0xFF4FD1FF));
+    expect(AppTokens.dark.primary, const Color(0xFF5B77F0));
+    expect(AppTokens.dark.accent, const Color(0xFF7C93FF));
     expect(AppMode.values, hasLength(2));
   });
 }
