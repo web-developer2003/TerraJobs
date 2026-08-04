@@ -5,9 +5,10 @@ from accounts.serializers import (
     CategorySerializer,
     HirerProfileSerializer,
     WorkerProfileSerializer,
+    _avatar_url,
 )
 
-from .models import Job, JobApplication, JobDay, JobPhoto
+from .models import Job, JobApplication, JobAssignment, JobDay, JobPhoto
 
 
 class JobPhotoSerializer(serializers.ModelSerializer):
@@ -40,6 +41,53 @@ class JobApplicationSerializer(serializers.ModelSerializer):
         read_only_fields = ("status", "created_at", "worker", "job")
 
 
+class AssignmentWorkerSerializer(serializers.Serializer):
+    """The few worker fields a job's crew list needs.
+
+    Deliberately narrower than WorkerProfileSerializer: a job detail may now
+    carry N workers, and the crew list only has to name them and show how well
+    they are rated.
+    """
+
+    id = serializers.IntegerField(read_only=True)
+    user_id = serializers.IntegerField(read_only=True)
+    name = serializers.SerializerMethodField()
+    avatar = serializers.SerializerMethodField()
+    rating_avg = serializers.DecimalField(
+        max_digits=3, decimal_places=2, read_only=True,
+    )
+
+    def get_name(self, obj):
+        return obj.user.get_full_name() or obj.user.phone
+
+    def get_avatar(self, obj):
+        return _avatar_url(obj.user, self.context)
+
+
+class JobAssignmentSerializer(serializers.ModelSerializer):
+    """One hired worker on a job, with their own day-track progress."""
+
+    worker = AssignmentWorkerSerializer(read_only=True)
+    days_total = serializers.SerializerMethodField()
+    days_confirmed = serializers.SerializerMethodField()
+
+    class Meta:
+        model = JobAssignment
+        fields = ("id", "worker", "status", "days_total", "days_confirmed")
+        read_only_fields = fields
+
+    # Both counts iterate the prefetched `days` in Python (see JobViewSet's
+    # prefetch_related) rather than issuing a COUNT per assignment.
+    def get_days_total(self, obj):
+        return len(obj.days.all())
+
+    def get_days_confirmed(self, obj):
+        return sum(
+            1 for day in obj.days.all()
+            if day.status == JobDay.Status.CONFIRMED
+        )
+
+
 class JobListSerializer(serializers.ModelSerializer):
     """Public feed view — precise address intentionally omitted."""
 
@@ -53,9 +101,9 @@ class JobListSerializer(serializers.ModelSerializer):
         model = Job
         fields = (
             "id", "title", "description", "category", "hirer", "city",
-            "district", "days", "scheduled_start_date", "status",
-            "daily_rate_locked", "estimated_budget", "applications_count",
-            "created_at",
+            "district", "days", "workers_needed", "scheduled_start_date",
+            "status", "daily_rate_locked", "estimated_budget",
+            "applications_count", "created_at",
         )
 
 
@@ -69,12 +117,15 @@ class JobDetailSerializer(serializers.ModelSerializer):
     )
     my_application = serializers.SerializerMethodField()
     offered_application = serializers.SerializerMethodField()
+    assignments = serializers.SerializerMethodField()
+    open_offers = serializers.SerializerMethodField()
 
     class Meta:
         model = Job
         fields = (
             "id", "title", "description", "category", "hirer", "worker",
             "city", "district", "address", "latitude", "longitude", "days",
+            "workers_needed", "assignments", "open_offers",
             "scheduled_start_date", "status", "daily_rate_locked",
             "estimated_budget", "commission_rate_locked", "commission_total",
             "agreed_total_pay",
@@ -82,6 +133,48 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "completed_at", "cancelled_at", "my_application",
             "offered_application",
         )
+
+    def get_assignments(self, obj):
+        """Every worker currently hired on this job (cancelled ones dropped).
+
+        This is the authoritative crew list; the single `worker` field above is
+        the legacy mirror of the FIRST assignment and is kept only until the
+        mobile client migrates (GJ4).
+        """
+        active = [
+            a for a in obj.assignments.all()
+            if a.status != JobAssignment.Status.CANCELLED
+        ]
+        return JobAssignmentSerializer(
+            active, many=True, context=self.context,
+        ).data
+
+    def get_open_offers(self, obj):
+        """For hirers: every application that currently has an open offer.
+
+        A multi-worker job may have several offers out at once. Hirer-only for
+        the same reason `offered_application` is: who else was offered the job
+        is nobody's business but the hirer's (a worker learns about their own
+        offer through `my_application`).
+        """
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not user or obj.hirer.user_id != getattr(user, "id", None):
+            return []
+        apps = obj.applications.filter(
+            status=JobApplication.Status.OFFERED,
+        ).select_related("worker__user")
+        return [
+            {
+                "id": app.id,
+                "worker_id": app.worker_id,
+                "worker_user_id": app.worker.user_id,
+                "worker_name": (
+                    app.worker.user.get_full_name() or app.worker.user.phone
+                ),
+            }
+            for app in apps
+        ]
 
     def get_my_application(self, obj):
         """For workers: returns their own application on this job, if any."""
@@ -97,7 +190,6 @@ class JobDetailSerializer(serializers.ModelSerializer):
 
     def get_offered_application(self, obj):
         """For hirers: returns which application (if any) currently has an open offer."""
-        from .models import JobApplication
         request = self.context.get("request")
         user = getattr(request, "user", None)
         if not user or obj.hirer.user_id != user.id:
@@ -121,10 +213,19 @@ class JobDetailSerializer(serializers.ModelSerializer):
         # to the hirer owner or the attached worker.
         request = self.context.get("request")
         user = getattr(request, "user", None)
-        is_owner = user and instance.hirer.user_id == getattr(user, "id", None)
-        is_attached_worker = (
-            user and instance.worker_id
-            and instance.worker.user_id == getattr(user, "id", None)
+        user_id = getattr(user, "id", None)
+        is_owner = user and instance.hirer.user_id == user_id
+        # EVERY attached worker is a party, not just the legacy `Job.worker`
+        # mirror: on a multi-worker job the second/third hire needs the address
+        # (and sees the crew's proof) exactly like the first one does.
+        is_attached_worker = bool(user_id) and (
+            any(
+                a.worker.user_id == user_id
+                and a.status != JobAssignment.Status.CANCELLED
+                for a in instance.assignments.all()
+            )
+            or (instance.worker_id
+                and instance.worker.user_id == user_id)
         )
         if not (is_owner or is_attached_worker):
             data["address"] = ""
@@ -142,13 +243,19 @@ class JobCreateSerializer(serializers.ModelSerializer):
     category_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(), source="category",
     )
+    # How many workers the job needs. Optional (a job is single-worker unless
+    # asked otherwise); `min_value` turns 0/-1 into a 400 rather than a 500 on
+    # the PositiveSmallInteger column.
+    workers_needed = serializers.IntegerField(
+        required=False, default=1, min_value=1,
+    )
 
     class Meta:
         model = Job
         fields = (
             "id", "title", "description", "category_id", "city", "district",
-            "address", "latitude", "longitude", "days", "scheduled_start_date",
-            "estimated_budget",
+            "address", "latitude", "longitude", "days", "workers_needed",
+            "scheduled_start_date", "estimated_budget",
         )
 
     def validate_days(self, value):

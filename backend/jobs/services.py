@@ -30,13 +30,19 @@ from .models import (
 
 
 def post_job(*, hirer, category, title, description="", city="", district="",
-             address="", days=1, scheduled_start_date=None,
+             address="", days=1, workers_needed=1, scheduled_start_date=None,
              latitude=None, longitude=None, estimated_budget=None) -> Job:
     if days < 1:
         raise JobError("A job must be at least one full day")
+    # Headcount is set at posting time and editable later via
+    # set_workers_needed(); a job always needs at least one worker.
+    workers_needed = 1 if workers_needed is None else int(workers_needed)
+    if workers_needed < 1:
+        raise JobError("A job needs at least one worker")
     job = Job.objects.create(
         hirer=hirer, category=category, title=title, description=description,
         city=city, district=district, address=address, days=days,
+        workers_needed=workers_needed,
         scheduled_start_date=scheduled_start_date,
         latitude=latitude, longitude=longitude,
         estimated_budget=estimated_budget,

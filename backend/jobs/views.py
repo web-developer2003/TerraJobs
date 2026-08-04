@@ -15,7 +15,14 @@ from accounts.permissions import IsHirer, IsWorker
 from siteconfig.models import AppSettings
 
 from . import services
-from .models import Job, JobApplication, JobDay, JobPhoto, JobStatus
+from .models import (
+    Job,
+    JobApplication,
+    JobAssignment,
+    JobDay,
+    JobPhoto,
+    JobStatus,
+)
 from .serializers import (
     JobApplicationSerializer,
     JobCreateSerializer,
@@ -175,7 +182,13 @@ class JobViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = Job.objects.select_related(
             "category", "hirer__user", "worker__user"
-        ).prefetch_related("work_days", "applications")
+        ).prefetch_related(
+            "work_days", "applications",
+            # The crew list (JobDetailSerializer.assignments) and the party
+            # gating both walk every assignment -> prefetch the worker+user and
+            # each assignment's own day track to keep this O(1) queries.
+            "assignments__worker__user", "assignments__days",
+        )
         params = self.request.query_params
         user = self.request.user
 
@@ -197,7 +210,16 @@ class JobViewSet(viewsets.ModelViewSet):
             if mine == "hirer":
                 qs = qs.filter(hirer__user=user)
             else:
-                qs = qs.filter(worker__user=user)
+                # A worker's jobs are found through their ASSIGNMENTS (a job may
+                # hire several workers, and only the first one lands in the
+                # legacy `Job.worker` mirror). The mirror is still OR-ed in so
+                # pre-JobAssignment rows keep showing up.
+                # Cancelled assignments are deliberately NOT excluded: cancel
+                # marks every assignment CANCELLED, and the worker's history tab
+                # must still list the job it cancelled.
+                qs = qs.filter(
+                    Q(assignments__worker__user=user) | Q(worker__user=user)
+                ).distinct()
             # Honor an optional ?status=<csv> so active/history tabs can scope
             # to specific lifecycle states (absent/empty = all of the user's).
             statuses = self._parse_statuses(params.get("status"))
@@ -379,13 +401,32 @@ class JobViewSet(viewsets.ModelViewSet):
         )
         return Response(JobApplicationSerializer(application).data)
 
+    @action(detail=True, methods=["post"], permission_classes=[IsHirer],
+            url_path="workers-needed")
+    def workers_needed(self, request, pk=None):
+        """Hirer edits how many workers the job needs.
+
+        The rules (only while POSTED/ATTACHED, never below the number already
+        hired, raising it reopens a full job) live in the service; JobError
+        comes back as a 400 through config.exception_handler.
+        """
+        job = self.get_object()
+        if job.hirer.user_id != request.user.id:
+            return Response(status=status.HTTP_403_FORBIDDEN)
+        wanted = _parse_int(request.data.get("workers_needed"), minimum=1)
+        if wanted is None:
+            return Response(
+                {"detail": "workers_needed must be a whole number, 1 or more."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        job = services.set_workers_needed(job=job, workers_needed=wanted)
+        return Response(
+            JobDetailSerializer(job, context={"request": request}).data)
+
     @action(detail=True, methods=["post"])
     def start(self, request, pk=None):
         job = self.get_object()
-        if request.user.id not in (
-            job.hirer.user_id,
-            job.worker.user_id if job.worker_id else None,
-        ):
+        if request.user.id not in _job_party_user_ids(job):
             return Response(status=status.HTTP_403_FORBIDDEN)
         job = services.start_job(job=job)
         return Response(JobDetailSerializer(job, context={"request": request}).data)
@@ -393,10 +434,7 @@ class JobViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         job = self.get_object()
-        allowed = {job.hirer.user_id}
-        if job.worker_id:
-            allowed.add(job.worker.user_id)
-        if request.user.id not in allowed:
+        if request.user.id not in _job_party_user_ids(job):
             return Response(status=status.HTTP_403_FORBIDDEN)
         job = services.cancel_job(
             job=job, by_user=request.user,
@@ -405,10 +443,43 @@ class JobViewSet(viewsets.ModelViewSet):
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
 
+def _job_party_user_ids(job):
+    """User ids allowed to drive a job: the hirer + EVERY hired worker.
+
+    Reads the assignments (the authoritative crew list) and keeps the legacy
+    `Job.worker` mirror in the set so rows predating JobAssignment still work.
+    """
+    allowed = {job.hirer.user_id}
+    if job.worker_id:
+        allowed.add(job.worker.user_id)
+    allowed.update(
+        job.assignments.exclude(
+            status=JobAssignment.Status.CANCELLED
+        ).values_list("worker__user_id", flat=True)
+    )
+    return allowed
+
+
 def _get_day(pk):
     return JobDay.objects.select_related(
-        "job__hirer__user", "job__worker__user"
+        "job__hirer__user", "job__worker__user", "assignment__worker__user"
     ).get(pk=pk)
+
+
+def _day_belongs_to(day, user):
+    """Whether `user` is the worker who owes THIS day's work.
+
+    A day belongs to one assignment, so on a multi-worker job worker A must not
+    be able to upload proof (or mark done) on worker B's day. Days created
+    before JobAssignment existed have no assignment and fall back to the legacy
+    `Job.worker` mirror.
+    """
+    if day.assignment_id:
+        return (
+            day.assignment.status != JobAssignment.Status.CANCELLED
+            and day.assignment.worker.user_id == user.id
+        )
+    return bool(day.job.worker_id) and day.job.worker.user_id == user.id
 
 
 class UploadProofView(APIView):
@@ -421,7 +492,7 @@ class UploadProofView(APIView):
             day = _get_day(pk)
         except JobDay.DoesNotExist:
             return Response(status=status.HTTP_404_NOT_FOUND)
-        if not day.job.worker_id or day.job.worker.user_id != request.user.id:
+        if not _day_belongs_to(day, request.user):
             return Response(status=status.HTTP_403_FORBIDDEN)
 
         images = request.FILES.getlist("images")
@@ -472,7 +543,7 @@ class MarkDayDoneView(APIView):
             day = _get_day(pk)
         except JobDay.DoesNotExist:
             return Response(status=status.HTTP_404_NOT_FOUND)
-        if not day.job.worker_id or day.job.worker.user_id != request.user.id:
+        if not _day_belongs_to(day, request.user):
             return Response(status=status.HTTP_403_FORBIDDEN)
 
         if AppSettings.load().proof_required:
