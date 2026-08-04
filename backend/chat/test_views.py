@@ -315,3 +315,163 @@ class ChatConsumerReadReceiptTests(TestCase):
 
         await hirer_comm.disconnect()
         await worker_comm.disconnect()
+
+
+class MultiWorkerConversationTests(APITestCase):
+    """GJ3: with `workers_needed > 1` EVERY attached worker is a party, so each
+    one gets their OWN thread with the hirer (and the hirer gets one per
+    worker). The old single-worker rules must survive unchanged."""
+
+    def setUp(self):
+        from decimal import Decimal
+
+        from wallet import services as wallet_services
+
+        self.category = Category.objects.create(name="Cleaning")
+        self.hirer_user = User.objects.create_user(
+            username="mw-h", phone="+998900000200", role=Role.HIRER,
+            password="x")
+        self.hirer = HirerProfile.objects.get(user=self.hirer_user)
+
+        def _worker(username, phone):
+            user = User.objects.create_user(
+                username=username, phone=phone, role=Role.WORKER, password="x")
+            profile = WorkerProfile.objects.get(user=user)
+            profile.daily_rate = Decimal("100000")
+            profile.save(update_fields=["daily_rate"])
+            wallet_services.top_up(user.wallet, Decimal("100000"))
+            return user, profile
+
+        self.a_user, self.worker_a = _worker("mw-a", "+998900000201")
+        self.b_user, self.worker_b = _worker("mw-b", "+998900000202")
+        self.c_user, self.worker_c = _worker("mw-c", "+998900000203")
+
+        self.job = job_services.post_job(
+            hirer=self.hirer, category=self.category, title="Move a piano",
+            city="Tashkent", days=1, workers_needed=2)
+        for profile in (self.worker_a, self.worker_b):
+            job_services.apply_to_job(job=self.job, worker_profile=profile)
+            self.job = job_services.attach_worker(
+                job=self.job, worker_profile=profile)
+
+    def _get_conversation(self, as_user, with_user=None):
+        self.client.force_authenticate(as_user)
+        params = {"with": with_user.id} if with_user else {}
+        return self.client.get(
+            reverse("job-conversation", args=[self.job.id]), params)
+
+    def test_both_attached_workers_open_their_own_conversation(self):
+        resp_a = self._get_conversation(self.a_user)
+        resp_b = self._get_conversation(self.b_user)
+        self.assertEqual(resp_a.status_code, 200)
+        self.assertEqual(resp_b.status_code, 200)
+        self.assertNotEqual(resp_a.data["id"], resp_b.data["id"])
+        self.assertEqual(self.job.conversations.count(), 2)
+
+    def test_hirer_opens_one_conversation_per_attached_worker(self):
+        resp_a = self._get_conversation(self.hirer_user, self.a_user)
+        resp_b = self._get_conversation(self.hirer_user, self.b_user)
+        self.assertEqual(resp_a.status_code, 200)
+        self.assertEqual(resp_b.status_code, 200)
+        self.assertNotEqual(resp_a.data["id"], resp_b.data["id"])
+
+    def test_second_worker_is_not_blocked_by_the_first_attachment(self):
+        # Pre-GJ3 the hirer got 403 "This job already has an attached worker"
+        # for anyone other than Job.worker (the FIRST assignment).
+        self.assertEqual(self.job.worker_id, self.worker_a.id)
+        resp = self._get_conversation(self.hirer_user, self.b_user)
+        self.assertEqual(resp.status_code, 200)
+
+    def test_each_worker_sees_only_their_own_thread_and_hirer_sees_both(self):
+        conv_a = self._get_conversation(self.a_user).data["id"]
+        conv_b = self._get_conversation(self.b_user).data["id"]
+
+        self.client.force_authenticate(self.a_user)
+        rows = self.client.get(reverse("conversations")).data["results"]
+        self.assertEqual([row["id"] for row in rows], [conv_a])
+
+        self.client.force_authenticate(self.b_user)
+        rows = self.client.get(reverse("conversations")).data["results"]
+        self.assertEqual([row["id"] for row in rows], [conv_b])
+
+        self.client.force_authenticate(self.hirer_user)
+        rows = self.client.get(reverse("conversations")).data["results"]
+        self.assertEqual({row["id"] for row in rows}, {conv_a, conv_b})
+
+    def test_stranger_cannot_open_a_conversation(self):
+        resp = self._get_conversation(self.c_user)
+        self.assertEqual(resp.status_code, 403)
+
+    def test_hirer_cannot_chat_with_a_non_applicant_on_a_full_job(self):
+        resp = self._get_conversation(self.hirer_user, self.c_user)
+        self.assertEqual(resp.status_code, 403)
+
+    def test_hirer_may_still_chat_with_applicants_while_slots_remain(self):
+        job = job_services.post_job(
+            hirer=self.hirer, category=self.category, title="Second crew",
+            city="Tashkent", days=1, workers_needed=2)
+        job_services.apply_to_job(job=job, worker_profile=self.worker_c)
+        # Nobody attached yet -> the pre-attach applicant rule is untouched.
+        self.client.force_authenticate(self.hirer_user)
+        resp = self.client.get(
+            reverse("job-conversation", args=[job.id]),
+            {"with": self.c_user.id})
+        self.assertEqual(resp.status_code, 200)
+
+
+class SingleWorkerConversationRulesTests(APITestCase):
+    """Pins the legacy one-worker behaviour that GJ3 must not change."""
+
+    def setUp(self):
+        from decimal import Decimal
+
+        from wallet import services as wallet_services
+
+        self.category = Category.objects.create(name="Cleaning")
+        self.hirer_user = User.objects.create_user(
+            username="sw-h", phone="+998900000210", role=Role.HIRER,
+            password="x")
+        self.hirer = HirerProfile.objects.get(user=self.hirer_user)
+        self.worker_user = User.objects.create_user(
+            username="sw-w", phone="+998900000211", role=Role.WORKER,
+            password="x")
+        self.worker = WorkerProfile.objects.get(user=self.worker_user)
+        self.worker.daily_rate = Decimal("100000")
+        self.worker.save(update_fields=["daily_rate"])
+        wallet_services.top_up(self.worker_user.wallet, Decimal("100000"))
+
+        self.other_user = User.objects.create_user(
+            username="sw-o", phone="+998900000212", role=Role.WORKER,
+            password="x")
+        self.other = WorkerProfile.objects.get(user=self.other_user)
+        self.other.daily_rate = Decimal("100000")
+        self.other.save(update_fields=["daily_rate"])
+        wallet_services.top_up(self.other_user.wallet, Decimal("100000"))
+
+        self.job = job_services.post_job(
+            hirer=self.hirer, category=self.category, title="Clean",
+            city="Tashkent", days=1)
+        job_services.apply_to_job(job=self.job, worker_profile=self.worker)
+        job_services.apply_to_job(job=self.job, worker_profile=self.other)
+        self.job = job_services.attach_worker(
+            job=self.job, worker_profile=self.worker)
+
+    def test_attached_worker_and_hirer_share_one_conversation(self):
+        conv = chat_services.get_or_create_conversation(
+            job=self.job, user=self.worker_user)
+        same = chat_services.get_or_create_conversation(
+            job=self.job, user=self.hirer_user, other_user=self.worker_user)
+        self.assertEqual(conv.id, same.id)
+
+    def test_hirer_cannot_open_a_thread_with_a_rejected_applicant(self):
+        with self.assertRaises(PermissionError):
+            chat_services.get_or_create_conversation(
+                job=self.job, user=self.hirer_user,
+                other_user=self.other_user)
+
+    def test_hirer_without_with_param_gets_the_only_conversation(self):
+        conv = chat_services.get_or_create_conversation(
+            job=self.job, user=self.worker_user)
+        same = chat_services.get_or_create_conversation(
+            job=self.job, user=self.hirer_user)
+        self.assertEqual(conv.id, same.id)

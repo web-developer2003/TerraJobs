@@ -3,12 +3,29 @@ from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 
-from jobs.models import Job, JobStatus
+from jobs.models import Job, JobAssignment, JobStatus
 
 from .models import Review
 from .serializers import ReviewSerializer
 
 _DUPLICATE_MSG = "You have already reviewed this person for this job."
+
+
+def job_party_user_ids(job):
+    """Everyone who is a party to a job: the hirer + EVERY attached worker.
+
+    ``JobAssignment`` is the authoritative per-worker record (a job may need
+    several); ``Job.worker`` is only a legacy mirror of the FIRST assignment
+    and stays in the set so rows predating the backfill keep working.
+    """
+    party_ids = {job.hirer.user_id}
+    if job.worker_id:
+        party_ids.add(job.worker.user_id)
+    party_ids.update(
+        job.assignments.exclude(status=JobAssignment.Status.CANCELLED)
+        .values_list("worker__user_id", flat=True)
+    )
+    return party_ids
 
 
 class ReviewListCreateView(generics.ListCreateAPIView):
@@ -30,14 +47,22 @@ class ReviewListCreateView(generics.ListCreateAPIView):
         subject = serializer.validated_data["subject"]
         author = self.request.user
 
-        # Only the two parties of a completed job may review each other.
-        party_ids = {job.hirer.user_id}
-        if job.worker_id:
-            party_ids.add(job.worker.user_id)
+        # Only parties of a completed job may review each other. A crew job has
+        # several: the hirer plus EVERY worker holding a live JobAssignment
+        # (Job.worker is only a legacy mirror of the first one). So the hirer
+        # reviews each of their workers, and each worker reviews the hirer —
+        # (job, author, subject) uniqueness keeps each pair to one review.
+        party_ids = job_party_user_ids(job)
         if author.id not in party_ids or subject.id not in party_ids:
             raise ValidationError("You can only review the other party of your job.")
         if author.id == subject.id:
             raise ValidationError("You cannot review yourself.")
+        # A review is always hirer <-> worker. Two workers on the same crew are
+        # both parties of the job but not of each other's deal, so they cannot
+        # rate one another.
+        if job.hirer.user_id not in {author.id, subject.id}:
+            raise ValidationError(
+                "You can only review the other party of your job.")
         if job.status != JobStatus.COMPLETED:
             raise ValidationError("You can only review after the job completes.")
         # `author` is set from request.user (read-only on the serializer), so

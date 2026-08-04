@@ -546,14 +546,45 @@ def notify_application_received(job, worker):
     )
 
 
-def notify_worker_attached(job):
-    if job.worker_id:
-        push(
-            job.worker.user,
-            title="You got the job!",
-            body=f"You were selected for '{job.title}'.",
-            data={"type": "attached", "job_id": job.id},
-        )
+def _newest_assigned_worker(job):
+    """The worker of the most recently created live assignment on a job.
+
+    A job can carry several ``JobAssignment`` rows; ``Job.worker`` only mirrors
+    the FIRST one, so it is useless for "who just joined". Callers that attach a
+    worker notify immediately afterwards, which makes the newest assignment the
+    one they mean. Falls back to the legacy mirror for pre-assignment rows.
+    """
+    from jobs.models import JobAssignment
+
+    assignment = (
+        job.assignments.exclude(status=JobAssignment.Status.CANCELLED)
+        .select_related("worker__user")
+        .order_by("-attached_at", "-id")
+        .first()
+    )
+    if assignment is not None:
+        return assignment.worker
+    return job.worker if job.worker_id else None
+
+
+def notify_worker_attached(job, worker_profile=None):
+    """Tell a worker they were picked for the job.
+
+    ``worker_profile`` names WHICH worker (a crew job attaches several, one at
+    a time). Omitted, it resolves to the job's newest live assignment — what
+    ``jobs.services.attach_worker`` means when it calls this right after
+    creating that assignment — so existing callers stay correct unchanged.
+    """
+    if worker_profile is None:
+        worker_profile = _newest_assigned_worker(job)
+    if worker_profile is None:
+        return
+    push(
+        worker_profile.user,
+        title="You got the job!",
+        body=f"You were selected for '{job.title}'.",
+        data={"type": "attached", "job_id": job.id},
+    )
 
 
 def notify_offer_received(job, worker_profile):
@@ -616,11 +647,20 @@ def notify_day_submitted(job_day, *, with_proof=True):
 
 
 def notify_day_confirmed(job_day):
+    """Tell the worker whose day it is — days belong to an ASSIGNMENT, so on a
+    crew job each worker has their own track and ``Job.worker`` (the first
+    assignment's mirror) would notify the wrong person. Legacy days with no
+    assignment still fall back to the mirror."""
     job = job_day.job
-    if job.worker_id:
-        push(
-            job.worker.user,
-            title="Work confirmed",
-            body=f"Day {job_day.day_index} of '{job.title}' was confirmed.",
-            data={"type": "day_confirmed", "job_id": job.id},
-        )
+    assignment = job_day.assignment if job_day.assignment_id else None
+    worker_profile = assignment.worker if assignment else (
+        job.worker if job.worker_id else None
+    )
+    if worker_profile is None:
+        return
+    push(
+        worker_profile.user,
+        title="Work confirmed",
+        body=f"Day {job_day.day_index} of '{job.title}' was confirmed.",
+        data={"type": "day_confirmed", "job_id": job.id},
+    )

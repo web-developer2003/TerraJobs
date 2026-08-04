@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
@@ -6,10 +7,28 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsAdminRole
-from jobs.models import JobStatus
+from jobs.models import JobAssignment, JobStatus
 
 from .models import Dispute
 from .serializers import DisputeSerializer
+
+
+def job_party_user_ids(job):
+    """Everyone entitled to act on a job: the hirer + EVERY attached worker.
+
+    ``JobAssignment`` is authoritative — a job may carry `workers_needed` of
+    them and each worker is a full party. ``Job.worker`` is only a legacy
+    mirror of the FIRST assignment; it stays in the set so rows predating the
+    assignment backfill keep working.
+    """
+    party_ids = {job.hirer.user_id}
+    if job.worker_id:
+        party_ids.add(job.worker.user_id)
+    party_ids.update(
+        job.assignments.exclude(status=JobAssignment.Status.CANCELLED)
+        .values_list("worker__user_id", flat=True)
+    )
+    return party_ids
 
 
 class DisputeListCreateView(generics.ListCreateAPIView):
@@ -20,17 +39,25 @@ class DisputeListCreateView(generics.ListCreateAPIView):
         user = self.request.user
         if user.is_staff:
             return Dispute.objects.all()
-        # A party sees disputes on their own jobs.
+        # A party sees disputes on their own jobs — as the hirer, or as ANY of
+        # the workers assigned to it. The assignment ids go through a subquery
+        # (not a join in the outer filter) so the OR can't multiply rows;
+        # .distinct() is belt-and-braces.
+        assigned_job_ids = (
+            JobAssignment.objects.filter(worker__user=user)
+            .exclude(status=JobAssignment.Status.CANCELLED)
+            .values("job_id")
+        )
         return Dispute.objects.filter(
-            job__hirer__user=user
-        ) | Dispute.objects.filter(job__worker__user=user)
+            Q(job__hirer__user=user)
+            | Q(job__worker__user=user)  # legacy single-worker mirror
+            | Q(job_id__in=assigned_job_ids)
+        ).distinct()
 
     def perform_create(self, serializer):
         job = serializer.validated_data["job"]
         user = self.request.user
-        party_ids = {job.hirer.user_id}
-        if job.worker_id:
-            party_ids.add(job.worker.user_id)
+        party_ids = job_party_user_ids(job)
         if user.id not in party_ids:
             raise ValidationError("Only a party of the job can open a dispute.")
         dispute = serializer.save(opened_by=user)

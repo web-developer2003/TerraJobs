@@ -923,3 +923,86 @@ class UserConsumerSnapshotTests(TestCase):
         # Nothing else queued on connect.
         self.assertTrue(await comm.receive_nothing(timeout=0.2))
         await comm.disconnect()
+
+
+class MultiWorkerNotificationTargetTests(TestCase):
+    """GJ3: with several workers on one job, every notification must reach the
+    worker it is actually about — ``Job.worker`` only mirrors the FIRST
+    assignment, so anything routed through it silently pushes to worker #1."""
+
+    def setUp(self):
+        from wallet import services as wallet_services
+
+        self.category = Category.objects.create(name="Cleaning")
+        self.hirer_user = User.objects.create_user(
+            username="nm-h", phone="+998900000500", role=Role.HIRER,
+            password="x")
+        self.hirer = HirerProfile.objects.get(user=self.hirer_user)
+
+        def _worker(username, phone):
+            user = User.objects.create_user(
+                username=username, phone=phone, role=Role.WORKER, password="x")
+            profile = WorkerProfile.objects.get(user=user)
+            profile.daily_rate = D("100000")
+            profile.save(update_fields=["daily_rate"])
+            wallet_services.top_up(user.wallet, D("100000"))
+            return user, profile
+
+        self.a_user, self.worker_a = _worker("nm-a", "+998900000501")
+        self.b_user, self.worker_b = _worker("nm-b", "+998900000502")
+
+        self.job = job_services.post_job(
+            hirer=self.hirer, category=self.category, title="Move a piano",
+            city="Tashkent", days=1, workers_needed=2)
+        self.job = job_services.attach_worker(
+            job=self.job, worker_profile=self.worker_a)
+
+    @staticmethod
+    def _pushes(mock_push, kind):
+        return [
+            call for call in mock_push.call_args_list
+            if (call.kwargs.get("data") or {}).get("type") == kind
+        ]
+
+    def test_attaching_the_second_worker_notifies_that_worker(self):
+        with patch.object(services, "push") as mock_push:
+            self.job = job_services.attach_worker(
+                job=self.job, worker_profile=self.worker_b)
+        calls = self._pushes(mock_push, "attached")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0].args[0], self.b_user)
+        # Job.worker still points at the FIRST worker.
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.worker_id, self.worker_a.id)
+
+    def test_notify_worker_attached_accepts_an_explicit_worker(self):
+        self.job = job_services.attach_worker(
+            job=self.job, worker_profile=self.worker_b)
+        with patch.object(services, "push") as mock_push:
+            services.notify_worker_attached(
+                self.job, worker_profile=self.worker_a)
+        self.assertEqual(mock_push.call_args.args[0], self.a_user)
+
+    def test_confirming_a_day_notifies_that_days_own_worker(self):
+        self.job = job_services.attach_worker(
+            job=self.job, worker_profile=self.worker_b)
+        day_b = JobDay.objects.get(
+            job=self.job, assignment__worker=self.worker_b, day_index=1)
+        job_services.mark_proof_uploaded(job_day=day_b)
+        with patch.object(services, "push") as mock_push:
+            job_services.confirm_day(job_day=day_b)
+        calls = self._pushes(mock_push, "day_confirmed")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0].args[0], self.b_user)
+
+    def test_confirming_worker_a_day_still_notifies_worker_a(self):
+        self.job = job_services.attach_worker(
+            job=self.job, worker_profile=self.worker_b)
+        day_a = JobDay.objects.get(
+            job=self.job, assignment__worker=self.worker_a, day_index=1)
+        job_services.mark_proof_uploaded(job_day=day_a)
+        with patch.object(services, "push") as mock_push:
+            job_services.confirm_day(job_day=day_a)
+        calls = self._pushes(mock_push, "day_confirmed")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0].args[0], self.a_user)

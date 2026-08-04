@@ -5,26 +5,47 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from jobs.models import JobAssignment
+
 from .models import Conversation, Message
 
 logger = logging.getLogger(__name__)
+
+
+def attached_worker_user_ids(job):
+    """User ids of every worker with a LIVE assignment on the job.
+
+    ``JobAssignment`` is the authoritative "who is on this job" record — a job
+    can carry `workers_needed` of them. ``Job.worker`` is only a legacy mirror
+    of the FIRST assignment, kept here as a fallback so rows that predate the
+    assignment backfill still resolve.
+    """
+    ids = set(
+        job.assignments.exclude(status=JobAssignment.Status.CANCELLED)
+        .values_list("worker__user_id", flat=True)
+    )
+    if job.worker_id:
+        ids.add(job.worker.user_id)
+    return ids
 
 
 def get_or_create_conversation(*, job, user, other_user=None):
     """Return the (job, user, other_user) conversation, creating it as needed.
 
     Permission rules:
-      - Hirer of the job can chat with any worker who has applied (or the
-        attached worker). `other_user` must point to the desired worker.
-      - A worker who applied can chat with the hirer. `other_user` is ignored
-        for workers (always resolves to the hirer).
-      - Once a worker is ATTACHED, only that worker (plus the hirer) can chat.
+      - Hirer of the job can chat with any worker who has applied, and with
+        EVERY attached worker. `other_user` must point to the desired worker.
+      - A worker who applied — or who holds a live assignment — can chat with
+        the hirer. `other_user` is ignored for workers (always the hirer).
+      - Once the job's crew is full, the hirer may only chat with the workers
+        actually on it (with one worker needed that is the classic "this job
+        already has an attached worker" rule).
 
-    Each (job, hirer, worker) pair gets its OWN conversation. So a hirer may
-    have multiple parallel threads on the same job, one per applicant.
+    Each (job, hirer, worker) pair gets its OWN conversation. So a hirer has
+    one parallel thread per applicant AND one per attached worker.
     """
     hirer_user = job.hirer.user
-    attached_worker_user = job.worker.user if job.worker_id else None
+    attached_user_ids = attached_worker_user_ids(job)
 
     if user.id == hirer_user.id:
         # Hirer must specify which worker they want to chat with.
@@ -37,18 +58,24 @@ def get_or_create_conversation(*, job, user, other_user=None):
             raise PermissionError(
                 "Hirer must specify which worker to chat with (?with=<user_id>)."
             )
-        # If the job is already attached, only the attached worker is allowed.
-        if attached_worker_user and attached_worker_user.id != other_user.id:
-            raise PermissionError(
-                "This job already has an attached worker."
-            )
-        # Otherwise the other_user must have an application on this job.
-        if not job.applications.filter(worker__user_id=other_user.id).exists():
-            raise PermissionError("That worker has not applied to this job.")
+        if other_user.id not in attached_user_ids:
+            # Not on the crew: only allowed while there are slots left to fill,
+            # so the hirer can still talk to candidates for the open seats.
+            if len(attached_user_ids) >= (job.workers_needed or 1):
+                raise PermissionError(
+                    "This job already has all the workers it needs."
+                )
+            # ...and only with someone who actually applied.
+            if not job.applications.filter(
+                worker__user_id=other_user.id
+            ).exists():
+                raise PermissionError(
+                    "That worker has not applied to this job."
+                )
         worker_user = other_user
     else:
         # Workers: identify their counterpart as the hirer; reject anyone else.
-        if attached_worker_user and user.id == attached_worker_user.id:
+        if user.id in attached_user_ids:
             worker_user = user
         elif job.applications.filter(worker__user_id=user.id).exists():
             worker_user = user
