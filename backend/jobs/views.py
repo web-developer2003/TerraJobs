@@ -317,7 +317,17 @@ class JobViewSet(viewsets.ModelViewSet):
         job = self.get_object()
         if job.hirer.user_id != request.user.id:
             return Response(status=status.HTTP_403_FORBIDDEN)
-        qs = job.applications.select_related("worker__user")
+        # Only applications the hirer can still act on. A crew job fills one
+        # slot at a time, so returning ACCEPTED/REJECTED/DECLINED rows too put
+        # already-hired workers back in the applicants list with a live "Offer"
+        # button that 400s on tap. The hired crew is listed separately, by the
+        # job detail's `assignments`.
+        qs = job.applications.filter(
+            status__in=[
+                JobApplication.Status.APPLIED,
+                JobApplication.Status.OFFERED,
+            ],
+        ).select_related("worker__user")
         return Response(JobApplicationSerializer(qs, many=True).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsHirer])
@@ -431,10 +441,35 @@ class JobViewSet(viewsets.ModelViewSet):
         job = services.start_job(job=job)
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
+    @action(detail=True, methods=["post"], permission_classes=[IsWorker])
+    def leave(self, request, pk=None):
+        """A hired worker walks off THEIR OWN assignment.
+
+        The worker-side counterpart to the hirer's `cancel`: it releases only
+        this worker's remaining commission, releases only their days and frees
+        only their slot. Whether they actually hold a live assignment is
+        decided (under a row lock) by the service, which raises JobError -> 400
+        for anyone who does not.
+        """
+        job = self.get_object()
+        worker_profile = _worker_profile_or_403(request)
+        job = services.leave_job(
+            job=job, worker_profile=worker_profile,
+            reason=request.data.get("reason", ""),
+        )
+        return Response(
+            JobDetailSerializer(job, context={"request": request}).data)
+
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
+        """Cancel the WHOLE job — hirer only.
+
+        Cancelling ends every assignment and releases every worker's reserve,
+        so a crew member must not be able to fire the rest of the crew: a
+        worker leaves via `leave` instead.
+        """
         job = self.get_object()
-        if request.user.id not in _job_party_user_ids(job):
+        if job.hirer.user_id != request.user.id:
             return Response(status=status.HTTP_403_FORBIDDEN)
         job = services.cancel_job(
             job=job, by_user=request.user,

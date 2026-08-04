@@ -1006,3 +1006,34 @@ class MultiWorkerNotificationTargetTests(TestCase):
         calls = self._pushes(mock_push, "day_confirmed")
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0].args[0], self.a_user)
+
+    def test_day_submitted_names_the_worker_who_submitted(self):
+        """Without the name a crew job pushes N indistinguishable "please
+        confirm" notifications to the hirer."""
+        self.b_user.first_name = "Bekzod"
+        self.b_user.save(update_fields=["first_name"])
+        self.job = job_services.attach_worker(
+            job=self.job, worker_profile=self.worker_b)
+        day_b = JobDay.objects.get(
+            job=self.job, assignment__worker=self.worker_b, day_index=1)
+
+        with patch.object(services, "push") as mock_push:
+            job_services.mark_proof_uploaded(job_day=day_b)
+
+        calls = self._pushes(mock_push, "day_submitted")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0].args[0], self.hirer_user)
+        body = calls[0].kwargs["body"]
+        self.assertIn("Bekzod", body)
+        self.assertNotIn(self.a_user.phone, body)
+
+    def test_day_submitted_falls_back_for_a_legacy_orphan_day(self):
+        """Pre-JobAssignment days have no assignment; the legacy Job.worker
+        mirror still has to name someone rather than crash."""
+        orphan = JobDay.objects.create(
+            job=self.job, day_index=9, commission_amount=D("1000"))
+        with patch.object(services, "push") as mock_push:
+            services.notify_day_submitted(orphan)
+        calls = self._pushes(mock_push, "day_submitted")
+        self.assertEqual(len(calls), 1)
+        self.assertIn(self.a_user.phone, calls[0].kwargs["body"])

@@ -345,12 +345,29 @@ def set_workers_needed(*, job, workers_needed) -> Job:
         )
 
     job.workers_needed = workers_needed
+    update_fields = ["workers_needed", "status"]
     if filled >= workers_needed:
+        # Closing the job here is the exact inverse of the attach that takes
+        # the final slot, so it must do everything attach_worker does on the
+        # way to ATTACHED: stamp attached_at (clients serialize it, and a null
+        # one on an ATTACHED job is a lie) and reject the still-open
+        # applications (otherwise workers keep offers they can never accept and
+        # the hirer keeps seeing phantom open_offers).
         job.status = JobStatus.ATTACHED
+        if job.attached_at is None:
+            job.attached_at = timezone.now()
+            update_fields.append("attached_at")
+        JobApplication.objects.filter(
+            job=job,
+            status__in=[
+                JobApplication.Status.APPLIED,
+                JobApplication.Status.OFFERED,
+            ],
+        ).update(status=JobApplication.Status.REJECTED)
     else:
         # Still slots to fill -> the job is (re)open.
         job.status = JobStatus.POSTED
-    job.save(update_fields=["workers_needed", "status"])
+    job.save(update_fields=update_fields)
     return job
 
 
@@ -526,6 +543,91 @@ def cancel_job(*, job, by_user=None, reason="") -> Job:
     job.cancelled_at = timezone.now()
     job.cancellation_reason = reason
     job.save(update_fields=["status", "cancelled_at", "cancellation_reason"])
+    return job
+
+
+@transaction.atomic
+def leave_job(*, job, worker_profile, reason="") -> Job:
+    """ONE worker walks off the job; everyone else carries on.
+
+    This is the worker's counterpart to the hirer's `cancel_job`. Cancelling
+    ends EVERY assignment, so on a crew job one worker leaving must never go
+    through it — that would wipe out the other workers' remaining paid days.
+    Here only the leaver's own assignment is cancelled:
+
+      * their own remaining reserve (their commission_total minus what they
+        already captured) is released back into THEIR OWN wallet, keyed
+        per-assignment so a retry never double-refunds,
+      * their non-CONFIRMED days are RELEASED; confirmed days stay confirmed
+        and captured — commission already earned is not refunded,
+      * the slot is freed: a job that was ATTACHED/IN_PROGRESS drops back to
+        POSTED so the hirer can hire a replacement,
+      * the legacy `Job.worker`/`*_locked` mirror re-points at the remaining
+        first live assignment, or is cleared when nobody is left.
+    """
+    job = Job.objects.select_for_update().get(pk=job.pk)
+    assignment = job.assignments.filter(worker=worker_profile).exclude(
+        status__in=[
+            JobAssignment.Status.CANCELLED,
+            JobAssignment.Status.COMPLETED,
+        ]
+    ).first()
+    if assignment is None:
+        raise JobError("You are not currently working on this job.")
+
+    if assignment.commission_total:
+        remaining = (
+            assignment.commission_total
+            - (assignment.commission_captured or 0)
+        )
+        if remaining > 0:
+            wallet_services.release_commission(
+                worker_profile.user.wallet, remaining, job=job,
+                reference=f"release-leave-assignment-{assignment.pk}",
+            )
+    assignment.days.exclude(status=JobDay.Status.CONFIRMED).update(
+        status=JobDay.Status.RELEASED
+    )
+    assignment.status = JobAssignment.Status.CANCELLED
+    assignment.save(update_fields=["status"])
+
+    # Their hire is over: the application stops reading ACCEPTED (which would
+    # both show the leaver as hired on the client and block a re-offer).
+    JobApplication.objects.filter(
+        job=job, worker=worker_profile,
+        status=JobApplication.Status.ACCEPTED,
+    ).update(status=JobApplication.Status.WITHDRAWN)
+
+    # COMPLETED assignments still occupy their slot — only cancelled ones free
+    # one up, which is exactly what `exclude(CANCELLED)` counts here and in
+    # attach_worker.
+    live = list(
+        job.assignments.exclude(status=JobAssignment.Status.CANCELLED)
+        .select_related("worker")
+        .order_by("attached_at", "id")
+    )
+    if (job.status in {JobStatus.ATTACHED, JobStatus.IN_PROGRESS}
+            and len(live) < job.workers_needed):
+        job.status = JobStatus.POSTED
+
+    primary = live[0] if live else None
+    if primary is None:
+        # Nobody left: the job must look genuinely unstaffed again.
+        job.worker = None
+        job.daily_rate_locked = None
+        job.commission_rate_locked = None
+        job.commission_per_day = None
+        job.commission_total = None
+    else:
+        job.worker = primary.worker
+        job.daily_rate_locked = primary.daily_rate_locked
+        job.commission_rate_locked = primary.commission_rate_locked
+        job.commission_per_day = primary.commission_per_day
+        job.commission_total = primary.commission_total
+    job.save()
+
+    from notifications.services import notify_worker_left
+    notify_worker_left(job, worker_profile, reason=reason)
     return job
 
 

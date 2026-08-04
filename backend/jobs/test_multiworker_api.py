@@ -507,11 +507,25 @@ class StartCancelAllowlistTests(MultiWorkerAPIBase):
         self.job.refresh_from_db()
         self.assertEqual(self.job.status, JobStatus.IN_PROGRESS)
 
-    def test_second_worker_may_cancel_the_job(self):
+    def test_a_worker_cannot_cancel_the_whole_job(self):
+        """Cancelling wipes out EVERY assignment, so one of five workers could
+        otherwise destroy the other four's remaining paid days. A worker only
+        gets to `leave` their own assignment; cancel is the hirer's alone."""
         self.client.force_authenticate(self.worker_b.user)
         resp = self.client.post(
             reverse("job-cancel", args=[self.job.pk]),
             {"reason": "sick"}, format="json")
+        self.assertEqual(resp.status_code, 403, resp.data)
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.status, JobStatus.ATTACHED)
+        for assignment in self.job.assignments.all():
+            self.assertNotEqual(assignment.status, "cancelled")
+
+    def test_the_hirer_may_still_cancel_the_whole_job(self):
+        self.client.force_authenticate(self.hirer_user)
+        resp = self.client.post(
+            reverse("job-cancel", args=[self.job.pk]),
+            {"reason": "changed my mind"}, format="json")
         self.assertEqual(resp.status_code, 200, resp.data)
         self.job.refresh_from_db()
         self.assertEqual(self.job.status, JobStatus.CANCELLED)
@@ -527,3 +541,119 @@ class StartCancelAllowlistTests(MultiWorkerAPIBase):
             self.client.post(reverse("job-cancel", args=[self.job.pk])).status_code,
             403,
         )
+
+
+class LeaveEndpointTests(MultiWorkerAPIBase):
+    """`POST /jobs/<pk>/leave/` — a worker walks off their OWN assignment."""
+
+    def setUp(self):
+        super().setUp()
+        self.job = self.post_job(days=1, workers_needed=3)
+        self.worker_a = self.make_worker()
+        self.worker_b = self.make_worker()
+        self.worker_c = self.make_worker()
+        for worker in (self.worker_a, self.worker_b, self.worker_c):
+            self.hire(self.job, worker)
+            self.job.refresh_from_db()
+        self.url = reverse("job-leave", args=[self.job.pk])
+
+    def test_worker_leaves_and_frees_their_slot(self):
+        self.client.force_authenticate(self.worker_b.user)
+        resp = self.client.post(self.url, {"reason": "sick"}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.json()["status"], JobStatus.POSTED)
+
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.status, JobStatus.POSTED)
+        live = self.job.assignments.exclude(status="cancelled")
+        self.assertEqual(
+            set(live.values_list("worker_id", flat=True)),
+            {self.worker_a.pk, self.worker_c.pk},
+        )
+        # The other two keep their reserve.
+        for worker in (self.worker_a, self.worker_c):
+            wallet = worker.user.wallet
+            wallet.refresh_from_db()
+            self.assertGreater(wallet.reserved, 0)
+        wallet_b = self.worker_b.user.wallet
+        wallet_b.refresh_from_db()
+        self.assertEqual(wallet_b.reserved, D("0.00"))
+
+    def test_leaving_twice_is_a_clean_400(self):
+        self.client.force_authenticate(self.worker_b.user)
+        self.assertEqual(self.client.post(self.url).status_code, 200)
+        self.assertEqual(self.client.post(self.url).status_code, 400)
+
+    def test_non_party_worker_cannot_leave(self):
+        outsider = self.make_worker()
+        self.client.force_authenticate(outsider.user)
+        resp = self.client.post(self.url)
+        self.assertIn(resp.status_code, (400, 403))
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.status, JobStatus.ATTACHED)
+
+    def test_hirer_cannot_leave(self):
+        self.client.force_authenticate(self.hirer_user)
+        self.assertEqual(self.client.post(self.url).status_code, 403)
+
+
+class ApplicationsListTests(MultiWorkerAPIBase):
+    """The applicants list is a to-do list for the hirer: already-hired (or
+    rejected/declined) applications must not come back with a live "Offer"
+    button that 400s on tap."""
+
+    def test_only_open_applications_are_returned(self):
+        job = self.post_job(days=1, workers_needed=3)
+        hired = self.make_worker()
+        applied = self.make_worker()
+        offered = self.make_worker()
+        self.hire(job, hired)
+        job.refresh_from_db()
+        for worker in (applied, offered):
+            job_services.apply_to_job(job=job, worker_profile=worker)
+        job_services.offer_to_worker(job=job, worker_profile=offered)
+
+        self.client.force_authenticate(self.hirer_user)
+        resp = self.client.get(reverse("job-applications", args=[job.pk]))
+        self.assertEqual(resp.status_code, 200, resp.data)
+        rows = resp.json()
+        self.assertEqual(
+            {row["worker"]["id"] for row in rows},
+            {applied.pk, offered.pk},
+        )
+        self.assertEqual(
+            {row["status"] for row in rows},
+            {JobApplication.Status.APPLIED, JobApplication.Status.OFFERED},
+        )
+
+
+class CrewRosterPrivacyTests(MultiWorkerAPIBase):
+    """The crew roster names every hired worker (name, avatar, rating); like
+    the address and `open_offers` it belongs to the parties only."""
+
+    def setUp(self):
+        super().setUp()
+        self.job = self.post_job(days=1, workers_needed=2)
+        self.worker_a = self.make_worker()
+        self.worker_b = self.make_worker()
+        self.hire(self.job, self.worker_a)
+        self.job.refresh_from_db()
+        self.hire(self.job, self.worker_b)
+        self.job.refresh_from_db()
+        self.detail_url = reverse("job-detail", args=[self.job.pk])
+
+    def test_non_party_sees_no_roster(self):
+        stranger = self.make_worker()
+        self.client.force_authenticate(stranger.user)
+        body = self.client.get(self.detail_url).json()
+        self.assertEqual(body["assignments"], [])
+
+    def test_parties_still_see_the_full_roster(self):
+        for user in (self.hirer_user, self.worker_a.user, self.worker_b.user):
+            with self.subTest(user=user.username):
+                self.client.force_authenticate(user)
+                body = self.client.get(self.detail_url).json()
+                self.assertEqual(
+                    {row["worker"]["id"] for row in body["assignments"]},
+                    {self.worker_a.pk, self.worker_b.pk},
+                )

@@ -138,13 +138,42 @@ class JobDetailSerializer(serializers.ModelSerializer):
             "offered_application",
         )
 
+    def _is_party(self, obj):
+        """The hirer who posted the job, or any worker currently hired on it.
+
+        Parties see the private half of a job (exact address/coords, proof
+        photos, the crew roster); everyone else sees the public posting.
+        """
+        request = self.context.get("request")
+        user_id = getattr(getattr(request, "user", None), "id", None)
+        if not user_id:
+            return False
+        if obj.hirer.user_id == user_id:
+            return True
+        # EVERY attached worker is a party, not just the legacy `Job.worker`
+        # mirror: on a multi-worker job the second/third hire needs the address
+        # (and sees the crew's proof) exactly like the first one does.
+        if any(
+            a.worker.user_id == user_id
+            and a.status != JobAssignment.Status.CANCELLED
+            for a in obj.assignments.all()
+        ):
+            return True
+        return bool(obj.worker_id) and obj.worker.user_id == user_id
+
     def get_assignments(self, obj):
         """Every worker currently hired on this job (cancelled ones dropped).
 
         This is the authoritative crew list; the single `worker` field above is
         the legacy mirror of the FIRST assignment and is kept only until the
         mobile client migrates (GJ4).
+
+        Party-only, gated exactly like `address` and `open_offers`: the roster
+        names each hired worker (name, avatar, rating), which is nobody's
+        business but the hirer's and the crew's. Non-parties get an empty list.
         """
+        if not self._is_party(obj):
+            return []
         active = [
             a for a in obj.assignments.all()
             if a.status != JobAssignment.Status.CANCELLED
@@ -215,23 +244,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         # Hide exact address/coords until a worker is attached, and only show
         # to the hirer owner or the attached worker.
-        request = self.context.get("request")
-        user = getattr(request, "user", None)
-        user_id = getattr(user, "id", None)
-        is_owner = user and instance.hirer.user_id == user_id
-        # EVERY attached worker is a party, not just the legacy `Job.worker`
-        # mirror: on a multi-worker job the second/third hire needs the address
-        # (and sees the crew's proof) exactly like the first one does.
-        is_attached_worker = bool(user_id) and (
-            any(
-                a.worker.user_id == user_id
-                and a.status != JobAssignment.Status.CANCELLED
-                for a in instance.assignments.all()
-            )
-            or (instance.worker_id
-                and instance.worker.user_id == user_id)
-        )
-        if not (is_owner or is_attached_worker):
+        if not self._is_party(instance):
             data["address"] = ""
             data["latitude"] = None
             data["longitude"] = None

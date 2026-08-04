@@ -629,18 +629,51 @@ def notify_offer_rescinded(job, worker_profile):
     )
 
 
+def notify_worker_left(job, worker_profile, *, reason=""):
+    """A hired worker left the job (``jobs.services.leave_job``).
+
+    The hirer needs to know the slot reopened so they can hire a replacement —
+    exactly the situation ``offer_declined`` already covers on the client
+    (offers channel, job deep link, "find someone else" icon), so this reuses
+    that kind rather than inventing one the app would not recognise.
+    """
+    name = worker_profile.user.get_full_name() or worker_profile.user.phone
+    body = f"{name} left '{job.title}'. You can hire someone else."
+    if reason:
+        body = f"{body} Reason: {reason}"
+    push(
+        job.hirer.user,
+        title="Worker left the job",
+        body=body[:255],
+        data={"type": "offer_declined", "job_id": job.id},
+    )
+
+
 def notify_day_submitted(job_day, *, with_proof=True):
     """Worker submitted a day for confirmation (with or without a photo).
 
-    Tells the hirer to review/confirm so commission can be captured.
+    Tells the hirer to review/confirm so commission can be captured. The body
+    NAMES the submitting worker, resolved through the day's own ASSIGNMENT
+    (like ``notify_day_confirmed``): a crew job has one day track per worker,
+    so an anonymous "The worker ..." would push N indistinguishable "please
+    confirm" notifications. Legacy days with no assignment fall back to the
+    ``Job.worker`` mirror.
     """
     job = job_day.job
+    assignment = job_day.assignment if job_day.assignment_id else None
+    worker_profile = assignment.worker if assignment else (
+        job.worker if job.worker_id else None
+    )
+    who = (
+        (worker_profile.user.get_full_name() or worker_profile.user.phone)
+        if worker_profile is not None else "The worker"
+    )
     detail = "uploaded proof for" if with_proof else "marked done"
     push(
         job.hirer.user,
         title="Work submitted",
-        body=f"The worker {detail} Day {job_day.day_index} of "
-             f"'{job.title}'. Please confirm.",
+        body=f"{who} {detail} Day {job_day.day_index} of "
+             f"'{job.title}'. Please confirm."[:255],
         data={"type": "day_submitted", "job_id": job.id,
               "day_id": job_day.id},
     )

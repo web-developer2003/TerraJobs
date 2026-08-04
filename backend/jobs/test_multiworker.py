@@ -7,6 +7,7 @@ own remaining reserve, and pre-existing single-worker jobs migrate cleanly.
 """
 import importlib
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.apps import apps as global_apps
 from django.contrib.auth import get_user_model
@@ -361,6 +362,183 @@ class CancelMultiWorkerTests(MultiWorkerBase):
             self.assertEqual(asg.status, JobAssignment.Status.CANCELLED)
 
 
+class LeaveJobTests(MultiWorkerBase):
+    """One crew member walking off must never touch the rest of the crew.
+
+    ``cancel_job`` is the HIRER's tool (it cancels every assignment); a worker
+    only ever ``leave_job``s their OWN assignment. That releases their own
+    remaining reserve into their own wallet, frees the slot so the hirer can
+    hire a replacement, and leaves everyone else's money and days alone.
+    """
+
+    def _crew_of_three(self, days=2):
+        a = self.make_worker(100000)   # per-day 15000 -> 30000 for 2 days
+        b = self.make_worker(100000)
+        c = self.make_worker(100000)
+        job = self.post(days=days, workers_needed=3)
+        for worker in (a, b, c):
+            job = self.accept(job, worker)
+        job.refresh_from_db()
+        return job, a, b, c
+
+    def test_leaving_releases_only_that_workers_reserve(self):
+        job, a, b, c = self._crew_of_three()
+        self.assertEqual(job.status, JobStatus.ATTACHED)
+        asg_b = job.assignments.get(worker=b)
+
+        job_services.leave_job(job=job, worker_profile=b, reason="sick")
+
+        for worker in (a, c):
+            wallet = worker.user.wallet
+            wallet.refresh_from_db()
+            self.assertEqual(wallet.reserved, D("30000.00"))
+            self.assertEqual(wallet.available, D("70000.00"))
+        wb = b.user.wallet
+        wb.refresh_from_db()
+        self.assertEqual(wb.reserved, D("0.00"))
+        self.assertEqual(wb.available, D("100000.00"))
+        self.assertTrue(LedgerEntry.objects.filter(
+            reference=f"release-leave-assignment-{asg_b.pk}").exists())
+
+        asg_b.refresh_from_db()
+        self.assertEqual(asg_b.status, JobAssignment.Status.CANCELLED)
+        for day in asg_b.days.all():
+            self.assertEqual(day.status, JobDay.Status.RELEASED)
+
+        # The other two are untouched, and their days still stand.
+        for worker in (a, c):
+            asg = job.assignments.get(worker=worker)
+            self.assertEqual(asg.status, JobAssignment.Status.ATTACHED)
+            for day in asg.days.all():
+                self.assertEqual(day.status, JobDay.Status.PENDING)
+
+        # Their application no longer reads as a hire.
+        self.assertEqual(
+            JobApplication.objects.get(job=job, worker=b).status,
+            JobApplication.Status.WITHDRAWN,
+        )
+        for worker in (a, c):
+            self.assertEqual(
+                JobApplication.objects.get(job=job, worker=worker).status,
+                JobApplication.Status.ACCEPTED,
+            )
+
+        # The slot is free again: 2 of 3 filled -> back to POSTED.
+        job.refresh_from_db()
+        self.assertEqual(job.status, JobStatus.POSTED)
+        self.assertEqual(
+            job.assignments.exclude(
+                status=JobAssignment.Status.CANCELLED).count(), 2)
+
+    def test_confirmed_days_keep_their_captured_commission(self):
+        job, a, b, c = self._crew_of_three()
+        asg_b = job.assignments.get(worker=b)
+        day1 = asg_b.days.get(day_index=1)
+        job_services.mark_proof_uploaded(job_day=day1)
+        job_services.confirm_day(job_day=day1)  # captures 15000
+
+        job_services.leave_job(job=job, worker_profile=b)
+
+        wb = b.user.wallet
+        wb.refresh_from_db()
+        self.assertEqual(wb.reserved, D("0.00"))
+        # 100000 topped up - 15000 captured; only the unworked day came back.
+        self.assertEqual(wb.available, D("85000.00"))
+        day1.refresh_from_db()
+        self.assertEqual(day1.status, JobDay.Status.CONFIRMED)
+        self.assertTrue(day1.captured)
+        self.assertEqual(
+            asg_b.days.get(day_index=2).status, JobDay.Status.RELEASED)
+
+    def test_leaving_repoints_the_legacy_mirror_at_the_next_worker(self):
+        job, a, b, c = self._crew_of_three()
+        self.assertEqual(job.worker_id, a.pk)
+
+        job_services.leave_job(job=job, worker_profile=a)
+
+        job.refresh_from_db()
+        self.assertEqual(job.worker_id, b.pk)
+        asg_b = job.assignments.get(worker=b)
+        self.assertEqual(job.commission_total, asg_b.commission_total)
+        self.assertEqual(job.commission_per_day, asg_b.commission_per_day)
+        self.assertEqual(job.daily_rate_locked, asg_b.daily_rate_locked)
+
+    def test_last_worker_leaving_clears_the_mirror_entirely(self):
+        worker = self.make_worker(100000)
+        job = self.post(days=2, workers_needed=1)
+        job = self.accept(job, worker)
+        job.refresh_from_db()
+        self.assertEqual(job.worker_id, worker.pk)
+
+        job_services.leave_job(job=job, worker_profile=worker)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, JobStatus.POSTED)
+        self.assertIsNone(job.worker_id)
+        self.assertIsNone(job.daily_rate_locked)
+        self.assertIsNone(job.commission_rate_locked)
+        self.assertIsNone(job.commission_per_day)
+        self.assertIsNone(job.commission_total)
+
+    def test_leaving_an_in_progress_job_reopens_it(self):
+        job, a, b, c = self._crew_of_three()
+        job = job_services.start_job(job=job)
+        job_services.leave_job(job=job, worker_profile=c)
+        job.refresh_from_db()
+        self.assertEqual(job.status, JobStatus.POSTED)
+
+    def test_leaving_twice_is_a_clean_error_with_no_double_release(self):
+        job, a, b, c = self._crew_of_three()
+        asg_b = job.assignments.get(worker=b)
+        job_services.leave_job(job=job, worker_profile=b)
+
+        with self.assertRaises(JobError):
+            job_services.leave_job(job=job, worker_profile=b)
+
+        wb = b.user.wallet
+        wb.refresh_from_db()
+        self.assertEqual(wb.available, D("100000.00"))  # refunded exactly once
+        self.assertEqual(
+            LedgerEntry.objects.filter(
+                reference=f"release-leave-assignment-{asg_b.pk}").count(), 1)
+
+    def test_a_worker_who_was_never_hired_cannot_leave(self):
+        job, a, b, c = self._crew_of_three()
+        outsider = self.make_worker(100000)
+        with self.assertRaises(JobError):
+            job_services.leave_job(job=job, worker_profile=outsider)
+
+    def test_leaving_notifies_the_hirer(self):
+        from notifications import services as notification_services
+
+        job, a, b, c = self._crew_of_three()
+        with patch.object(notification_services, "push") as mock_push:
+            job_services.leave_job(job=job, worker_profile=b)
+
+        calls = [
+            call for call in mock_push.call_args_list
+            if call.args and call.args[0] == self.hirer_user
+        ]
+        self.assertEqual(len(calls), 1)
+        self.assertIn(b.user.phone, calls[0].kwargs["body"])
+
+    def test_the_hirer_can_still_cancel_the_whole_job(self):
+        job, a, b, c = self._crew_of_three()
+        job_services.leave_job(job=job, worker_profile=b)
+
+        job_services.cancel_job(job=job, reason="calling it off")
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, JobStatus.CANCELLED)
+        for asg in job.assignments.all():
+            self.assertEqual(asg.status, JobAssignment.Status.CANCELLED)
+        for worker in (a, c):
+            wallet = worker.user.wallet
+            wallet.refresh_from_db()
+            self.assertEqual(wallet.reserved, D("0.00"))
+            self.assertEqual(wallet.available, D("100000.00"))
+
+
 class FlexibleHeadcountTests(MultiWorkerBase):
     def test_can_edit_headcount_while_posted(self):
         job = self.post(days=1, workers_needed=1)
@@ -378,6 +556,51 @@ class FlexibleHeadcountTests(MultiWorkerBase):
         job = job_services.set_workers_needed(job=job, workers_needed=2)
         self.assertEqual(job.workers_needed, 2)
         self.assertEqual(job.status, JobStatus.POSTED)  # reopened
+
+    def test_lowering_the_headcount_closes_the_job_like_attach_does(self):
+        """Closing a job by lowering the headcount is the INVERSE of the last
+        attach: it must stamp ``attached_at`` and reject the leftover open
+        applications, exactly as ``attach_worker`` does when it takes the final
+        slot. Otherwise clients get an ATTACHED job with a null ``attached_at``
+        and the hirer keeps seeing phantom offers the workers can never use."""
+        a = self.make_worker(120000)
+        pending = self.make_worker(120000)
+        offered = self.make_worker(120000)
+        job = self.post(days=1, workers_needed=3)
+        job = self.accept(job, a)
+        job_services.apply_to_job(job=job, worker_profile=pending)
+        job_services.apply_to_job(job=job, worker_profile=offered)
+        job_services.offer_to_worker(job=job, worker_profile=offered)
+        job.refresh_from_db()
+        self.assertEqual(job.status, JobStatus.POSTED)
+        self.assertIsNone(job.attached_at)
+
+        job = job_services.set_workers_needed(job=job, workers_needed=1)
+
+        self.assertEqual(job.status, JobStatus.ATTACHED)
+        job.refresh_from_db()
+        self.assertIsNotNone(job.attached_at)
+        for worker in (pending, offered):
+            application = JobApplication.objects.get(job=job, worker=worker)
+            self.assertEqual(
+                application.status, JobApplication.Status.REJECTED)
+        # The hired worker's own application is untouched.
+        self.assertEqual(
+            JobApplication.objects.get(job=job, worker=a).status,
+            JobApplication.Status.ACCEPTED,
+        )
+
+    def test_closing_an_already_attached_job_keeps_the_first_attached_at(self):
+        a = self.make_worker(120000)
+        job = self.post(days=1, workers_needed=1)
+        job = self.accept(job, a)
+        job.refresh_from_db()
+        stamped = job.attached_at
+        self.assertIsNotNone(stamped)
+
+        job = job_services.set_workers_needed(job=job, workers_needed=1)
+        job.refresh_from_db()
+        self.assertEqual(job.attached_at, stamped)
 
     def test_cannot_reduce_below_already_attached(self):
         a = self.make_worker(120000)
