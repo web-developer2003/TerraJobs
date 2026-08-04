@@ -195,6 +195,58 @@ void main() {
       expect(job.slotsRemaining, 1);
     });
 
+    test('slotsRemaining never goes negative when overfilled', () {
+      final job = Job.fromJson(base()
+        ..['workers_needed'] = 1
+        ..['assignments'] = [
+          assignment(1, 'Ali', 11),
+          assignment(2, 'Vali', 12),
+          assignment(3, 'Bek', 13),
+        ]);
+      expect(job.filledCount, 3);
+      expect(job.slotsRemaining, 0);
+      expect(job.isOpenForHiring, isTrue, reason: 'still POSTED');
+    });
+
+    test('terminal statuses close the job for hiring and headcount edits', () {
+      for (final status in ['completed', 'cancelled', 'expired']) {
+        // Cancelled while POSTED: no assignments, so slotsRemaining is still
+        // 1 — the terminal guard is the ONLY thing closing it.
+        final job = Job.fromJson(base()
+          ..['status'] = status
+          ..['workers_needed'] = 3);
+        expect(job.isTerminal, isTrue, reason: status);
+        expect(job.slotsRemaining, 3, reason: status);
+        expect(job.isOpenForHiring, isFalse, reason: status);
+        expect(job.canEditHeadcount, isFalse, reason: status);
+      }
+    });
+
+    test('a live job stays open for hiring / headcount edits', () {
+      final posted = Job.fromJson(base()..['workers_needed'] = 2);
+      expect(posted.isTerminal, isFalse);
+      expect(posted.isOpenForHiring, isTrue);
+      expect(posted.canEditHeadcount, isTrue);
+
+      // ATTACHED = every slot filled. Hiring is closed, but the headcount can
+      // still be RAISED — that is the reopen path.
+      final full = Job.fromJson(base()
+        ..['status'] = 'attached'
+        ..['workers_needed'] = 2
+        ..['assignments'] = [assignment(1, 'Ali', 11), assignment(2, 'V', 12)]);
+      expect(full.slotsRemaining, 0);
+      expect(full.isOpenForHiring, isFalse);
+      expect(full.canEditHeadcount, isTrue);
+
+      // A crew job that started with a slot still open keeps its applicants.
+      final partial = Job.fromJson(base()
+        ..['status'] = 'in_progress'
+        ..['workers_needed'] = 3
+        ..['assignments'] = [assignment(1, 'Ali', 11)]);
+      expect(partial.isOpenForHiring, isTrue);
+      expect(partial.canEditHeadcount, isFalse);
+    });
+
     test('null assignments/open_offers parse to empty lists', () {
       final job = Job.fromJson(base()
         ..['workers_needed'] = null

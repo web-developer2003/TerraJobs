@@ -239,6 +239,17 @@ class Job {
   bool get isPosted => status == 'posted';
   bool get isCompleted => status == 'completed';
 
+  /// Statuses a job never comes back from: nothing can be hired, offered or
+  /// re-sized on one of these.
+  static const terminalStatuses = {'completed', 'cancelled', 'expired'};
+
+  /// Whether the job is in one of the [terminalStatuses].
+  ///
+  /// Guards every hiring affordance: a job cancelled while it was still
+  /// POSTED keeps `assignments` empty, so [slotsRemaining] stays > 0 forever
+  /// and would otherwise keep offering live Offer buttons the backend 400s.
+  bool get isTerminal => terminalStatuses.contains(status);
+
   /// How many of the [workersNeeded] slots are already filled.
   int get filledCount => assignments.isNotEmpty
       ? assignments.length
@@ -251,6 +262,18 @@ class Job {
 
   /// Whether this job needs more than one worker (drives the crew UI).
   bool get isCrewJob => workersNeeded > 1;
+
+  /// Whether the hirer can still act on applicants (list them, offer them the
+  /// job). True for a job that is still POSTED, and for a crew job that moved
+  /// on (attached/in_progress) while some slot is still open — but NEVER for
+  /// a terminal one.
+  bool get isOpenForHiring => !isTerminal && (isPosted || slotsRemaining > 0);
+
+  /// Whether the hirer may still change the headcount. Includes ATTACHED (=
+  /// every slot filled) on purpose: raising the number there is exactly how a
+  /// full job is REOPENED for more workers.
+  bool get canEditHeadcount =>
+      !isTerminal && (isPosted || status == 'attached');
 
   /// Every open offer, falling back to the legacy single
   /// `offered_application` when the backend predates `open_offers`.

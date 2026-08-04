@@ -213,6 +213,10 @@ String assignmentStatusLabel(AppLocalizations loc, String status) {
 
 /// Hirer's headcount editor. Resolves to the chosen number, or null when the
 /// dialog is dismissed / the value is unchanged.
+///
+/// [min] is the floor the stepper refuses to go below — callers pass the
+/// job's filled count so a 2-of-3 job cannot be lowered to 1 (the backend
+/// rejects that with a 400).
 Future<int?> showWorkersNeededDialog(
   BuildContext context, {
   required int current,
@@ -220,7 +224,8 @@ Future<int?> showWorkersNeededDialog(
   int max = 20,
 }) async {
   final loc = AppLocalizations.of(context);
-  int value = current.clamp(min, max);
+  final floor = min.clamp(1, max);
+  int value = current.clamp(floor, max);
   final picked = await showDialog<int>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -231,7 +236,7 @@ Future<int?> showWorkersNeededDialog(
           children: [
             IconButton.filledTonal(
               key: const Key('workers-needed-minus'),
-              onPressed: value > min ? () => setState(() => value--) : null,
+              onPressed: value > floor ? () => setState(() => value--) : null,
               icon: const Icon(Icons.remove),
             ),
             Padding(

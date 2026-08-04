@@ -38,6 +38,14 @@ class _DayTrack {
   final List<JobDay> days;
 }
 
+/// One worker the hirer can rate on a completed job: their USER id (the
+/// review subject) and the name to show on the prompt.
+class _RateTarget {
+  const _RateTarget(this.userId, this.name);
+  final int userId;
+  final String name;
+}
+
 class JobDetailScreen extends StatefulWidget {
   const JobDetailScreen({super.key, required this.jobId});
   final int jobId;
@@ -59,12 +67,16 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   bool get _busy => _busyAction != null;
   String? _error;
 
-  /// Whether the current (hirer) user has already rated the attached worker
-  /// on this COMPLETED job. `null` = unknown/still checking (prompt stays
-  /// hidden to avoid a flash); resolved via [ReviewsProvider.hasRated] once
-  /// the job loads. Failure fails OPEN (shows the CTA) — worst case is a
-  /// redundant prompt, not a missed one.
-  bool? _alreadyRated;
+  /// Whether the current (hirer) user has already rated each hired worker on
+  /// this COMPLETED job, keyed by that worker's USER id. A missing key =
+  /// unknown/still checking (the prompt stays hidden to avoid a flash);
+  /// resolved per worker via [ReviewsProvider.hasRated] once the job loads.
+  /// Failure fails OPEN (`false` → shows the CTA) — worst case is a redundant
+  /// prompt, not a missed one.
+  ///
+  /// A crew job has ONE entry per assignment: every attached worker must be
+  /// ratable, not only the first (legacy `job.worker`) one.
+  Map<int, bool> _ratedByUser = {};
 
   StreamSubscription<RealtimeEvent>? _rtSub;
 
@@ -104,7 +116,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       List<JobApplication> apps = [];
       // Multi-worker: a crew job keeps its applicants relevant for as long as
       // ANY slot is open — not only while it is still POSTED with no worker.
-      if (auth.user!.isHirer && (job.isPosted || job.slotsRemaining > 0)) {
+      // Terminal jobs (cancelled/expired/completed) are excluded: their
+      // `assignments` may be empty, which would otherwise read as "1 slot
+      // still open" forever (see Job.isOpenForHiring).
+      if (auth.user!.isHirer && job.isOpenForHiring) {
         try {
           apps = await jobs.applications(job.id);
         } catch (e) {
@@ -227,37 +242,51 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             children: [
               // --- headcount progress: "2 / 3 workers hired" -------------
-              // Shown on every crew job, and to the hirer of a still-open
+              // Shown on every crew job, and to the hirer of a still-editable
               // single-worker job (that edit is how it BECOMES a crew job).
-              if (job.isCrewJob || (isHirer && job.isPosted)) ...[
+              // Never on a terminal job: a job cancelled while POSTED has no
+              // assignments, so the line would lie ("0 / 3 workers hired")
+              // next to controls that can no longer do anything.
+              if (!job.isTerminal &&
+                  (job.isCrewJob || (isHirer && job.canEditHeadcount))) ...[
                 CrewProgressCard(
                   filled: job.filledCount,
                   needed: job.workersNeeded,
                   busy: _busyAction == 'workers-needed',
-                  onEdit: isHirer && job.isPosted
+                  // ATTACHED included: raising the headcount on a FULL job is
+                  // the (only) way to reopen it for more workers.
+                  onEdit: isHirer && job.canEditHeadcount
                       ? () => _editWorkersNeeded(job)
                       : null,
                 ),
                 const SizedBox(height: 12),
               ],
 
-              // --- hirer: rate the worker after completion (Phase F/F3) -
+              // --- hirer: rate EVERY crew member after completion (F3) ---
               // Pinned first so it's unmissable — the "mandatory" framing
               // (config.ratingRequired) is client-only prominence, per
               // LOCKED contract #6; the server cannot truly block this.
-              if (isHirer && _alreadyRated == false && job.worker != null) ...[
-                RateWorkerSection(
-                  workerName: job.worker!.fullName.isNotEmpty
-                      ? job.worker!.fullName
-                      : job.worker!.phone,
-                  mandatory: context.watch<ConfigProvider>().ratingRequired,
-                  onRate: () => _openRateSheet(job),
-                ),
-                const SizedBox(height: 12),
-              ],
+              // One card per hired worker: on a crew job workers 2..N must be
+              // ratable too, otherwise they never build up a rating.
+              if (isHirer)
+                ..._rateTargets(job)
+                    .where((target) => _ratedByUser[target.userId] == false)
+                    .map((target) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: RateWorkerSection(
+                            key: ValueKey('rate-worker-${target.userId}'),
+                            workerName: target.name,
+                            mandatory:
+                                context.watch<ConfigProvider>().ratingRequired,
+                            onRate: () => _openRateSheet(job, target),
+                          ),
+                        )),
 
               // --- worker: apply -------------------------------------
-              if (isWorker && job.isPosted) ...[
+              // A crew job stays POSTED until it is full, so an ALREADY hired
+              // (or applied / offered) worker would otherwise keep seeing the
+              // Apply CTA — tapping it is a no-op that fakes an "Applied!".
+              if (isWorker && job.isPosted && job.myApplicationStatus == null) ...[
                 AppButton.primary(
                   label: loc.jobDetailApply,
                   icon: Icons.send,
@@ -275,7 +304,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               ],
 
               // --- hirer: open offers (several may be out at once) ---
-              if (isHirer)
+              // A terminal job has no live offers left to rescind.
+              if (isHirer && !job.isTerminal)
                 ...job.effectiveOpenOffers.map((offer) => Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: HirerOfferAwaitingCard(
@@ -298,8 +328,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
               // --- hirer: applicants ---------------------------------
               // Stays visible while ANY slot is open, so the hirer can offer
-              // the job to more applicants after the first one accepted.
-              if (isHirer && (job.isPosted || job.slotsRemaining > 0)) ...[
+              // the job to more applicants after the first one accepted — but
+              // never on a cancelled/expired/completed job.
+              if (isHirer && job.isOpenForHiring) ...[
                 ApplicantsSection(
                   apps: _apps,
                   busy: _busy,
@@ -491,10 +522,15 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
   /// Hirer changes the headcount while the job is still open. A rejected
   /// change (JobError → 400) surfaces through [_runAction]'s banner.
+  ///
+  /// The stepper cannot go below the number of workers already hired — the
+  /// backend refuses to lower the headcount under the filled count, so
+  /// offering that choice would only buy the hirer a guaranteed 400.
   Future<void> _editWorkersNeeded(Job job) async {
     final picked = await showWorkersNeededDialog(
       context,
       current: job.workersNeeded,
+      min: job.filledCount < 1 ? 1 : job.filledCount,
     );
     if (picked == null || !mounted) return;
     await _runAction('workers-needed',
@@ -515,38 +551,59 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     ));
   }
 
-  /// Recomputes [_alreadyRated] for a hirer viewing a COMPLETED job with an
-  /// attached worker; a no-op (leaves it `null`, i.e. hidden) for every
-  /// other role/status combination.
-  void _refreshRatedState(Job job, AuthProvider auth) {
-    final workerUserId = job.worker?.userId;
-    if (!auth.user!.isHirer || !job.isCompleted || workerUserId == null) {
-      setState(() => _alreadyRated = null);
-      return;
+  /// Every worker the hirer may rate on this job, in crew order.
+  ///
+  /// [Job.assignments] is authoritative (a crew job carries N of them); the
+  /// legacy single [Job.worker] is the fallback for a backend that predates
+  /// assignments, which keeps the single-worker prompt byte-for-byte as it
+  /// was. Workers without a user id can't be reviewed and are dropped.
+  List<_RateTarget> _rateTargets(Job job) {
+    if (job.assignments.isNotEmpty) {
+      return [
+        for (final a in job.assignments)
+          if (a.worker?.userId != null)
+            _RateTarget(
+              a.worker!.userId!,
+              a.workerName.isNotEmpty ? a.workerName : '#${a.worker!.id}',
+            ),
+      ];
     }
-    context
-        .read<ReviewsProvider>()
-        .hasRated(jobId: job.id, subjectUserId: workerUserId)
-        .then((rated) {
-      if (mounted) setState(() => _alreadyRated = rated);
-    }).catchError((_) {
-      if (mounted) setState(() => _alreadyRated = false);
-    });
+    final worker = job.worker;
+    final userId = worker?.userId;
+    if (worker == null || userId == null) return const [];
+    return [
+      _RateTarget(
+          userId, worker.fullName.isNotEmpty ? worker.fullName : worker.phone),
+    ];
   }
 
-  Future<void> _openRateSheet(Job job) async {
-    final worker = job.worker;
-    final workerUserId = worker?.userId;
-    if (worker == null || workerUserId == null) return;
-    final name = worker.fullName.isNotEmpty ? worker.fullName : worker.phone;
+  /// Recomputes [_ratedByUser] for a hirer viewing a COMPLETED job — one
+  /// lookup PER hired worker; a no-op (leaves the map empty, i.e. every
+  /// prompt hidden) for every other role/status combination.
+  void _refreshRatedState(Job job, AuthProvider auth) {
+    setState(() => _ratedByUser = {});
+    if (!auth.user!.isHirer || !job.isCompleted) return;
+    final reviews = context.read<ReviewsProvider>();
+    for (final target in _rateTargets(job)) {
+      reviews
+          .hasRated(jobId: job.id, subjectUserId: target.userId)
+          .then((rated) {
+        if (mounted) setState(() => _ratedByUser[target.userId] = rated);
+      }).catchError((_) {
+        if (mounted) setState(() => _ratedByUser[target.userId] = false);
+      });
+    }
+  }
+
+  Future<void> _openRateSheet(Job job, _RateTarget target) async {
     final result = await showRateWorkerSheet(
       context,
       jobId: job.id,
-      subjectUserId: workerUserId,
-      workerName: name,
+      subjectUserId: target.userId,
+      workerName: target.name,
     );
     if (result == true && mounted) {
-      setState(() => _alreadyRated = true);
+      setState(() => _ratedByUser[target.userId] = true);
     }
   }
 

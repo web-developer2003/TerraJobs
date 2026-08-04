@@ -143,6 +143,7 @@ String _crewJobJson({
   List<Map<String, dynamic>> openOffers = const [],
   List<Map<String, dynamic>> workDays = const [],
   String status = 'posted',
+  String? myApplicationStatus,
 }) =>
     jsonEncode({
       'id': 1,
@@ -156,6 +157,8 @@ String _crewJobJson({
       'assignments': assignments,
       'open_offers': openOffers,
       'work_days': workDays,
+      if (myApplicationStatus != null)
+        'my_application': {'status': myApplicationStatus},
     });
 
 String _applicantsJson(List<Map<String, dynamic>> workers) => jsonEncode([
@@ -438,6 +441,227 @@ void main() {
 
       expect(find.text('Work days'), findsOneWidget);
       expect(find.text('Ali Valiyev · work days'), findsNothing);
+    });
+  });
+
+  // --- block-review #1: nothing hiring-related on a terminal job ---------
+  //
+  // A job cancelled while it was POSTED keeps `assignments` empty, so
+  // `slotsRemaining` stays > 0 forever. The hirer must NOT be shown the
+  // applicants list, live Offer buttons or a headcount line for it.
+  group('Terminal-state guards (hirer)', () {
+    for (final status in ['cancelled', 'expired', 'completed']) {
+      testWidgets('$status single-worker job: no applicants, no crew progress',
+          (tester) async {
+        _tallViewport(tester);
+        await tester.pumpWidget(_pump(
+          appUser: _hirerUser(),
+          jobJson: _crewJobJson(status: status, workersNeeded: 1),
+          applicationsJson: _applicantsJson([
+            {'app_id': 2, 'id': 22, 'user_id': 32, 'name': 'Jasur'},
+          ]),
+        ));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Jasur'), findsNothing);
+        expect(find.text('Offer'), findsNothing);
+        expect(find.textContaining('workers hired'), findsNothing);
+        expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      });
+
+      testWidgets('$status crew job: no applicants, no crew progress',
+          (tester) async {
+        _tallViewport(tester);
+        await tester.pumpWidget(_pump(
+          appUser: _hirerUser(),
+          jobJson: _crewJobJson(
+            status: status,
+            workersNeeded: 3,
+            assignments: [_assignment(id: 1, name: 'Ali', userId: 11)],
+          ),
+          applicationsJson: _applicantsJson([
+            {'app_id': 2, 'id': 22, 'user_id': 32, 'name': 'Jasur'},
+          ]),
+        ));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Jasur'), findsNothing);
+        expect(find.text('Offer'), findsNothing);
+        expect(find.textContaining('workers hired'), findsNothing);
+      });
+    }
+
+    testWidgets('a cancelled job shows no open-offer card either',
+        (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_pump(
+        appUser: _hirerUser(),
+        jobJson: _crewJobJson(
+          status: 'cancelled',
+          workersNeeded: 3,
+          openOffers: [
+            {
+              'id': 1,
+              'worker_id': 21,
+              'worker_user_id': 31,
+              'worker_name': 'Sardor'
+            },
+          ],
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sardor'), findsNothing);
+      expect(find.text('Awaiting response'), findsNothing);
+    });
+
+    testWidgets('a LIVE 1-of-3 job still shows progress AND applicants',
+        (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_pump(
+        appUser: _hirerUser(),
+        jobJson: _crewJobJson(
+          status: 'posted',
+          workersNeeded: 3,
+          assignments: [_assignment(id: 1, name: 'Ali', userId: 11)],
+        ),
+        applicationsJson: _applicantsJson([
+          {'app_id': 2, 'id': 22, 'user_id': 32, 'name': 'Jasur'},
+        ]),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 / 3 workers hired'), findsOneWidget);
+      expect(find.text('Jasur'), findsOneWidget);
+      expect(find.text('Offer'), findsOneWidget);
+    });
+  });
+
+  // --- block-review #3: no Apply CTA for a worker already on the crew ----
+  group('Worker Apply CTA on a crew job', () {
+    testWidgets('a hired worker on a still-POSTED crew job sees no Apply',
+        (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_pump(
+        appUser: _workerUser(id: 12), // Bek, already attached
+        jobJson: _crewJobJson(
+          status: 'posted',
+          workersNeeded: 3,
+          myApplicationStatus: 'accepted',
+          assignments: [
+            _assignment(id: 1, name: 'Ali Valiyev', userId: 11),
+            _assignment(id: 2, name: 'Bek Toshev', userId: 12),
+          ],
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Apply for this job'), findsNothing);
+    });
+
+    testWidgets('a worker who already applied sees no Apply either',
+        (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_pump(
+        appUser: _workerUser(id: 99),
+        jobJson: _crewJobJson(
+          status: 'posted',
+          workersNeeded: 3,
+          myApplicationStatus: 'applied',
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Apply for this job'), findsNothing);
+    });
+
+    testWidgets('a fresh worker still sees the Apply CTA', (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_pump(
+        appUser: _workerUser(id: 99),
+        jobJson: _crewJobJson(
+          status: 'posted',
+          workersNeeded: 3,
+          assignments: [_assignment(id: 1, name: 'Ali Valiyev', userId: 11)],
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Apply for this job'), findsOneWidget);
+    });
+  });
+
+  // --- block-review #4 + #5: headcount editing --------------------------
+  group('Headcount editing', () {
+    testWidgets('an ATTACHED (full) job still offers the edit — the reopen path',
+        (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_pump(
+        appUser: _hirerUser(),
+        jobJson: _crewJobJson(
+          status: 'attached',
+          workersNeeded: 2,
+          assignments: [
+            _assignment(id: 1, name: 'Ali', userId: 11),
+            _assignment(id: 2, name: 'Bek', userId: 12),
+          ],
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('2 / 2 workers hired'), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    });
+
+    testWidgets('a COMPLETED job offers no edit affordance', (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_pump(
+        appUser: _hirerUser(),
+        jobJson: _crewJobJson(
+          status: 'completed',
+          workersNeeded: 2,
+          assignments: [
+            _assignment(id: 1, name: 'Ali', userId: 11, status: 'completed'),
+            _assignment(id: 2, name: 'Bek', userId: 12, status: 'completed'),
+          ],
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    });
+
+    testWidgets('the stepper cannot go below the filled count', (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_pump(
+        appUser: _hirerUser(),
+        jobJson: _crewJobJson(
+          status: 'posted',
+          workersNeeded: 3,
+          assignments: [
+            _assignment(id: 1, name: 'Ali', userId: 11),
+            _assignment(id: 2, name: 'Bek', userId: 12),
+          ],
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('3'), findsOneWidget);
+
+      final minus = find.byKey(const Key('workers-needed-minus'));
+      await tester.tap(minus);
+      await tester.pump();
+      expect(find.text('2'), findsOneWidget, reason: '3 -> 2 is allowed');
+
+      // 2 is the filled count — the backend rejects anything lower, so the
+      // minus button must now be disabled rather than buying a 400.
+      expect(tester.widget<IconButton>(minus).onPressed, isNull);
+      await tester.tap(minus);
+      await tester.pump();
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('1'), findsNothing);
     });
   });
 

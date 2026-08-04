@@ -126,6 +126,117 @@ Future<Widget> _pump(_RatingStubClient client) async {
   );
 }
 
+/// Same idea for a COMPLETED **crew** job: two assignments, and `/reviews/`
+/// answers PER subject so each worker has an independent already-rated state.
+class _CrewRatingStubClient extends http.BaseClient {
+  _CrewRatingStubClient({this.ratedSubjects = const {}});
+  final Set<int> ratedSubjects;
+  int postCalls = 0;
+  Map<String, dynamic>? lastPostBody;
+
+  static String _jobJson() => jsonEncode({
+        'id': 1,
+        'title': 'Test job',
+        'status': 'completed',
+        'workers_needed': 2,
+        'assignments': [
+          {
+            'id': 1,
+            'worker': {'id': 5, 'user_id': 50, 'name': 'Ali', 'rating_avg': '4.5'},
+            'status': 'completed',
+            'days_total': 2,
+            'days_confirmed': 2,
+          },
+          {
+            'id': 2,
+            'worker': {'id': 6, 'user_id': 60, 'name': 'Bek', 'rating_avg': '4.0'},
+            'status': 'completed',
+            'days_total': 2,
+            'days_confirmed': 2,
+          },
+        ],
+        // The legacy mirror still names only the FIRST worker — the crew
+        // prompts must come from `assignments`, not from this.
+        'worker': {
+          'id': 5,
+          'user_id': 50,
+          'full_name': 'Ali',
+          'phone': '+998900000000',
+          'rating_avg': 4.5,
+          'rating_count': 3,
+          'jobs_completed': 9,
+          'daily_rate': 100000,
+          'is_myid_verified': false,
+          'is_blocked': false,
+        },
+      });
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final path = request.url.path;
+    if (path.contains('/config/')) {
+      return _respond(
+          jsonEncode({'proof_required': true, 'rating_required': true}));
+    }
+    if (path.contains('/reviews/')) {
+      if (request.method == 'POST') {
+        postCalls++;
+        if (request is http.Request) {
+          lastPostBody = jsonDecode(request.body) as Map<String, dynamic>;
+        }
+        return _respond(jsonEncode({'id': 1, 'rating': 5}));
+      }
+      final subject =
+          int.tryParse(request.url.queryParameters['subject'] ?? '');
+      return _respond(ratedSubjects.contains(subject)
+          ? '{"count":1,"results":[{"id":1,"rating":5}]}'
+          : '{"count":0,"results":[]}');
+    }
+    if (path.contains('/jobs/')) return _respond(_jobJson());
+    return _respond('[]');
+  }
+
+  static http.StreamedResponse _respond(String json) =>
+      http.StreamedResponse(Stream.value(utf8.encode(json)), 200);
+}
+
+Future<Widget> _pumpCrew(_CrewRatingStubClient client) async {
+  mockSecureStorage();
+  final api = ApiClient(FakeTokenStore(), client: client);
+  final config = ConfigProvider(api);
+  await config.refresh();
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<AuthProvider>(
+          create: (_) => _FakeAuth(_hirerUser())),
+      ChangeNotifierProvider(create: (_) => JobsProvider(api)),
+      ChangeNotifierProvider(create: (_) => NotificationsProvider(api)),
+      ChangeNotifierProvider(create: (_) => LocaleProvider()),
+      ChangeNotifierProvider<ConfigProvider>.value(value: config),
+      ChangeNotifierProvider(create: (_) => ReviewsProvider(api)),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.light(),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('en'),
+      home: const JobDetailScreen(jobId: 1),
+    ),
+  );
+}
+
+void _tallViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1000, 3000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 void main() {
   testWidgets(
       'hirer + completed job + ratingRequired true shows the mandatory CTA',
@@ -180,5 +291,58 @@ void main() {
     });
     expect(find.text('Rate the worker'), findsNothing,
         reason: 'the CTA must hide once the job has been rated');
+  });
+
+  // --- block-review #2: EVERY crew member must be ratable ---------------
+  group('Completed crew job', () {
+    testWidgets('shows a rate prompt for BOTH hired workers', (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(await _pumpCrew(_CrewRatingStubClient()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rate Ali'), findsOneWidget);
+      expect(find.text('Rate Bek'), findsOneWidget);
+      expect(find.text('Rate the worker'), findsNWidgets(2));
+    });
+
+    testWidgets('an already-rated crew member drops out, the other stays',
+        (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(
+          await _pumpCrew(_CrewRatingStubClient(ratedSubjects: const {50})));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rate Ali'), findsNothing);
+      expect(find.text('Rate Bek'), findsOneWidget);
+    });
+
+    testWidgets('rating the SECOND worker submits with that worker\'s user id',
+        (tester) async {
+      _tallViewport(tester);
+      final client = _CrewRatingStubClient();
+      await tester.pumpWidget(await _pumpCrew(client));
+      await tester.pumpAndSettle();
+
+      // Tap the CTA inside Bek's card specifically (user id 60).
+      await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('rate-worker-60')),
+        matching: find.text('Rate the worker'),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rate Bek'), findsWidgets);
+      final stars = find.byIcon(Icons.star_outline_rounded);
+      await tester.tap(stars.last);
+      await tester.pump();
+      await tester.tap(find.text('Submit rating'));
+      await tester.pumpAndSettle();
+
+      expect(client.postCalls, 1);
+      expect(client.lastPostBody?['subject'], 60,
+          reason: 'worker B must be rated as B, not as the legacy job.worker');
+      // Ali is still unrated, so his prompt survives.
+      expect(find.text('Rate Ali'), findsOneWidget);
+      expect(find.text('Rate Bek'), findsNothing);
+    });
   });
 }
