@@ -272,6 +272,37 @@ class PerWorkerCompletionTests(MultiWorkerBase):
         self.assertEqual(a.jobs_completed, 1)
         self.assertEqual(b.jobs_completed, 1)
 
+    def test_underfilled_job_does_not_complete_and_slot_stays_fillable(self):
+        # Regression (GJ1 review): a 2-worker job with only 1 attached (still
+        # POSTED) must NOT complete when that lone worker finishes — else the
+        # empty slot is locked forever (attach only accepts while POSTED).
+        a = self.make_worker(120000)
+        b = self.make_worker(120000)
+        job = self.post(days=1, workers_needed=2)
+        job = self.accept(job, a)
+        job.refresh_from_db()
+        self.assertEqual(job.status, JobStatus.POSTED)  # 1 of 2 -> still open
+
+        asg_a = job.assignments.get(worker=a)
+        for day in asg_a.days.all():
+            job_services.mark_proof_uploaded(job_day=day)
+            job_services.confirm_day(job_day=day)
+
+        asg_a.refresh_from_db()
+        job.refresh_from_db()
+        self.assertEqual(asg_a.status, JobAssignment.Status.COMPLETED)
+        # The JOB stays POSTED — the empty slot is still fillable.
+        self.assertEqual(job.status, JobStatus.POSTED)
+
+        # Worker B can still be attached and finish -> only now the job completes.
+        job = self.accept(job, b)
+        asg_b = job.assignments.get(worker=b)
+        for day in asg_b.days.all():
+            job_services.mark_proof_uploaded(job_day=day)
+            job_services.confirm_day(job_day=day)
+        job.refresh_from_db()
+        self.assertEqual(job.status, JobStatus.COMPLETED)
+
     def test_days_are_isolated_between_assignments(self):
         a = self.make_worker(120000)
         b = self.make_worker(120000)

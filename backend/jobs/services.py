@@ -416,6 +416,10 @@ def confirm_day(*, job_day, automatic=False) -> JobDay:
 
     job = job_day.job
     assignment = job_day.assignment
+    if assignment is None:
+        # Orphan legacy day (worker deleted → Job.worker NULL → backfill skipped
+        # it). Nothing to capture into; fail cleanly rather than AttributeError.
+        raise JobError("This day is not linked to a worker assignment.")
     # Capture this day's commission from THE DAY'S OWN worker wallet.
     wallet = assignment.worker.user.wallet
     wallet_services.capture_commission(
@@ -462,13 +466,17 @@ def _complete_if_done(assignment: JobAssignment) -> None:
     worker.jobs_completed = (worker.jobs_completed or 0) + 1
     worker.save(update_fields=["jobs_completed"])
 
-    # Complete the JOB only when all non-cancelled assignments are complete.
+    # Complete the JOB only when it is fully staffed (every slot filled) AND
+    # all non-cancelled assignments are complete. Without the headcount gate an
+    # underfilled multi-worker job (e.g. 1 of 2 attached, still POSTED) would
+    # complete the moment the lone worker finishes — permanently locking the
+    # empty slot, since attach_worker only accepts workers while POSTED.
     job = assignment.job
     active = job.assignments.exclude(status=JobAssignment.Status.CANCELLED)
     unfinished = active.exclude(
         status=JobAssignment.Status.COMPLETED
     ).exists()
-    if active.exists() and not unfinished:
+    if active.count() >= job.workers_needed and not unfinished:
         job.status = JobStatus.COMPLETED
         job.completed_at = now
         job.save(update_fields=["status", "completed_at"])
