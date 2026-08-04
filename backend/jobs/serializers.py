@@ -25,7 +25,11 @@ class JobDaySerializer(serializers.ModelSerializer):
     class Meta:
         model = JobDay
         fields = (
-            "id", "day_index", "date", "status", "commission_amount",
+            # `assignment` is what lets a client split a crew job's work_days
+            # into one track per hired worker — a 2-worker × 2-day job returns
+            # four days, and without this id they are indistinguishable.
+            "id", "assignment", "day_index", "date", "status",
+            "commission_amount",
             "captured", "proof_uploaded_at", "auto_confirm_deadline",
             "confirmed_at", "confirmed_automatically", "photos",
         )
