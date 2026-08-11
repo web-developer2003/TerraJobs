@@ -381,8 +381,13 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               ],
 
               // --- cancel --------------------------------------------
+              // Mirrors the API rule (jobs.views.JobViewSet.cancel): the
+              // hirer, or the worker actually attached to this job. Without
+              // the role gate every worker browsing an open job saw the
+              // button and got a 403 on tap.
               if (['posted', 'attached', 'in_progress', 'proof_uploaded']
-                  .contains(job.status)) ...[
+                      .contains(job.status) &&
+                  (isHirer || job.worker?.userId == auth.user!.id)) ...[
                 const SizedBox(height: 12),
                 AppButton.secondary(
                   label: loc.jobDetailCancel,

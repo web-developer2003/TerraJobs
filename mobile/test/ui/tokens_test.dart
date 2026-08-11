@@ -67,13 +67,23 @@ void main() {
   });
 
   test('modes carry the contract palette', () {
-    expect(AppTokens.light.pageBackground, const Color(0xFFEEF2F6));
+    expect(AppTokens.light.pageBackground, const Color(0xFFF3F6FE));
     expect(AppTokens.light.pageGradient, isNull);
-    expect(AppTokens.light.primary, const Color(0xFF2D7FF9));
-    expect(AppTokens.dark.pageBackground, const Color(0xFF0E0B24));
+    expect(AppTokens.light.primary, const Color(0xFF3C5BE2));
+    expect(AppTokens.light.accent, const Color(0xFF6C87F0));
+    expect(AppTokens.dark.pageBackground, const Color(0xFF070B17));
     expect(AppTokens.dark.pageGradient, isA<LinearGradient>());
-    expect(AppTokens.dark.primary, const Color(0xFF7C5CFF));
-    expect(AppTokens.dark.accent, const Color(0xFF4FD1FF));
+    expect(AppTokens.dark.primary, const Color(0xFF3C5BE2));
+    expect(AppTokens.dark.accent, const Color(0xFF7C93FF));
     expect(AppMode.values, hasLength(2));
+  });
+
+  test('accent never collapses into primary', () {
+    // Marks painted in `accent` on top of a `primary` fill (BrandedLoader,
+    // job-status chips) vanish when the two are equal — light mode shipped
+    // exactly that bug before the TerraJobs rebrand.
+    for (final tokens in [AppTokens.light, AppTokens.dark]) {
+      expect(tokens.accent, isNot(tokens.primary));
+    }
   });
 }

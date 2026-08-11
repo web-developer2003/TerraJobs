@@ -63,47 +63,51 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color info;
 
   static const AppTokens light = AppTokens(
-    pageBackground: Color(0xFFEEF2F6),
+    pageBackground: Color(0xFFF3F6FE),
     pageGradient: null,
     surface: Color(0xD9FFFFFF), // white @ 85%
     surfaceStrong: Color(0xEBFFFFFF), // white @ 92%
     surfaceSheet: Color(0xFFFFFFFF), // opaque — modal sheets/dialogs
-    border: Color(0xFFE3E8EF),
-    primary: Color(0xFF2D7FF9),
-    accent: Color(0xFF2D7FF9),
-    textPrimary: Color(0xFF0F1720),
-    textSecondary: Color(0xFF7A8698),
-    textMuted: Color(0xFFA6B0C0),
+    border: Color(0xFFE2E8F7),
+    primary: Color(0xFF3C5BE2), // TerraJobs brand
+    // Deliberately distinct from `primary`: several surfaces paint accent
+    // marks on top of a primary fill, so an identical value renders invisible.
+    accent: Color(0xFF6C87F0),
+    textPrimary: Color(0xFF0A0F1E),
+    textSecondary: Color(0xFF5A6478),
+    textMuted: Color(0xFF98A2B8),
     success: Color(0xFF12B76A),
     warning: Color(0xFFF59E0B),
     danger: Color(0xFFEF4444),
-    info: Color(0xFF3B82F6),
+    info: Color(0xFF3C5BE2),
   );
 
   static const AppTokens dark = AppTokens(
-    pageBackground: Color(0xFF0E0B24),
-    // ≈165° (CSS) sweep: #0E0B24 → #231655 at 55% → #0B0A1C.
+    pageBackground: Color(0xFF070B17),
+    // ≈165° (CSS) sweep: #070B17 → #131C42 at 55% → #060912.
     pageGradient: LinearGradient(
       begin: Alignment(-0.26, -1.0),
       end: Alignment(0.26, 1.0),
       stops: [0.0, 0.55, 1.0],
-      colors: [Color(0xFF0E0B24), Color(0xFF231655), Color(0xFF0B0A1C)],
+      colors: [Color(0xFF070B17), Color(0xFF131C42), Color(0xFF060912)],
     ),
     surface: Color(0x12FFFFFF), // white @ 7%
     surfaceStrong: Color(0x1FFFFFFF), // white @ 12%
-    // Opaque lifted midnight-purple — modal sheets/dialogs. Roughly
-    // surfaceStrong composited over pageBackground, nudged toward the aurora.
-    surfaceSheet: Color(0xFF1D1839),
+    // Opaque lifted navy — modal sheets/dialogs. Roughly surfaceStrong
+    // composited over pageBackground, nudged toward the brand.
+    surfaceSheet: Color(0xFF0D1430),
     border: Color(0x24FFFFFF), // white @ 14%
-    primary: Color(0xFF7C5CFF),
-    accent: Color(0xFF4FD1FF),
-    textPrimary: Color(0xFFF4F2FF),
-    textSecondary: Color(0xB8F4F2FF), // @ 72%
-    textMuted: Color(0x73F4F2FF), // @ 45%
+    // The brand blue stays the fill color in both modes; `accent` lightens
+    // on dark so marks and text keep WCAG AA contrast against it.
+    primary: Color(0xFF3C5BE2),
+    accent: Color(0xFF7C93FF),
+    textPrimary: Color(0xFFF2F5FF),
+    textSecondary: Color(0xB8F2F5FF), // @ 72%
+    textMuted: Color(0x73F2F5FF), // @ 45%
     success: Color(0xFF34D399),
     warning: Color(0xFFFBBF24),
     danger: Color(0xFFF87171),
-    info: Color(0xFF60A5FA),
+    info: Color(0xFF7C93FF),
   );
 
   /// One shared status→color map for job statuses. Replaces the divergent
