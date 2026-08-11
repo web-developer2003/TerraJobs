@@ -62,52 +62,49 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color danger;
   final Color info;
 
+  // Palette aligned with the TerraJobs website (globals.css): brand #3C5BE2 on
+  // a soft blue-tinted light surface.
   static const AppTokens light = AppTokens(
-    pageBackground: Color(0xFFF3F6FE),
+    pageBackground: Color(0xFFF3F6FE), // website --surface
     pageGradient: null,
-    surface: Color(0xD9FFFFFF), // white @ 85%
+    surface: Color(0xD9FFFFFF), // white @ 85% glass card
     surfaceStrong: Color(0xEBFFFFFF), // white @ 92%
     surfaceSheet: Color(0xFFFFFFFF), // opaque — modal sheets/dialogs
-    border: Color(0xFFE2E8F7),
-    primary: Color(0xFF3C5BE2), // TerraJobs brand
-    // Deliberately distinct from `primary`: several surfaces paint accent
-    // marks on top of a primary fill, so an identical value renders invisible.
-    accent: Color(0xFF6C87F0),
-    textPrimary: Color(0xFF0A0F1E),
-    textSecondary: Color(0xFF5A6478),
-    textMuted: Color(0xFF98A2B8),
+    border: Color(0xFFE2E8F7), // website --border
+    primary: Color(0xFF3C5BE2), // website --brand
+    accent: Color(0xFF3C5BE2),
+    textPrimary: Color(0xFF0A0F1E), // website --foreground
+    textSecondary: Color(0xFF5A6478), // website --muted
+    textMuted: Color(0xFF8B95AD),
     success: Color(0xFF12B76A),
     warning: Color(0xFFF59E0B),
     danger: Color(0xFFEF4444),
-    info: Color(0xFF3C5BE2),
+    info: Color(0xFF3B82F6),
   );
 
+  // Website dark mode: navy-tinted (not pure black), brand-blue accents.
   static const AppTokens dark = AppTokens(
-    pageBackground: Color(0xFF070B17),
-    // ≈165° (CSS) sweep: #070B17 → #131C42 at 55% → #060912.
+    pageBackground: Color(0xFF070B17), // website dark --background
+    // Subtle navy sweep through the website's dark surface tones for depth.
     pageGradient: LinearGradient(
       begin: Alignment(-0.26, -1.0),
       end: Alignment(0.26, 1.0),
       stops: [0.0, 0.55, 1.0],
-      colors: [Color(0xFF070B17), Color(0xFF131C42), Color(0xFF060912)],
+      colors: [Color(0xFF070B17), Color(0xFF131C42), Color(0xFF05070E)],
     ),
     surface: Color(0x12FFFFFF), // white @ 7%
     surfaceStrong: Color(0x1FFFFFFF), // white @ 12%
-    // Opaque lifted navy — modal sheets/dialogs. Roughly surfaceStrong
-    // composited over pageBackground, nudged toward the brand.
-    surfaceSheet: Color(0xFF0D1430),
-    border: Color(0x24FFFFFF), // white @ 14%
-    // The brand blue stays the fill color in both modes; `accent` lightens
-    // on dark so marks and text keep WCAG AA contrast against it.
-    primary: Color(0xFF3C5BE2),
-    accent: Color(0xFF7C93FF),
-    textPrimary: Color(0xFFF2F5FF),
-    textSecondary: Color(0xB8F2F5FF), // @ 72%
-    textMuted: Color(0x73F2F5FF), // @ 45%
+    surfaceSheet: Color(0xFF131C42), // website dark --surface-2 (opaque modal)
+    border: Color(0x2E97A2C4), // website dark --border rgba(151,162,196,.18)
+    primary: Color(0xFF5B77F0), // website dark --brand-strong
+    accent: Color(0xFF7C93FF), // website dark --brand-text
+    textPrimary: Color(0xFFF2F5FF), // website dark --foreground
+    textSecondary: Color(0xFF97A2C4), // website dark --muted
+    textMuted: Color(0x8F97A2C4),
     success: Color(0xFF34D399),
     warning: Color(0xFFFBBF24),
     danger: Color(0xFFF87171),
-    info: Color(0xFF7C93FF),
+    info: Color(0xFF60A5FA),
   );
 
   /// One shared status→color map for job statuses. Replaces the divergent

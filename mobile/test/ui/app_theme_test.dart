@@ -19,7 +19,7 @@ void main() {
     expect(tokens.primary, const Color(0xFF3C5BE2));
     // The brand blue is shared across modes, so `accent` is what pins the
     // resolved token set to the light palette.
-    expect(tokens.accent, const Color(0xFF6C87F0));
+    expect(tokens.accent, const Color(0xFF3C5BE2));
     expect(tokens.pageGradient, isNull);
     expect(brightness, Brightness.light);
   });
@@ -35,7 +35,7 @@ void main() {
         return const SizedBox.shrink();
       }),
     ));
-    expect(tokens.primary, const Color(0xFF3C5BE2));
+    expect(tokens.primary, const Color(0xFF5B77F0));
     expect(tokens.accent, const Color(0xFF7C93FF));
     expect(tokens.pageGradient, isNotNull);
     expect(brightness, Brightness.dark);

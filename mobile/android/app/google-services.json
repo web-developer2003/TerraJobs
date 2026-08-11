@@ -1,13 +1,32 @@
 {
   "project_info": {
     "project_number": "1006351269016",
-    "project_id": "terrajobs-6d1e9",
-    "storage_bucket": "terrajobs-6d1e9.firebasestorage.app"
+    "project_id": "handsman-6d1e9",
+    "storage_bucket": "handsman-6d1e9.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
         "mobilesdk_app_id": "1:1006351269016:android:675460ae92ffb8b7f564ed",
+        "android_client_info": {
+          "package_name": "uz.handsman.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtl-1mqTFCx12fiQbu25LB73KKY2bKtmg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1006351269016:android:3160499c08506962f564ed",
         "android_client_info": {
           "package_name": "uz.terrajobs.app"
         }

@@ -73,8 +73,16 @@ void main() {
     await tester.pumpWidget(_wrap(auth));
     await tester.pump(const Duration(milliseconds: 500)); // entrance anim
 
-    // Logo mark — BrandedLoader is present
-    expect(find.byType(BrandedLoader), findsOneWidget);
+    // Logo mark — a static asset, deliberately not the pulsing BrandedLoader,
+    // which on a login hero reads as a perpetual loading state.
+    expect(
+      find.byWidgetPredicate((w) =>
+          w is Image &&
+          w.image is AssetImage &&
+          (w.image as AssetImage).assetName == 'assets/brand/logo_mark.png'),
+      findsOneWidget,
+    );
+    expect(find.byType(BrandedLoader), findsNothing);
 
     // Phone field: label contains phone-related text
     expect(find.widgetWithText(AppTextField, 'Phone'), findsOneWidget);
