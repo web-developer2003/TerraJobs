@@ -632,8 +632,8 @@ class AppLocalizationsUz extends AppLocalizations {
   }
 
   @override
-  String jobDetailCommissionHeld(String amount) {
-    return 'Ushlab turilgan komissiya: $amount';
+  String jobDetailCommissionTotal(String amount) {
+    return 'Ish komissiyasi: $amount';
   }
 
   @override

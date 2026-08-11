@@ -68,7 +68,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final isWorker = user.isWorker;
     final notifications = context.watch<NotificationsProvider>();
     final chatUnread = context.watch<ChatUnreadProvider>().unread;
-    final offersCount = isWorker ? context.watch<JobsProvider>().offersCount : 0;
+    final offersCount =
+        isWorker ? context.watch<JobsProvider>().offersCount : 0;
 
     // Chat-tab icon with an unread count badge (Task C16).
     Widget chatIcon(IconData icon) => Badge.count(
@@ -87,17 +88,19 @@ class _HomeScreenState extends State<HomeScreen> {
     // ── Tab pages ────────────────────────────────────────────────────────
     final pages = <Widget>[
       if (isWorker) ...[
-        const _FeedTab(),          // 0 – Ish topish
-        const _OffersTab(),        // 1 – Takliflar (incoming offers)
-        _WorkerActiveTab(onGoToFeed: () => setState(() => _index = 0)),  // 2 – Faol (worker's own active job)
-        const InboxScreen(),       // 3 – Chat
-        const WalletScreen(),      // 4 – Hamyon
-        const ProfileScreen(),     // 5 – Profil
+        const _FeedTab(), // 0 – Ish topish
+        const _OffersTab(), // 1 – Takliflar (incoming offers)
+        _WorkerActiveTab(
+            onGoToFeed: () => setState(
+                () => _index = 0)), // 2 – Faol (worker's own active job)
+        const InboxScreen(), // 3 – Chat
+        const WalletScreen(), // 4 – Hamyon
+        const ProfileScreen(), // 5 – Profil
       ] else ...[
-        const _PostedJobsTab(),    // 0 – E'lonlarim (posted + offer-pending)
-        const _HirerActiveTab(),   // 1 – Faol (attached/in-progress/proof_uploaded)
-        const InboxScreen(),       // 2 – Chat
-        const ProfileScreen(),     // 3 – Profil
+        const _PostedJobsTab(), // 0 – E'lonlarim (posted + offer-pending)
+        const _HirerActiveTab(), // 1 – Faol (attached/in-progress/proof_uploaded)
+        const InboxScreen(), // 2 – Chat
+        const ProfileScreen(), // 3 – Profil
       ],
     ];
 
@@ -164,7 +167,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: Column(
         children: [
-          if (notifications.pushPermissionDenied && !notifications.hintDismissed)
+          if (notifications.pushPermissionDenied &&
+              !notifications.hintDismissed)
             PermissionHintBanner(
               title: t.notificationsPermissionDeniedTitle,
               body: t.notificationsPermissionDeniedBody,
@@ -179,8 +183,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ? FloatingActionButton.extended(
               onPressed: () async {
                 final jobs = context.read<JobsProvider>();
-                await Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const PostJobScreen()));
+                await Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const PostJobScreen()));
                 if (mounted) jobs.loadMyJobs('hirer');
               },
               icon: const Icon(Icons.add),
@@ -797,9 +801,7 @@ class _MyJobsTabBody extends StatelessWidget {
     }
     if (error != null && myJobs.isEmpty) {
       return _ErrorBody(
-          message: error!,
-          onRetry: onRetry,
-          retryLabel: t.myJobsErrorAction);
+          message: error!, onRetry: onRetry, retryLabel: t.myJobsErrorAction);
     }
     if (myJobs.isEmpty) {
       return EmptyState(
@@ -818,7 +820,11 @@ class _MyJobsTabBody extends StatelessWidget {
         index: i,
         entered: entered,
         child: JobCard(
-            job: myJobs[i], onTap: () => _open(ctx, myJobs[i].id)),
+          job: myJobs[i],
+          onTap: () => _open(ctx, myJobs[i].id),
+          // Always the hirer's own postings.
+          showApplicants: true,
+        ),
       ),
     );
   }
@@ -880,9 +886,7 @@ class _ActiveTabBody extends StatelessWidget {
     }
     if (error != null && activeJobs.isEmpty) {
       return _ErrorBody(
-          message: error!,
-          onRetry: onRetry,
-          retryLabel: t.activeErrorAction);
+          message: error!, onRetry: onRetry, retryLabel: t.activeErrorAction);
     }
     if (activeJobs.isEmpty) {
       return EmptyState(
@@ -900,8 +904,10 @@ class _ActiveTabBody extends StatelessWidget {
         index: i,
         entered: entered,
         child: JobCard(
-            job: activeJobs[i],
-            onTap: () => _open(ctx, activeJobs[i].id)),
+          job: activeJobs[i],
+          onTap: () => _open(ctx, activeJobs[i].id),
+          showApplicants: isHirer,
+        ),
       ),
     );
   }
@@ -933,8 +939,8 @@ Widget ActiveTabBodyForTest({
 // ── Shared helpers ───────────────────────────────────────────────────────────
 
 void _open(BuildContext context, int jobId) {
-  Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: jobId)));
+  Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: jobId)));
 }
 
 /// First-page staggered entrance: transform+opacity only (spec §2.4).
@@ -1007,9 +1013,7 @@ class _StaggeredItemState extends State<_StaggeredItem>
 
 class _ErrorBody extends StatelessWidget {
   const _ErrorBody(
-      {required this.message,
-      required this.retryLabel,
-      this.onRetry});
+      {required this.message, required this.retryLabel, this.onRetry});
   final String message;
   final String retryLabel;
   final VoidCallback? onRetry;
