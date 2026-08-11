@@ -43,6 +43,7 @@ void main() {
         onUpload: (_) {},
         onMarkDone: (_) {},
         onConfirm: (_) {},
+        proofRequired: false,
       )));
       // Single pump only — Image.network won't resolve in the test
       // environment; we assert widget presence, not pixels, and avoid
@@ -70,6 +71,7 @@ void main() {
         onUpload: (_) {},
         onMarkDone: (_) {},
         onConfirm: (_) {},
+        proofRequired: false,
       )));
       await tester.pump();
       expect(find.byType(NetworkImageBox), findsNothing);
@@ -96,6 +98,7 @@ void main() {
         onUpload: (_) {},
         onMarkDone: (_) {},
         onConfirm: (_) {},
+        proofRequired: false,
       )));
       await tester.pump();
       expect(find.byType(NetworkImageBox), findsOneWidget);

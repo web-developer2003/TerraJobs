@@ -230,7 +230,13 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               ],
 
               // --- worker: apply -------------------------------------
-              if (isWorker && job.isPosted) ...[
+              // Once an application exists the waiting card below carries the
+              // state, so keep the button out of the way. Re-applying is
+              // idempotent server-side (services.apply_to_job get_or_creates),
+              // but offering the action again reads as "it did not work".
+              if (isWorker &&
+                  job.isPosted &&
+                  job.myApplicationStatus == null) ...[
                 AppButton.primary(
                   label: loc.jobDetailApply,
                   icon: Icons.send,
@@ -376,6 +382,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                       'day-done-${d.id}', () async => jobs.markDayDone(d.id)),
                   onConfirm: (d) => _runAction(
                       'day-confirm-${d.id}', () async => jobs.confirmDay(d.id)),
+                  proofRequired: context.watch<ConfigProvider>().proofRequired,
                 ),
                 const SizedBox(height: 12),
               ],

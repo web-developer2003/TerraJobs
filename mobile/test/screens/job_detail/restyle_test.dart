@@ -285,6 +285,7 @@ void main() {
         onUpload: (_) {},
         onMarkDone: (_) {},
         onConfirm: (_) {},
+        proofRequired: false,
       )));
       await tester.pump();
       expect(find.byType(AnimatedSwitcher), findsWidgets);
