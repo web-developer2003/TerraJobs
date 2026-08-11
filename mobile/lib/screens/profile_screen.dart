@@ -55,8 +55,13 @@ class ProfileScreen extends StatelessWidget {
             child: GlassCard(
               blur: true,
               padding: const EdgeInsets.all(24),
+              // A bare Column hugs its widest child, which left the card
+              // narrower than every row beneath it. The infinite-width sizer
+              // pins the card to the full row width; the Column keeps its
+              // default centre alignment so the contents stay centred.
               child: Column(
                 children: [
+                  const SizedBox(width: double.infinity),
                   const _ProfileAvatar(radius: 40),
                   const SizedBox(height: 12),
                   Text(
