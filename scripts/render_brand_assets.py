@@ -8,45 +8,83 @@ Outputs (overwritten on each run):
     mobile/assets/brand/app_icon.png     1024x1024 launcher icon
     mobile/assets/brand/splash_logo.png   512x512 native-splash mark
 
-Mark: indigo (#231655) rounded square with a cyan(#4FD1FF)->violet(#7C5CFF)
-gradient "H" monogram. The icon sits on a solid deep-indigo backdrop
-(#0E0B24) because iOS launcher icons must not contain alpha; the splash
-logo keeps transparent corners (the splash background color is supplied
-by flutter_native_splash per mode).
+Mark: a brand-blue (#3C5BE2) rounded square carrying the white "Tj"
+monogram. The icon sits on a solid navy backdrop (#070B17) because iOS
+launcher icons must not contain alpha; the splash logo keeps transparent
+corners (the splash background color is supplied by flutter_native_splash
+per mode).
+
+The monogram geometry mirrors the web mark's 64-unit viewBox
+(terrajobs-website components/ui/Logo.tsx) so both stay in sync.
 """
+import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 OUT_DIR = Path(__file__).resolve().parents[1] / "mobile" / "assets" / "brand"
 
-DEEP = (14, 11, 36)       # #0E0B24 — dark page background (icon backdrop)
-INDIGO = (35, 22, 85)     # #231655 — rounded-square fill
-CYAN = (79, 209, 255)     # #4FD1FF — gradient start
-VIOLET = (124, 92, 255)   # #7C5CFF — gradient end
+NAVY = (7, 11, 23)        # #070B17 — dark page background (icon backdrop)
+BRAND = (60, 91, 226)     # #3C5BE2 — rounded-square fill
+WHITE = (255, 255, 255)   # monogram
+
+# Supersampling factor: the arc and round caps are drawn at 4x and then
+# downscaled, which is what keeps the curves clean at icon sizes.
+SS = 4
 
 
-def horizontal_gradient(size: int, left: tuple, right: tuple) -> Image.Image:
-    """Left-to-right RGBA gradient square."""
-    mask = Image.linear_gradient("L").rotate(90).resize((size, size))
-    a = Image.new("RGBA", (size, size), left + (255,))
-    b = Image.new("RGBA", (size, size), right + (255,))
-    return Image.composite(b, a, mask)
+def _stroke(d: ImageDraw.ImageDraw, points, w) -> None:
+    """Polyline with round caps and joins.
+
+    ImageDraw has no stroke-cap/join control and its thick `arc` renders as
+    visible stair-steps, so every stroke — straight or curved — is drawn as
+    a segment list with a disc stamped at each vertex.
+    """
+    r = w / 2
+    d.line([c for p in points for c in p], fill=255, width=int(round(w)))
+    for x, y in points:
+        d.ellipse([x - r, y - r, x + r, y + r], fill=255)
 
 
-def h_monogram_mask(size: int) -> Image.Image:
-    """Greyscale mask of a stylized H: two uprights + crossbar, round caps."""
-    m = Image.new("L", (size, size), 0)
+def _arc_points(cx, cy, r, start_deg, end_deg, steps=64):
+    """Sample an arc into points; angles are clockwise from 3 o'clock."""
+    span = end_deg - start_deg
+    return [
+        (
+            cx + r * math.cos(math.radians(start_deg + span * i / steps)),
+            cy + r * math.sin(math.radians(start_deg + span * i / steps)),
+        )
+        for i in range(steps + 1)
+    ]
+
+
+def tj_monogram_mask(size: int) -> Image.Image:
+    """Greyscale mask of the Tj monogram, antialiased via supersampling."""
+    n = size * SS
+    m = Image.new("L", (n, n), 0)
     d = ImageDraw.Draw(m)
-    stroke = size * 0.14
-    r = stroke / 2
-    top, bottom = size * 0.26, size * 0.74
-    left, right = size * 0.30, size * 0.70
-    mid = size * 0.50
-    d.rounded_rectangle([left - r, top, left + r, bottom], radius=r, fill=255)
-    d.rounded_rectangle([right - r, top, right + r, bottom], radius=r, fill=255)
-    d.rounded_rectangle([left - r, mid - r, right + r, mid + r], radius=r, fill=255)
-    return m
+    u = n / 64  # one unit of the 64-wide reference viewBox
+    w = 11 * u  # stroke width
+
+    # T: bar, then stem.
+    _stroke(d, [(12 * u, 17.5 * u), (38 * u, 17.5 * u)], w)
+    _stroke(d, [(21.5 * u, 17.5 * u), (21.5 * u, 34 * u)], w)
+
+    # j: descender → quarter-turn arc → short tail, drawn as one polyline
+    # so the joins stay seamless.
+    r = 14 * u  # arc radius, centred at (33u, 37u)
+    hook = [(47 * u, 29 * u)]
+    hook += _arc_points(33 * u, 37 * u, r, 0, 90)
+    hook += [(29 * u, 51 * u)]
+    _stroke(d, hook, w)
+
+    # j: the dot.
+    dot = 5.6 * u
+    d.ellipse(
+        [47 * u - dot, 16 * u - dot, 47 * u + dot, 16 * u + dot], fill=255
+    )
+
+    return m.resize((size, size), Image.LANCZOS)
 
 
 def render(size: int, corner_ratio: float, filename: str, backdrop=None) -> None:
@@ -56,14 +94,18 @@ def render(size: int, corner_ratio: float, filename: str, backdrop=None) -> None
     d.rounded_rectangle(
         [0, 0, size - 1, size - 1],
         radius=int(size * corner_ratio),
-        fill=INDIGO + (255,),
+        fill=BRAND + (255,),
     )
-    img.paste(horizontal_gradient(size, CYAN, VIOLET), (0, 0), h_monogram_mask(size))
+    img.paste(
+        Image.new("RGBA", (size, size), WHITE + (255,)),
+        (0, 0),
+        tj_monogram_mask(size),
+    )
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     img.save(OUT_DIR / filename)
     print(f"wrote {OUT_DIR / filename} ({size}x{size})")
 
 
 if __name__ == "__main__":
-    render(1024, 0.22, "app_icon.png", backdrop=DEEP)  # no alpha for iOS
+    render(1024, 0.22, "app_icon.png", backdrop=NAVY)  # no alpha for iOS
     render(512, 0.24, "splash_logo.png")               # transparent corners

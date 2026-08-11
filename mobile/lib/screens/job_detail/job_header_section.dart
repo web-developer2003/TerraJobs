@@ -105,7 +105,7 @@ class JobHeaderSection extends StatelessWidget {
                   context,
                   t,
                   Icons.account_balance_wallet_outlined,
-                  loc.jobDetailCommissionHeld(
+                  loc.jobDetailCommissionTotal(
                       formatSom(job.commissionTotal!, lang))),
           ],
         ),

@@ -55,8 +55,13 @@ class ProfileScreen extends StatelessWidget {
             child: GlassCard(
               blur: true,
               padding: const EdgeInsets.all(24),
+              // A bare Column hugs its widest child, which left the card
+              // narrower than every row beneath it. The infinite-width sizer
+              // pins the card to the full row width; the Column keeps its
+              // default centre alignment so the contents stay centred.
               child: Column(
                 children: [
+                  const SizedBox(width: double.infinity),
                   const _ProfileAvatar(radius: 40),
                   const SizedBox(height: 12),
                   Text(
@@ -71,13 +76,13 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   // Role badge
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 5),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                     decoration: BoxDecoration(
                       color: tok.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(999),
-                      border:
-                          Border.all(color: tok.primary.withValues(alpha: 0.25)),
+                      border: Border.all(
+                          color: tok.primary.withValues(alpha: 0.25)),
                     ),
                     child: Text(
                       user.isWorker ? t.profileWorker : t.profileHirer,
@@ -102,91 +107,104 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
 
+          // The header above is pinned, so rows used to cut off hard against
+          // its bottom edge mid-scroll. Fading the first few pixels lets them
+          // dissolve under the card instead.
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              children: [
-                // ── Edit name (both roles) ────────────────────────────────
-                _ProfileTile(
-                  icon: Icons.badge_outlined,
-                  title: t.profileEditName,
-                  trailingIcon: Icons.edit_outlined,
-                  onTap: () => _showEditName(context, user, t),
-                ),
-                const SizedBox(height: 8),
-
-                // ── Change phone number (Phase F #7) ──────────────────────
-                _ProfileTile(
-                  icon: Icons.phone_iphone_outlined,
-                  title: t.profileChangePhone,
-                  subtitle: user.phone,
-                  trailingIcon: Icons.chevron_right_rounded,
-                  onTap: () => showDialog(
-                    context: context,
-                    builder: (_) => ChangePhoneDialog(t: t),
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // ── Change password (Phase F #7) ──────────────────────────
-                _ProfileTile(
-                  icon: Icons.lock_outline,
-                  title: t.profileChangePassword,
-                  trailingIcon: Icons.chevron_right_rounded,
-                  onTap: () => showDialog(
-                    context: context,
-                    builder: (_) => ChangePasswordDialog(t: t),
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // ── Worker stats ──────────────────────────────────────────
-                if (w != null) ...[
+            child: ShaderMask(
+              shaderCallback: (bounds) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.transparent, Colors.black],
+                stops: [0.0, 0.035],
+              ).createShader(bounds),
+              blendMode: BlendMode.dstIn,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                children: [
+                  // ── Edit name (both roles) ────────────────────────────────
                   _ProfileTile(
-                    icon: Icons.payments_outlined,
-                    title: t.profileDailyRate,
-                    trailing: formatSom(w.dailyRate, lang),
+                    icon: Icons.badge_outlined,
+                    title: t.profileEditName,
                     trailingIcon: Icons.edit_outlined,
-                    onTap: () => _showEditRate(context, w.dailyRate, t, lang),
+                    onTap: () => _showEditName(context, user, t),
                   ),
                   const SizedBox(height: 8),
+
+                  // ── Change phone number (Phase F #7) ──────────────────────
                   _ProfileTile(
-                    icon: Icons.star_rounded,
-                    iconColor: tok.warning,
-                    title: t.profileRating,
-                    trailing:
-                        '${w.ratingAvg.toStringAsFixed(1)} · ${w.jobsCompleted} ${t.profileJobsCompleted}',
+                    icon: Icons.phone_iphone_outlined,
+                    title: t.profileChangePhone,
+                    subtitle: user.phone,
+                    trailingIcon: Icons.chevron_right_rounded,
+                    onTap: () => showDialog(
+                      context: context,
+                      builder: (_) => ChangePhoneDialog(t: t),
+                    ),
                   ),
                   const SizedBox(height: 8),
-                ],
 
-                // ── Settings shortcut ─────────────────────────────────────
-                _ProfileTile(
-                  icon: Icons.settings_outlined,
-                  title: t.profileSettings,
-                  subtitle: t.profileSettingsSubtitle,
-                  trailingIcon: Icons.chevron_right_rounded,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const SettingsScreen(),
-                  )),
-                ),
-
-                const SizedBox(height: 24),
-
-                // ── Log out ────────────────────────────────────────────────
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                    foregroundColor: tok.danger,
-                    side: BorderSide(color: tok.danger.withValues(alpha: 0.4)),
-                    shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(14))),
+                  // ── Change password (Phase F #7) ──────────────────────────
+                  _ProfileTile(
+                    icon: Icons.lock_outline,
+                    title: t.profileChangePassword,
+                    trailingIcon: Icons.chevron_right_rounded,
+                    onTap: () => showDialog(
+                      context: context,
+                      builder: (_) => ChangePasswordDialog(t: t),
+                    ),
                   ),
-                  onPressed: () => _logOut(context, t),
-                  icon: const Icon(Icons.logout_rounded),
-                  label: Text(t.profileLogOut),
-                ),
-              ],
+                  const SizedBox(height: 8),
+
+                  // ── Worker stats ──────────────────────────────────────────
+                  if (w != null) ...[
+                    _ProfileTile(
+                      icon: Icons.payments_outlined,
+                      title: t.profileDailyRate,
+                      trailing: formatSom(w.dailyRate, lang),
+                      trailingIcon: Icons.edit_outlined,
+                      onTap: () => _showEditRate(context, w.dailyRate, t, lang),
+                    ),
+                    const SizedBox(height: 8),
+                    _ProfileTile(
+                      icon: Icons.star_rounded,
+                      iconColor: tok.warning,
+                      title: t.profileRating,
+                      trailing:
+                          '${w.ratingAvg.toStringAsFixed(1)} · ${w.jobsCompleted} ${t.profileJobsCompleted}',
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+
+                  // ── Settings shortcut ─────────────────────────────────────
+                  _ProfileTile(
+                    icon: Icons.settings_outlined,
+                    title: t.profileSettings,
+                    subtitle: t.profileSettingsSubtitle,
+                    trailingIcon: Icons.chevron_right_rounded,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const SettingsScreen(),
+                    )),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // ── Log out ────────────────────────────────────────────────
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      foregroundColor: tok.danger,
+                      side:
+                          BorderSide(color: tok.danger.withValues(alpha: 0.4)),
+                      shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(14))),
+                    ),
+                    onPressed: () => _logOut(context, t),
+                    icon: const Icon(Icons.logout_rounded),
+                    label: Text(t.profileLogOut),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -692,8 +710,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
               controller: _confirm,
               label: t.confirmPassword,
               obscure: true,
-              validator: (v) =>
-                  v == _next.text ? null : t.passwordMismatch,
+              validator: (v) => v == _next.text ? null : t.passwordMismatch,
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),

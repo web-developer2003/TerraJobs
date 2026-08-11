@@ -1223,11 +1223,11 @@ abstract class AppLocalizations {
   /// **'{amount} / day (paid in cash)'**
   String jobDetailPayPerDay(String amount);
 
-  /// Header info row: commission reserved.
+  /// Header info row: total commission for the whole job (not the amount currently reserved).
   ///
   /// In en, this message translates to:
-  /// **'Commission held: {amount}'**
-  String jobDetailCommissionHeld(String amount);
+  /// **'Job commission: {amount}'**
+  String jobDetailCommissionTotal(String amount);
 
   /// No description provided for @jobDetailErrorTitle.
   ///

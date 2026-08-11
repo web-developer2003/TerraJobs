@@ -7,9 +7,19 @@ import '../ui/tokens.dart';
 import '../core/format.dart';
 
 class JobCard extends StatelessWidget {
-  const JobCard({super.key, required this.job, required this.onTap});
+  const JobCard({
+    super.key,
+    required this.job,
+    required this.onTap,
+    this.showApplicants = false,
+  });
   final Job job;
   final VoidCallback onTap;
+
+  /// Whether to surface the applicant count. This card renders in lists for
+  /// both roles, and the count only means something to the hirer who owns
+  /// the posting — a worker seeing "1 applicant" on their own job is noise.
+  final bool showApplicants;
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +133,8 @@ class JobCard extends StatelessWidget {
                           size: 14, color: t.textMuted),
                       const SizedBox(width: 4),
                       Text(
-                        loc.jobBudgetLabel(formatSom(job.estimatedBudget!, lang)),
+                        loc.jobBudgetLabel(
+                            formatSom(job.estimatedBudget!, lang)),
                         style: TextStyle(
                           fontFamily: 'Manrope',
                           fontSize: 12,
@@ -139,14 +150,14 @@ class JobCard extends StatelessWidget {
                 if (job.category != null) ...[
                   const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: t.primary.withValues(alpha: 0.10),
                       borderRadius:
                           const BorderRadius.all(Radius.circular(999)),
-                      border: Border.all(
-                          color: t.primary.withValues(alpha: 0.22)),
+                      border:
+                          Border.all(color: t.primary.withValues(alpha: 0.22)),
                     ),
                     child: Text(
                       job.category!.name,
@@ -161,7 +172,7 @@ class JobCard extends StatelessWidget {
                   ),
                 ],
                 // Applicant count — hirer-facing info, only when > 0
-                if (job.applicationsCount > 0) ...[
+                if (showApplicants && job.applicationsCount > 0) ...[
                   const SizedBox(height: 6),
                   Text(
                     loc.jobCardApplicants(job.applicationsCount),
