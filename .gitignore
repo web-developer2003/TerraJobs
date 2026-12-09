@@ -66,3 +66,6 @@ screenshots/
 # Firebase service-account key (secret — never commit)
 backend/secrets/*.json
 secrets/*.json
+
+# Usability-test raw data (consent forms, notes, answers): personal data, never committed
+docs/usability-test/data/
