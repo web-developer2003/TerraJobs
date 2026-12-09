@@ -54,7 +54,9 @@ flutter build apk --release --split-per-abi --android-skip-build-dependency-vali
 
 `--android-skip-build-dependency-validation` is needed because the project pins Android Gradle
 Plugin 9.0.1 and Flutter 3.50.1 asks for 9.1.1 or later. The Gradle wrapper was also raised
-from 9.1.0 to 9.3.1 for this build only. Neither change is committed.
+from 9.1.0 to 9.3.1 for this build only, and `flutter pub get` re-resolved `pubspec.lock`
+(23 lines added, 15 removed). None of these three changes is committed, so the exact package versions in
+the APK are not recorded in the repository.
 
 ## 4. Before the session (researcher)
 
