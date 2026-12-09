@@ -423,9 +423,9 @@
     "description": "Header info row: daily rate.",
     "placeholders": {"amount": {"type": "String"}}
   },
-  "jobDetailCommissionHeld": "Commission held: {amount}",
-  "@jobDetailCommissionHeld": {
-    "description": "Header info row: commission reserved.",
+  "jobDetailCommissionTotal": "Job commission: {amount}",
+  "@jobDetailCommissionTotal": {
+    "description": "Header info row: total commission for the whole job (not the amount currently reserved).",
     "placeholders": {"amount": {"type": "String"}}
   },
   "jobDetailErrorTitle": "Could not load this job.",

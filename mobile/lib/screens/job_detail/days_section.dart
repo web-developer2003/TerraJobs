@@ -18,6 +18,7 @@ class DaysSection extends StatelessWidget {
     required this.onUpload,
     required this.onMarkDone,
     required this.onConfirm,
+    required this.proofRequired,
     this.isDayBusy,
     this.title,
   });
@@ -30,6 +31,11 @@ class DaysSection extends StatelessWidget {
   final bool isWorker;
   final bool isHirer;
   final bool busy;
+
+  /// Mirrors `GET /api/config/ -> proof_required`. When set, the API refuses
+  /// mark-done until the day has a proof photo, so offering the action first
+  /// just produces a failed request.
+  final bool proofRequired;
   final void Function(JobDay day) onUpload;
   final void Function(JobDay day) onMarkDone;
   final void Function(JobDay day) onConfirm;
@@ -60,6 +66,7 @@ class DaysSection extends StatelessWidget {
               onUpload: () => onUpload(d),
               onMarkDone: () => onMarkDone(d),
               onConfirm: () => onConfirm(d),
+              proofRequired: proofRequired,
             )),
       ],
     );
@@ -75,6 +82,7 @@ class _DayTile extends StatelessWidget {
     required this.onUpload,
     required this.onMarkDone,
     required this.onConfirm,
+    required this.proofRequired,
   });
   final JobDay day;
   final bool isWorker;
@@ -83,6 +91,7 @@ class _DayTile extends StatelessWidget {
   final VoidCallback onUpload;
   final VoidCallback onMarkDone;
   final VoidCallback onConfirm;
+  final bool proofRequired;
 
   @override
   Widget build(BuildContext context) {
@@ -97,13 +106,20 @@ class _DayTile extends StatelessWidget {
         tooltip: loc.jobDetailDaySubmit,
         onSelected: (v) => v == 'upload' ? onUpload() : onMarkDone(),
         itemBuilder: (_) => [
+          // Disabled until a proof photo exists, when the platform requires
+          // one — the API rejects mark-done outright in that state.
           PopupMenuItem(
             value: 'done',
+            enabled: !proofRequired || day.photos.isNotEmpty,
             child: ListTile(
               dense: true,
+              enabled: !proofRequired || day.photos.isNotEmpty,
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.check_circle_outline, color: t.success),
               title: Text(loc.jobDetailDayMarkDone),
+              subtitle: proofRequired && day.photos.isEmpty
+                  ? Text(loc.jobDetailDayUploadPhoto)
+                  : null,
             ),
           ),
           PopupMenuItem(
@@ -246,8 +262,7 @@ class _ProofPhotoRow extends StatelessWidget {
         itemBuilder: (context, i) => GestureDetector(
           onTap: () => showDialog(
             context: context,
-            builder: (_) =>
-                _PhotoGalleryView(photos: photos, initialIndex: i),
+            builder: (_) => _PhotoGalleryView(photos: photos, initialIndex: i),
           ),
           child: NetworkImageBox(url: photos[i].image, size: 64),
         ),

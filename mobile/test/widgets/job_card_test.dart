@@ -104,16 +104,29 @@ void main() {
 
   testWidgets('applicant count row hidden when zero', (tester) async {
     final job = _makeJob(applicationsCount: 0);
-    await tester.pumpWidget(_wrap(JobCard(job: job, onTap: () {})));
+    await tester.pumpWidget(
+        _wrap(JobCard(job: job, onTap: () {}, showApplicants: true)));
     await tester.pump();
-    expect(find.textContaining('applicant'), findsNothing);
+    expect(find.textContaining('ariza'), findsNothing);
   });
 
-  testWidgets('applicant count visible when non-zero', (tester) async {
+  testWidgets('applicant count visible when non-zero and shown',
+      (tester) async {
+    final job = _makeJob(applicationsCount: 5);
+    await tester.pumpWidget(
+        _wrap(JobCard(job: job, onTap: () {}, showApplicants: true)));
+    await tester.pump();
+    // Matches the count row specifically — a bare '5' would also hit the
+    // "150 000 so'm/day" pay row and pass even when the row is gone.
+    expect(find.textContaining('ariza'), findsOneWidget);
+  });
+
+  testWidgets('applicant count hidden by default (worker-facing lists)',
+      (tester) async {
     final job = _makeJob(applicationsCount: 5);
     await tester.pumpWidget(_wrap(JobCard(job: job, onTap: () {})));
     await tester.pump();
-    expect(find.textContaining('5'), findsWidgets);
+    expect(find.textContaining('ariza'), findsNothing);
   });
 
   testWidgets('pay row absent when dailyRate null', (tester) async {

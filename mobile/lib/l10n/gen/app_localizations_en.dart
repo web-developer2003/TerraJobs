@@ -666,8 +666,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String jobDetailCommissionHeld(String amount) {
-    return 'Commission held: $amount';
+  String jobDetailCommissionTotal(String amount) {
+    return 'Job commission: $amount';
   }
 
   @override

@@ -73,10 +73,20 @@ void main() {
     expect(AppTokens.light.pageBackground, const Color(0xFFF3F6FE));
     expect(AppTokens.light.pageGradient, isNull);
     expect(AppTokens.light.primary, const Color(0xFF3C5BE2));
+    expect(AppTokens.light.accent, const Color(0xFF3C5BE2));
     expect(AppTokens.dark.pageBackground, const Color(0xFF070B17));
     expect(AppTokens.dark.pageGradient, isA<LinearGradient>());
     expect(AppTokens.dark.primary, const Color(0xFF5B77F0));
     expect(AppTokens.dark.accent, const Color(0xFF7C93FF));
     expect(AppMode.values, hasLength(2));
+  });
+
+  test('dark mode keeps accent readable against primary', () {
+    // Dark surfaces paint accent text and marks over brand fills, so the two
+    // must stay apart there. Light mode deliberately maps both to the
+    // website's --brand; that collapse is safe now the logo mark is an asset
+    // rather than accent-on-primary vector strokes, but it does make the
+    // in_progress and proof_uploaded status chips share a colour.
+    expect(AppTokens.dark.accent, isNot(AppTokens.dark.primary));
   });
 }

@@ -153,6 +153,7 @@ void main() {
         onUpload: (_) {},
         onMarkDone: (_) {},
         onConfirm: (_) {},
+        proofRequired: false,
       )));
       await tester.pump();
       expect(find.byType(PopupMenuButton<String>), findsOneWidget);
@@ -173,6 +174,7 @@ void main() {
         onUpload: (_) {},
         onMarkDone: (_) {},
         onConfirm: (_) {},
+        proofRequired: false,
       )));
       await tester.pump();
       // Task 13: label localized via AppLocalizations; _wrap's locale is uz.
@@ -195,6 +197,7 @@ void main() {
         onUpload: (_) {},
         onMarkDone: (_) {},
         onConfirm: (_) => calls++,
+        proofRequired: false,
       )));
       await tester.pump();
       await tester.tap(find.text('Tasdiqlash'));
@@ -223,6 +226,7 @@ void main() {
         onUpload: (_) => uploadCalls++,
         onMarkDone: (_) => markDoneCalls++,
         onConfirm: (_) {},
+        proofRequired: false,
       )));
       await tester.pump();
       await tester.tap(find.byType(PopupMenuButton<String>));
@@ -252,6 +256,7 @@ void main() {
         onUpload: (_) => uploadCalls++,
         onMarkDone: (_) => markDoneCalls++,
         onConfirm: (_) {},
+        proofRequired: false,
       )));
       await tester.pump();
       await tester.tap(find.byType(PopupMenuButton<String>));
@@ -278,6 +283,7 @@ void main() {
         onUpload: (_) {},
         onMarkDone: (_) {},
         onConfirm: (_) {},
+        proofRequired: false,
       )));
       await tester.pump();
       // Task 13: raw FilledButton replaced by AppButton.

@@ -15,6 +15,7 @@ import 'package:terrajobs/ui/app_theme.dart';
 import 'package:terrajobs/ui/components/app_banner.dart';
 import 'package:terrajobs/ui/components/app_button.dart';
 import 'package:terrajobs/ui/components/app_text_field.dart';
+import 'package:terrajobs/ui/components/branded_loader.dart';
 
 import '../helpers/test_stubs.dart';
 
@@ -72,17 +73,16 @@ void main() {
     await tester.pumpWidget(_wrap(auth));
     await tester.pump(const Duration(milliseconds: 500)); // entrance anim
 
-    // Logo mark — the static TerraJobs "TJ" asset (the login hero stopped
-    // reusing the pulsing BrandedLoader, which read as a loading state).
+    // Logo mark — a static asset, deliberately not the pulsing BrandedLoader,
+    // which on a login hero reads as a perpetual loading state.
     expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Image &&
-            w.image is AssetImage &&
-            (w.image as AssetImage).assetName == 'assets/brand/logo_mark.png',
-      ),
+      find.byWidgetPredicate((w) =>
+          w is Image &&
+          w.image is AssetImage &&
+          (w.image as AssetImage).assetName == 'assets/brand/logo_mark.png'),
       findsOneWidget,
     );
+    expect(find.byType(BrandedLoader), findsNothing);
 
     // Phone field: label contains phone-related text
     expect(find.widgetWithText(AppTextField, 'Phone'), findsOneWidget);
