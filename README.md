@@ -87,7 +87,7 @@ Measured on this tree, 9 December 2026:
 |---|---|
 | Job lifecycle and crews | Implemented: posting, applications and offers, several workers per job, per-day proof and confirmation, cancellation, completion. The auto-confirmation task is not scheduled yet. |
 | Commission ledger | Implemented and tested: TOPUP, RESERVE, CAPTURE, RELEASE, REFUND with row locking and idempotent references. Randomised and concurrent verification (O2) not written yet. |
-| Trust and privacy | Implemented: address shown only to the parties, EXIF stripped from proof photos, two-sided reviews, disputes, job-scoped chat. |
+| Trust and privacy | Implemented: address shown only to the parties, EXIF stripped from proof photos, reviews, disputes, job-scoped chat. The API accepts reviews in both directions; the app so far lets only the hirer rate. |
 | Identity and payments | Seams only: myID returns a stub identity; Click and Payme callbacks stay off until merchant keys exist; a legal opinion on the wallet is still needed. |
 | Baseline survey (E1) and pilot (E2) | Designed, not started. No participant recruited. |
 
@@ -100,7 +100,9 @@ Measured on this tree, 9 December 2026:
 3. When a worker is attached, the platform **commission** (15 %, or 10 % for workers with 50 or
    more completed jobs) is **reserved** from the worker's wallet, **captured** as the hirer
    confirms each day, and **released** if the job ends early.
-4. Both sides chat in the app and rate each other afterwards. Disputes go to an administrator.
+4. Both sides chat in the app. When the job is done, the hirer rates each worker (the API also
+   accepts a worker's review of the hirer, but the app does not offer it yet). Disputes go to an
+   administrator.
 
 Holding only prepaid commission, never money moving between users, keeps the regulatory surface
 small; confirm the licensing structure with an Uzbek fintech lawyer before launch (see
@@ -141,6 +143,9 @@ cd mobile
 flutter pub get
 flutter run
 ```
+
+For a release APK that talks to the live API, see
+[docs/usability-test/PROTOCOL.md](docs/usability-test/PROTOCOL.md) (section 3) for the exact build.
 
 Do not run `flutter create .`: it regenerates and reverts the committed platform config. For
 physical devices see [GETTING_STARTED.md](GETTING_STARTED.md) and
