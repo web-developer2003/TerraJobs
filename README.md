@@ -23,11 +23,7 @@ Engineering, BSc in Computer Science, Central Asian University (Fall 2026).
 |---|---|
 | Author | Jamshid Vakhobov (ID 230165, group CS-1, batch 3) |
 | Instructor | Dr. Eugene Castro |
-| Paper | *A Mobile Two-Sided Marketplace for Informal Day Labour in Uzbekistan* (IEEE, IMRaD) |
-
-This repository was used for the MedScan UZ project until 9 December 2026, when the course
-project changed to TerraJobs. MedScan UZ, with its full history, is now in
-[`web-developer2003/MedScanUZ-archive`](https://github.com/web-developer2003/MedScanUZ-archive).
+| Paper | *TerraJobs: A Mobile Two-Sided Marketplace for Informal Day Labour in Uzbekistan* (IEEE, IMRaD) |
 
 ## The problem
 
